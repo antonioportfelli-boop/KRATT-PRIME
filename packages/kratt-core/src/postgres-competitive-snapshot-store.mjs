@@ -111,7 +111,7 @@ export function createPostgresCompetitiveIntelStore(pool,{clock=()=>new Date(),l
   const chain=await verifySnapshotChain();
   if(chain.ok!==true)throw new Error("COMPETITOR_SNAPSHOT_CHAIN_INVALID");
   return Object.freeze({...snapshot,verified:true});
-
+ }
 
  async function commitSnapshot({
   botId,updateId,payloadDigest,leaseToken,snapshot,report,expectedPreviousSnapshotId=null,
