@@ -123,7 +123,7 @@ test("TinyFish connects through trusted promotion and reads through executeRead"
   const connected = await bridge.connect("tinyfish");
   assert.equal(connected.status, "OK");
   assert.equal(connected.state, "VERIFIED_READ_ONLY");
-  assert.deepEqual(connected.advertisedTools, ["fetch_content", "search"]);
+  assert.deepEqual(connected.advertisedTools, ["search", "fetch_content"]);
 
   const result = await bridge.read({
     providerId: "tinyfish",
