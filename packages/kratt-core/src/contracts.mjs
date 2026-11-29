@@ -120,6 +120,26 @@ export function validateTrustedContext(input) {
   if (!exactKeys(input, keys)) return { ok: false, errors: ["TRUSTED_CONTEXT_SHAPE_INVALID"] };
   const errors = [];
   if (input.schema_version !== KRATT_SCHEMA_VERSION) errors.push("TRUSTED_CONTEXT_SCHEMA_UNSUPPORTED");
+  if (!Array.isArray(input.authorities) || input.authorities.length > 32 || input.authorities.some(x => !validId(x))) errors.push("TRUSTED_AUTHORITIES_INVALID");
+  if (!Array.isArray(input.allowed_targets) || input.allowed_targets.length > 64 ||
+      input.allowed_targets.some(t => !exactKeys(t,["resource_type","resource_id"],["branch","path"]) ||
+        !validId(t.resource_type) || typeof t.resource_id !== "string" ||
+        (t.branch !== undefined && !validId(t.branch)) ||
+        (t.path !== undefined && (typeof t.path !== "string" || !t.path.startsWith("/") || t.path.includes(".."))))) errors.push("TRUSTED_TARGETS_INVALID");
+  if (!Array.isArray(input.policies) || input.policies.length > 64 ||
+      input.policies.some(p => !exactKeys(p,["action","required_authority","target_types","side_effect_class"],["approval_required","approval_authority","required_claims"]) ||
+        !validId(p.action) || !validId(p.required_authority) || !Array.isArray(p.target_types) ||
+        p.target_types.length === 0 || p.target_types.some(x => !validId(x)) ||
+        !SIDE_EFFECT_CLASSES.includes(p.side_effect_class) ||
+        (p.approval_required !== undefined && typeof p.approval_required !== "boolean") ||
+        (p.approval_authority !== undefined && !validId(p.approval_authority)) ||
+        (p.required_claims !== undefined && (!Array.isArray(p.required_claims) || p.required_claims.length > 16 || p.required_claims.some(x => !EVIDENCE_CLAIMS.includes(x)) || new Set(p.required_claims).size !== p.required_claims.length)) ||
+        ((p.approval_required === true || ["EXTERNAL_WRITE","IRREVERSIBLE"].includes(p.side_effect_class)) && !p.approval_authority) ||
+        (["LOCAL_WRITE","EXTERNAL_WRITE","IRREVERSIBLE"].includes(p.side_effect_class) && (!Array.isArray(p.required_claims) || p.required_claims.length === 0)))) errors.push("TRUSTED_POLICIES_INVALID");
+  if (!validTime(input.evaluated_at) || !validTime(input.expires_at) ||
+      Date.parse(input.expires_at) <= Date.parse(input.evaluated_at)) errors.push("TRUSTED_CONTEXT_TIME_INVALID");
+  if (typeof input.kill_switch !== "boolean") errors.push("TRUSTED_KILL_SWITCH_INVALID");
+  return errors.length ? {ok:false, errors} : {ok:true, value:structuredClone(input)};
   if (!denseArray(input.authorities, 32) || input.authorities.some(value => !validId(value))) errors.push("TRUSTED_AUTHORITIES_INVALID");
   if (!denseArray(input.allowed_targets, 64) ||
       input.allowed_targets.some(target => !exactKeys(target, ["resource_type", "resource_id"], ["branch", "path"]) ||
