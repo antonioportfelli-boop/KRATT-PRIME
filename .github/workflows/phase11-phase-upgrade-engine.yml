@@ -16,6 +16,8 @@ on:
       - "packages/kratt-orchestrator/src/phase11-runtime.mjs"
       - "packages/kratt-orchestrator/test/phase11-runtime.test.mjs"
       - "packages/kratt-orchestrator/test/runtime-observatory-api.test.mjs"
+      - "packages/kratt-orchestrator/src/phase11-runtime.mjs"
+      - "packages/kratt-orchestrator/test/phase11-runtime.test.mjs"
       - "packages/kratt-core/test/phase-upgrade-engine.test.mjs"
       - "packages/kratt-core/test/phase11-wave10-integration.test.mjs"
       - "packages/kratt-core/test/phase11-migration-contract.test.mjs"
@@ -36,6 +38,9 @@ on:
       - "packages/kratt-orchestrator/src/phase11-runtime.mjs"
       - "packages/kratt-orchestrator/test/phase11-runtime.test.mjs"
       - "packages/kratt-orchestrator/test/runtime-observatory-api.test.mjs"
+      - "packages/kratt-orchestrator/src/phase11-runtime.mjs"
+      - "packages/kratt-orchestrator/test/phase11-runtime.test.mjs"
+      - "package.json"
       - "packages/kratt-core/test/phase-upgrade-engine.test.mjs"
       - "packages/kratt-core/test/phase11-wave10-integration.test.mjs"
       - "packages/kratt-core/test/phase11-migration-contract.test.mjs"
@@ -67,6 +72,8 @@ jobs:
           node --check packages/kratt-orchestrator/src/runtime-observatory-api.mjs
           node --check scripts/wave8-apply-migration.mjs
       - name: Run Phase 11 integration and migration contracts
+          node --check scripts/wave8-apply-migration.mjs
+      - name: Run Phase 11, Wave 10 integration and migration contracts
         run: |
           node --test packages/kratt-core/test/phase-upgrade-engine.test.mjs
           node --test packages/kratt-core/test/phase11-wave10-integration.test.mjs

@@ -19,6 +19,12 @@ on:
       - "packages/kratt-core/test/semantic-policy-authorizer.test.mjs"
       - "packages/kratt-core/test/semantic-ingestion-runtime.test.mjs"
       - "packages/kratt-core/test/async-trusted-runtime.test.mjs"
+      - "packages/kratt-orchestrator/test/semantic-agent-pipeline.test.mjs"
+      - "packages/kratt-core/migrations/0005_semantic_memory.sql"
+      - "scripts/wave8-apply-migration.mjs"
+      - "packages/kratt-core/test/semantic-ingestion-runtime.test.mjs"
+      - "packages/kratt-core/test/async-trusted-runtime.test.mjs"
+      - "packages/kratt-core/src/memory-ledger.mjs"
       - "packages/kratt-core/src/contracts.mjs"
       - "packages/kratt-core/test/word-semantic-evidence-bridge.test.mjs"
       - "packages/kratt-core/test/word-semantic-model.test.mjs"
@@ -26,6 +32,7 @@ on:
       - "packages/kratt-core/test/meridian-truth-chain.test.mjs"
       - "packages/kratt-core/migrations/0005_semantic_memory.sql"
       - "scripts/wave8-apply-migration.mjs"
+      - "docs/WORD-SEMANTIC-MODEL.md"
       - ".github/workflows/word-semantic-model.yml"
   pull_request:
     branches:
@@ -43,6 +50,7 @@ on:
       - "packages/kratt-core/src/semantic-evidence-bridge.mjs"
       - "packages/kratt-core/src/semantic-ingestion-runtime.mjs"
       - "packages/kratt-core/test/semantic-ingestion-runtime.test.mjs"
+      - "packages/kratt-core/src/memory-ledger.mjs"
       - "packages/kratt-core/src/contracts.mjs"
       - "packages/kratt-core/test/word-semantic-evidence-bridge.test.mjs"
       - "packages/kratt-core/test/word-semantic-model.test.mjs"

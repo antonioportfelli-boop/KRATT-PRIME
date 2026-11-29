@@ -347,6 +347,13 @@ test("effect measurement evidence remains distinct from effect claim evidence", 
       measurement_method: "monotonic-clock"
     }
   };
+    causal_status: "CAUSALLY_ESTABLISHED"
+  });
+  const measurement = evidence(
+    "evidence-measurement",
+    "measurement-run",
+    "sha256:" + "c".repeat(64)
+  );
   const result = await bridge.ingest({
     record,
     evidence: [evidence("evidence-source"), measurement]
