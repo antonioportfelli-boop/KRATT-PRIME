@@ -8,8 +8,8 @@
   "repair_branch": {
     "name": "repair/main-package-manifest-2026-11-29",
     "starting_head": "3f51180c2a88ff23c2b57aa28821fa433eff6b58",
-    "current_head": "4237e5e3bb71c018338b8e6caaaad7ede1933bc7",
-    "ahead_of_main": 8,
+    "current_head": "9a4d0b0c69f1bfeee78ef0769eb0ff38d04d27dd",
+    "ahead_of_main": 9,
     "behind_main": 0,
     "merge_base": "2bb65273b3fd8603fc13fb7e3795a02548c53a46",
     "pull_request": {
@@ -39,7 +39,7 @@
     }
   ],
   "ci": {
-    "commit": "4237e5e3bb71c018338b8e6caaaad7ede1933bc7",
+    "commit": "9a4d0b0c69f1bfeee78ef0769eb0ff38d04d27dd",
     "test_totals": {
       "tests": 367,
       "passed": 367,
@@ -49,32 +49,32 @@
     "workflows": [
       {
         "name": "KRATT PRIME CI",
-        "run_id": 46242067984,
-        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067984",
+        "run_id": 46242577928,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242577928",
         "result": "success"
       },
       {
         "name": "CI",
-        "run_id": 46242067942,
-        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067942",
+        "run_id": 46242577930,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242577930",
         "result": "success"
       },
       {
         "name": "KRATT hardening checks",
-        "run_id": 46242067970,
-        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067970",
+        "run_id": 46242578001,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242578001",
         "result": "success"
       },
       {
         "name": "Dependency security remediation preview",
-        "run_id": 46242067953,
-        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067953",
+        "run_id": 46242577956,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242577956",
         "result": "success"
       },
       {
         "name": "KRATT performance integration benchmark",
-        "run_id": 46242067944,
-        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067944",
+        "run_id": 46242577983,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242577983",
         "result": "success"
       }
     ],

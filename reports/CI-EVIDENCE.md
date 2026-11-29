@@ -1,29 +1,27 @@
 # CI evidence — KRATT PRIME self-repair
 
-Commit under test: 4237e5e3bb71c018338b8e6caaaad7ede1933bc7
+Commit under test: 9a4d0b0c69f1bfeee78ef0769eb0ff38d04d27dd
 Branch: repair/main-package-manifest-2026-11-29
-CI timestamps: 2026-11-29 08:19:42Z onward
+Run time: 2026-11-29 08:26:03Z onward
 
 | Workflow | Run | Result | Evidence |
 |---|---:|---|---|
-| KRATT PRIME CI | 46242067984 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067984 |
-| CI | 46242067942 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067942 |
-| KRATT hardening checks | 46242067970 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067970 |
-| Dependency security remediation preview | 46242067953 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067953 |
-| KRATT performance integration benchmark | 46242067944 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242067944 |
+| KRATT PRIME CI | 46242577928 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242577928 |
+| CI | 46242577930 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242577930 |
+| KRATT hardening checks | 46242578001 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242578001 |
+| Dependency security remediation preview | 46242577956 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242577956 |
+| KRATT performance integration benchmark | 46242577983 | PASS | https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242577983 |
 
 ## Exact test and build evidence
 
-- KRATT Core and orchestration contract suite: 367 tests, 367 passed, 0 failed.
-- Root CI: installed 44 packages, audited 45, ran the full 367-test suite, TypeScript typecheck and Vite build successfully under Node.js 22.
-- KRATT hardening: npm ci, contract tests, syntax checks, benchmark smoke and npm audit report capture passed.
-- Dependency preview: proposed Vite 8.2.4 patch line and source-map-js 1.2.2 or newer were verified in an ephemeral proposed lockfile; npm audit reported 0 vulnerabilities for the proposed tree; tests, typecheck and build passed.
-- Performance: the 4x4 end-to-end benchmark smoke matrix completed and uploaded JSON result artifacts.
+- KRATT core contract tests: 367 tests, 367 passed, 0 failed.
+- Main CI: npm ci installed 44 packages; all 367 tests, syntax checks, Node.js 22 typecheck and Vite build passed. Build used the repository lockfile's Vite 8.2.2.
+- Hardening: npm ci, the 367-test suite, syntax checks, benchmark smoke and audit report capture passed.
+- Dependency preview: its ephemeral patched dependency tree reported 0 vulnerabilities; 367 tests, typecheck and build passed with the proposed Vite 8.4.0 version. The proposed lockfile and audit evidence were uploaded as artifacts only.
+- Performance: 4x4 end-to-end dispatch benchmark smoke matrix and JSON artifact upload passed.
 
 ## Limits and warnings
 
-The dependency remediation workflow is a preview. It does not commit its proposed package-lock.json to this branch. The branch package-lock.json remains unchanged.
+The dependency remediation workflow is a preview; the branch package-lock.json remains unchanged. No production database connection or migration was run. PostgreSQL coverage was contract/mock-pool based; live PostgreSQL integration was NOT RUN.
 
-GitHub Actions emitted a Node.js 20 deprecation warning for some action runtimes that are being forced to Node.js 24. The project itself was configured and tested with Node.js 22. This warning did not fail the jobs.
-
-PostgreSQL tests in the suite include contract/mock-pool coverage. A real PostgreSQL integration service was not configured in these workflows, so live DB behavior is NOT RUN.
+Some GitHub-hosted actions still emit a deprecation warning because their action runtime targets Node.js 20 and the runner forces Node.js 24. The project itself was configured/tested under Node.js 22. These warnings did not fail the runs.
