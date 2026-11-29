@@ -7,7 +7,7 @@ const isRecord = value => {
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 };
-const SEMANTIC_DIMENSIONS = Object.freeze(["subject", "scope", "effect", "authority", "power", "freshness", "provenance", "negation", "temporal", "principle", "content", "meaning", "influence", "wordContent", "wordMeaning", "wordPrinciple", "wordInfluence", "wordPower", "languageContext", "jurisdiction", "purpose", "schemaVersion"]);
+const SEMANTIC_DIMENSIONS = Object.freeze(["id", "version", "context", "subject", "scope", "effect", "authority", "power", "freshness", "provenance", "negation", "temporal", "principle", "content", "meaning", "influence", "wordContent", "wordMeaning", "wordPrinciple", "wordInfluence", "wordPower", "languageContext", "jurisdiction", "purpose", "schemaVersion"]);
 const SEMANTIC_ALLOWED = new Set(["modality", ...SEMANTIC_DIMENSIONS, "conditions", "prohibitedEquivalences", "losses"]);
 
 function canonical(value, active = new WeakSet(), path = "$") {
