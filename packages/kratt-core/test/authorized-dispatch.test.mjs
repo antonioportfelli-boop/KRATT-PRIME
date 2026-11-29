@@ -4,6 +4,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { createTrustedAuthorizationRuntime } from "../src/trusted-runtime.mjs";
 import { canonicalApprovalPayload, canonicalTaskDigest } from "../src/policy.mjs";
 import { createAuthorizedDispatchRuntime } from "../src/authorized-dispatch.mjs";
+import { KRATT_SCHEMA_VERSION } from "../src/contracts.mjs";
 import { KRATT_SCHEMA_VERSION, validateTrustedContext } from "../src/contracts.mjs";
 
 const at = "2026-11-18T15:00:00.000Z";

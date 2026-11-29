@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { canonicalTaskDigest } from "./policy.mjs";
+import { validateTaskEnvelope } from "./contracts.mjs";
 const SCHEMA="kratt-audit/v1", ID=/^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/, HEX=/^[a-f0-9]{64}$/, ZERO="0".repeat(64);
 const digest=v=>createHash("sha256").update(v,"utf8").digest("hex");
 const validId=v=>typeof v==="string"&&ID.test(v);
@@ -27,6 +29,29 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
  async function reserveAuthorizedIntent({task,principal,approval,idempotencyKey,providerPayload,correlationId}={}){
   const now=clock(),at=(now instanceof Date?now:new Date(now)).toISOString();
   const resolvedCorrelationId=correlationId??task?.task_id;
+  const validatedTask=validateTaskEnvelope(task);
+  if(!validatedTask.ok||!principal||!validId(principal.id)||validatedTask.value.actor!==principal.id)
+   return{ok:false,reason:"RESERVATION_INPUT_INVALID"};
+  task=validatedTask.value;
+  const taskDigest=canonicalTaskDigest(task);
+  const expectedKey=typeof taskDigest==="string"?"kratt:"+task.task_id+":"+taskDigest.slice(7):null;
+  const hasApproval=approval!==null&&approval!==undefined;
+  if(!validId(task.constraints?.provider)||!validIdempotencyKey(idempotencyKey)||idempotencyKey!==expectedKey||
+   (hasApproval&&(!validId(approval?.key_id)||!validId(approval?.nonce)||!validId(approval?.approval_id)||
+    !validTime(approval?.expires_at)||Date.parse(approval.expires_at)<=Date.parse(at)||
+    !/^sha256:[a-f0-9]{64}$/.test(approval?.request_digest??"")||approval.request_digest!==taskDigest||!HEX.test(approval?.signature_digest??""))))
+   return{ok:false,reason:"RESERVATION_INPUT_INVALID"};
+  const intentId="intent:"+digest(idempotencyKey),outboxId="outbox:"+digest(idempotencyKey);
+  const event={schema_version:SCHEMA,event_id:intentId,event_type:"dispatch.intent_committed",created_at:at,actor_id:principal.id,task_id:task.task_id,
+   provider:task.constraints.provider,operation:task.action,idempotency_key:idempotencyKey,
+   ...(hasApproval?{approval_key_id:approval.key_id,approval_id:approval.approval_id,request_digest:approval.request_digest}: {})};
+  try{return await tx(pool,async c=>{
+   await c.query("SELECT pg_advisory_xact_lock(hashtext($1))",[task.task_id]);
+   if(hasApproval){
+    const nonce=await c.query("INSERT INTO kratt_approval_nonces(key_id,nonce,approval_id,expires_at,consumed_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(key_id,nonce) DO NOTHING RETURNING key_id",
+     [approval.key_id,approval.nonce,approval.approval_id,approval.expires_at,at]);
+    if(nonce.rowCount!==1)return{ok:false,reason:"APPROVAL_REPLAYED"};
+   }
   if(!task||!validId(task.task_id)||!principal||!validId(principal.id)||task.actor!==principal.id||
    !validId(resolvedCorrelationId)||!validId(approval?.key_id)||!validId(approval?.nonce)||!validId(approval?.approval_id)||!validTime(approval?.expires_at)||
    Date.parse(approval.expires_at)<=Date.parse(at)||!validIdempotencyKey(idempotencyKey)||!HEX.test(approval?.request_digest??"")||!HEX.test(approval?.signature_digest??""))
@@ -48,6 +73,43 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
     [outboxId,idempotencyKey,resolvedCorrelationId,event.provider,JSON.stringify(providerPayload??{task}),at]);
    const audit=await appendAudit(c,event);return{ok:true,intent_id:intentId,outbox_id:outboxId,audit_sequence:audit.sequence};
   });}catch(e){if(e?.code==="23505")return{ok:false,reason:"DUPLICATE_OR_REPLAYED"};throw e;}
+ }
+ async function appendDecision(record){
+  if(!record||record.schema_version!==SCHEMA||record.event_type!=="authorization.denied"||
+   !validId(record.event_id)||!validTime(record.created_at)||!validId(record.actor_id)||!validId(record.task_id)||
+   typeof record.reason!=="string"||record.reason.length>160||!["DENY","BLOCKED","INSUFFICIENT_EVIDENCE"].includes(record.decision))return false;
+  try{return await tx(pool,async c=>{await appendAudit(c,record);return true;});}catch{return false;}
+ }
+ async function verifyAuditChain(){
+  const client=await pool.connect();
+  let transaction=false;
+  try{
+   await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");transaction=true;
+   const result=await client.query("SELECT sequence,event_id,event_type,created_at,record_json,previous_hash,hash FROM kratt_audit_events ORDER BY sequence");
+   const head=await client.query("SELECT sequence,hash FROM kratt_audit_head WHERE singleton=TRUE");
+   await client.query("COMMIT");transaction=false;
+   let previous=ZERO,expected=1;
+   for(const row of result.rows){
+    const sequence=Number(row.sequence);
+    let record;
+    try{record=typeof row.record_json==="string"?JSON.parse(row.record_json):row.record_json;}catch{
+     return{ok:false,count:result.rows.length,broken_sequence:sequence};
+    }
+    const createdAt=row.created_at instanceof Date?row.created_at.toISOString():new Date(row.created_at).toISOString();
+    const json=stable(record);
+    if(sequence!==expected||row.previous_hash!==previous||auditHash(sequence,previous,json)!==String(row.hash).trim()||
+     record.event_id!==row.event_id||record.event_type!==row.event_type||record.created_at!==createdAt)
+     return{ok:false,count:result.rows.length,broken_sequence:sequence};
+    previous=String(row.hash).trim();expected++;
+   }
+   const latest=head.rows[0];
+   if(!latest||Number(latest.sequence)!==result.rows.length||String(latest.hash).trim()!==previous)
+    return{ok:false,count:result.rows.length,broken_sequence:result.rows.length+1};
+   return{ok:true,count:result.rows.length,head_hash:previous};
+  }catch{
+   if(transaction){try{await client.query("ROLLBACK");}catch{}}
+   return{ok:false,reason:"AUDIT_CHAIN_READ_FAILED"};
+  }finally{client.release();}
  }
  async function claimOutbox({workerId,limit=10,leaseSeconds=60}={}){
   if(!validId(workerId)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(leaseSeconds)||leaseSeconds<5||leaseSeconds>900)throw new TypeError("OUTBOX_CLAIM_OPTIONS_INVALID");
@@ -86,5 +148,6 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
    if(r.rowCount!==1)return false;await appendAudit(c,{schema_version:SCHEMA,event_id:"cancel:"+digest(taskId),event_type:"task.cancelled",created_at:at,actor_id:actorId,task_id:taskId});return true;
   });
  }
+ return Object.freeze({appendDecision,reserveAuthorizedIntent,claimOutbox,finishOutbox,retryOutbox,cancelTask,verifyAuditChain});
  return Object.freeze({reserveAuthorizedIntent,claimOutbox,finishOutbox,retryOutbox,cancelTask});
 }
