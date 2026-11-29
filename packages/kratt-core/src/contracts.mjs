@@ -120,49 +120,37 @@ export function validateTrustedContext(input) {
   if (!exactKeys(input, keys)) return { ok: false, errors: ["TRUSTED_CONTEXT_SHAPE_INVALID"] };
   const errors = [];
   if (input.schema_version !== KRATT_SCHEMA_VERSION) errors.push("TRUSTED_CONTEXT_SCHEMA_UNSUPPORTED");
-  if (!Array.isArray(input.authorities) || input.authorities.length > 32 || input.authorities.some(x => !validId(x))) errors.push("TRUSTED_AUTHORITIES_INVALID");
-  if (!Array.isArray(input.allowed_targets) || input.allowed_targets.length > 64 ||
-      input.allowed_targets.some(t => !exactKeys(t,["resource_type","resource_id"],["branch","path"]) ||
-        !validId(t.resource_type) || typeof t.resource_id !== "string" ||
-        (t.branch !== undefined && !validId(t.branch)) ||
-        (t.path !== undefined && (typeof t.path !== "string" || !t.path.startsWith("/") || t.path.includes(".."))))) errors.push("TRUSTED_TARGETS_INVALID");
-  if (!Array.isArray(input.policies) || input.policies.length > 64 ||
-      input.policies.some(p => !exactKeys(p,["action","required_authority","target_types","side_effect_class"],["approval_required","approval_authority","required_claims"]) ||
-        !validId(p.action) || !validId(p.required_authority) || !Array.isArray(p.target_types) ||
-        p.target_types.length === 0 || p.target_types.some(x => !validId(x)) ||
-        !SIDE_EFFECT_CLASSES.includes(p.side_effect_class) ||
-        (p.approval_required !== undefined && typeof p.approval_required !== "boolean") ||
-        (p.approval_authority !== undefined && !validId(p.approval_authority)) ||
-        (p.required_claims !== undefined && (!Array.isArray(p.required_claims) || p.required_claims.length > 16 || p.required_claims.some(x => !EVIDENCE_CLAIMS.includes(x)) || new Set(p.required_claims).size !== p.required_claims.length)) ||
-        ((p.approval_required === true || ["EXTERNAL_WRITE","IRREVERSIBLE"].includes(p.side_effect_class)) && !p.approval_authority) ||
-        (["LOCAL_WRITE","EXTERNAL_WRITE","IRREVERSIBLE"].includes(p.side_effect_class) && (!Array.isArray(p.required_claims) || p.required_claims.length === 0)))) errors.push("TRUSTED_POLICIES_INVALID");
-  if (!validTime(input.evaluated_at) || !validTime(input.expires_at) ||
-      Date.parse(input.expires_at) <= Date.parse(input.evaluated_at)) errors.push("TRUSTED_CONTEXT_TIME_INVALID");
-  if (typeof input.kill_switch !== "boolean") errors.push("TRUSTED_KILL_SWITCH_INVALID");
-  return errors.length ? {ok:false, errors} : {ok:true, value:structuredClone(input)};
-  if (!denseArray(input.authorities, 32) || input.authorities.some(value => !validId(value))) errors.push("TRUSTED_AUTHORITIES_INVALID");
+  if (!denseArray(input.authorities, 32) || input.authorities.some(value => !validId(value)) ||
+      new Set(input.authorities).size !== input.authorities.length) errors.push("TRUSTED_AUTHORITIES_INVALID");
   if (!denseArray(input.allowed_targets, 64) ||
       input.allowed_targets.some(target => !exactKeys(target, ["resource_type", "resource_id"], ["branch", "path"]) ||
-        !validId(target.resource_type) || typeof target.resource_id !== "string" || !target.resource_id || target.resource_id.length > 512 ||
+        !validId(target.resource_type) || typeof target.resource_id !== "string" ||
+        !target.resource_id || target.resource_id.length > 512 ||
         (target.branch !== undefined && !validBranch(target.branch)) ||
-        (target.path !== undefined && (typeof target.path !== "string" || !target.path.startsWith("/") || target.path.split("/").includes(".."))))) {
-    errors.push("TRUSTED_TARGETS_INVALID");
-  }
+        (target.path !== undefined && (typeof target.path !== "string" || !target.path.startsWith("/") ||
+          target.path.split("/").includes(".."))))) errors.push("TRUSTED_TARGETS_INVALID");
   if (input.policies !== null && (!denseArray(input.policies, 64) ||
-      input.policies.some(policy => !exactKeys(policy, ["action", "required_authority", "target_types", "side_effect_class"], ["approval_required", "approval_authority", "required_claims"]) ||
-        !validId(policy.action) || !validId(policy.required_authority) || !denseArray(policy.target_types, 32) ||
-        policy.target_types.length === 0 || policy.target_types.some(value => !validId(value)) ||
-        new Set(policy.target_types).size !== policy.target_types.length || !SIDE_EFFECT_CLASSES.includes(policy.side_effect_class) ||
+      input.policies.some(policy => !exactKeys(policy,
+        ["action", "required_authority", "target_types", "side_effect_class"],
+        ["approval_required", "approval_authority", "required_claims"]) ||
+        !validId(policy.action) || !validId(policy.required_authority) ||
+        !denseArray(policy.target_types, 32) || policy.target_types.length === 0 ||
+        policy.target_types.some(value => !validId(value)) ||
+        new Set(policy.target_types).size !== policy.target_types.length ||
+        !SIDE_EFFECT_CLASSES.includes(policy.side_effect_class) ||
         (policy.approval_required !== undefined && typeof policy.approval_required !== "boolean") ||
         (policy.approval_authority !== undefined && !validId(policy.approval_authority)) ||
         (policy.required_claims !== undefined && (!denseArray(policy.required_claims, 16) ||
-          policy.required_claims.some(value => !EVIDENCE_CLAIMS.includes(value)) || new Set(policy.required_claims).size !== policy.required_claims.length)) ||
-        ((policy.approval_required === true || ["EXTERNAL_WRITE", "IRREVERSIBLE"].includes(policy.side_effect_class)) && !policy.approval_authority) ||
+          policy.required_claims.some(value => !EVIDENCE_CLAIMS.includes(value)) ||
+          new Set(policy.required_claims).size !== policy.required_claims.length)) ||
+        ((policy.approval_required === true || ["EXTERNAL_WRITE", "IRREVERSIBLE"].includes(policy.side_effect_class)) &&
+          !policy.approval_authority) ||
         (["LOCAL_WRITE", "EXTERNAL_WRITE", "IRREVERSIBLE"].includes(policy.side_effect_class) &&
           (!Array.isArray(policy.required_claims) || policy.required_claims.length === 0))))) {
     errors.push("TRUSTED_POLICIES_INVALID");
   }
-  if (!validTime(input.evaluated_at) || !validTime(input.expires_at) || Date.parse(input.expires_at) <= Date.parse(input.evaluated_at)) errors.push("TRUSTED_CONTEXT_TIME_INVALID");
+  if (!validTime(input.evaluated_at) || !validTime(input.expires_at) ||
+      Date.parse(input.expires_at) <= Date.parse(input.evaluated_at)) errors.push("TRUSTED_CONTEXT_TIME_INVALID");
   if (typeof input.kill_switch !== "boolean") errors.push("TRUSTED_KILL_SWITCH_INVALID");
   return errors.length ? { ok: false, errors } : { ok: true, value: structuredClone(input) };
 }

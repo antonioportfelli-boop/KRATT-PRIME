@@ -85,25 +85,6 @@ export function evaluateSemanticPreservation(source, candidate) {
 /** Fail-closed preflight. PASS is not an authorization grant. */
 export function evaluateTalmudPreflight(input) {
   if (!isRecord(input)) return { decision: "BLOCKED", reasons: ["PREFLIGHT_INPUT_INVALID"] };
-  const reasons = [];
-  const preservation = evaluateSemanticPreservation(input.source, input.proposed);
-  reasons.push(...preservation.findings);
-  if (input.provenanceVerified !== true) reasons.push("PROVENANCE_NOT_VERIFIED");
-  if (input.evidenceVerified !== true) reasons.push("EVIDENCE_NOT_VERIFIED");
-  if (input.authorityScoped !== true) reasons.push("AUTHORITY_NOT_REQUEST_SCOPED");
-  if (input.conflictFree !== true) reasons.push("CONFLICT_UNRESOLVED");
-  return { decision: reasons.length ? "BLOCKED" : "PASS", reasons };
-  if (own(source, "prohibitedEquivalences")) {
-    if (!Array.isArray(source.prohibitedEquivalences) || !Array.isArray(candidate.prohibitedEquivalences)) findings.push("PROHIBITED_EQUIVALENCES_INVALID_OR_MISSING");
-    else if (source.prohibitedEquivalences.some(item => !candidate.prohibitedEquivalences.some(value => canonical(value) === canonical(item)))) findings.push("PROHIBITED_EQUIVALENCE_DROPPED");
-  }
-  if (own(candidate, "losses") && (!Array.isArray(candidate.losses) || candidate.losses.length)) findings.push("DECLARED_SEMANTIC_LOSS");
-  return { ok: findings.length === 0, findings: [...new Set(findings)] };
-}
-
-/** Fail-closed preflight. PASS is not an authorization grant. */
-export function evaluateTalmudPreflight(input) {
-  if (!isRecord(input)) return { decision: "BLOCKED", reasons: ["PREFLIGHT_INPUT_INVALID"] };
   const reasons = [...evaluateSemanticPreservation(input.source, input.proposed).findings];
   for (const [key, reason] of [
     ["provenanceVerified", "PROVENANCE_NOT_VERIFIED"], ["evidenceVerified", "EVIDENCE_NOT_VERIFIED"],

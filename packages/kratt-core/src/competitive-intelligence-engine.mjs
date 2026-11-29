@@ -174,7 +174,6 @@ export function createCompetitiveIntelligenceEngine({motlemineEngine,verifyTeleg
      const current=signal.pricing_observations.find(o=>o.observation_id===c.observation_ref);
      comparison=current?comparePrice(current,baseline):{status:"CURRENT_PRICE_OBSERVATION_MISSING"};
      if(current&&!verifiedEvidence.has(current.source_evidence_id))comparison={status:"CURRENT_PRICE_EVIDENCE_UNVERIFIED"};
-    }else if(c.kind==="RANKING_CHANGE")comparison=compareRanks(signal.ranking_snapshot,baseline);
     }else if(c.kind==="RANKING_CHANGE"){
      comparison=compareRanks(signal.ranking_snapshot,baseline);
      if(signal.ranking_snapshot&&!verifiedEvidence.has(signal.ranking_snapshot.source_evidence_id))comparison={status:"CURRENT_RANKING_EVIDENCE_UNVERIFIED"};
@@ -213,7 +212,6 @@ export function createCompetitiveIntelligenceEngine({motlemineEngine,verifyTeleg
    schema_version:"kratt-competitive-intel/v1",signal_id:signal.signal_id,status,policy_authority:false,
    received_at:signal.received_at,period:signal.period,primary_competitor:signal.primary_competitor,
    telegram_source_verified:telegramVerified,
-   reflection_status:reflection.status,reflection_digest:reflection.report_digest??null,
    reflection_status:reflection.status,reflection_digest:reflection.report_digest??null,verified_evidence_ids:Object.freeze([...verifiedEvidence].sort()),
    claims:comparisons,weekly_change_status:weeklyChangeStatus,confirmed_change_count:confirmedChanges,
    unassessed_checks:unassessedChecks,

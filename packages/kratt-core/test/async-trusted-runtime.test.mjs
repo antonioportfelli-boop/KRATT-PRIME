@@ -15,7 +15,7 @@ function fixtures(){
   allowed_targets:[{resource_type:"repository",resource_id:"KRATT-PRIME"}],
   policies:[{action:"repo.write",required_authority:"repository.write",target_types:["repository"],
    side_effect_class:"EXTERNAL_WRITE",approval_required:true,approval_authority:"repository.approve",
-   required_claims:["TESTS_PASSED"]}],evaluated_at:at};
+   required_claims:["TESTS_PASSED"]}],evaluated_at:at,expires_at:"2026-11-18T16:05:00.000Z"};
  const evidence=[{schema_version:KRATT_SCHEMA_VERSION,evidence_id:"evidence-wave5-01",subject:"KRATT-PRIME",
   claim_type:"TESTS_PASSED",source:{source_type:"github",source_id:"run-wave5-01",revision:"0123456789012345678901234567890123456789"},
   observed_at:at,verification_method:"signed-attestation",result:"VERIFIED",artifact_digest:null,metadata:{}}];

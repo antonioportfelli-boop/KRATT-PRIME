@@ -163,11 +163,11 @@ export function createRequestBoundApprovalSignatureVerifier({ verifySignature, n
   if (typeof verifySignature !== "function" || typeof now !== "function")
     throw new TypeError("TRUSTED_APPROVAL_SIGNATURE_DEPENDENCIES_REQUIRED");
   return (artifact, binding) => {
-    if (!isApprovalArtifact(artifact) || !binding || typeof binding !== "object") return false;
+    if (!validApproval(artifact) || !binding || typeof binding !== "object") return false;
     let current;
     try { current = now(); } catch { return false; }
     const issued = Date.parse(artifact.issued_at), expires = Date.parse(artifact.expires_at);
-    if (!Number.isFinite(current) || issued > current + APPROVAL_CLOCK_SKEW_MS ||
+    if (!Number.isFinite(current) || issued > current + CLOCK_SKEW_MS ||
         expires <= current || expires <= issued || expires - issued > APPROVAL_MAX_AGE_MS ||
         current - issued > APPROVAL_MAX_AGE_MS) return false;
     if (artifact.task_id !== binding.task_id || artifact.actor !== binding.actor ||
