@@ -133,37 +133,6 @@ export function createCorrectionProposal(input) {
 export function evaluateEchoRestoration(input) {
   if (!isRecord(input) || input.meridianRestored !== true || input.meridianVerified !== true) return { decision: "QUARANTINE", reason: "MERIDIAN_NOT_RESTORED_AND_VERIFIED" };
   if (input.approvalVerified !== true) return { decision: "BLOCKED", reason: "RESTORATION_APPROVAL_MISSING" };
-  if (input.invariantsVerified !== true) return { decision: "BLOCKED", reason: "ECHO_INVARIANT_CHECK_FAILED" };
-/** Create a reviewable proposal only; never applies or self-approves a correction. */
-export function createCorrectionProposal(input) {
-  if (!isRecord(input) || typeof input.proposalId !== "string" || !input.proposalId.trim() ||
-      typeof input.findingId !== "string" || !input.findingId.trim() ||
-      !Array.isArray(input.affectedObjectIds) || !input.affectedObjectIds.length ||
-      input.affectedObjectIds.some(value => typeof value !== "string" || !value.trim()) ||
-      !Array.isArray(input.restoredInvariants) || !input.restoredInvariants.length ||
-      input.restoredInvariants.some(value => typeof value !== "string" || !value.trim()) || input.sourceVerified !== true) {
-    return { ok: false, reason: "CORRECTION_PROPOSAL_INVALID" };
-  }
-  const uniqueStrings = value => {
-    if (value === undefined) return [];
-    if (!Array.isArray(value) || value.some(item => typeof item !== "string" || !item.trim())) throw new TypeError("CORRECTION_LIST_INVALID");
-    return [...new Set(value)];
-  };
-  try {
-    const proposal = {
-      proposalId: input.proposalId, findingId: input.findingId, affectedObjectIds: uniqueStrings(input.affectedObjectIds),
-      sourceReferences: uniqueStrings(input.sourceReferences), restoredInvariants: uniqueStrings(input.restoredInvariants),
-      dependencyObjectIds: uniqueStrings(input.dependencyObjectIds), requiredApprovalScope: input.requiredApprovalScope ?? "semantic.correction.review",
-      testReferences: uniqueStrings(input.testReferences), status: "PROPOSED", applicationAllowed: false,
-    };
-    return { ok: true, proposal: deepFreeze(proposal) };
-  } catch { return { ok: false, reason: "CORRECTION_PROPOSAL_FIELDS_INVALID" }; }
-}
-
-/** Echo restoration waits for Meridian, approval, constitution and round-trip verification. */
-export function evaluateEchoRestoration(input) {
-  if (!isRecord(input) || input.meridianRestored !== true || input.meridianVerified !== true) return { decision: "QUARANTINE", reason: "MERIDIAN_NOT_RESTORED_AND_VERIFIED" };
-  if (input.approvalVerified !== true) return { decision: "BLOCKED", reason: "RESTORATION_APPROVAL_MISSING" };
   if (input.invariantsVerified !== true || input.constitutionVersionMatches !== true) return { decision: "BLOCKED", reason: "ECHO_INVARIANT_OR_CONSTITUTION_CHECK_FAILED" };
   if (input.roundTripVerified !== true) return { decision: "BLOCKED", reason: "ECHO_ROUND_TRIP_NOT_VERIFIED" };
   return { decision: "RELEASE_ELIGIBLE", reason: null };
@@ -197,7 +166,6 @@ export function verifyMeridianChain(chain) {
     previousDigest = entry.digest;
   }
   return { ok: true, count: chain.length, head: previousDigest };
-}
 }
 
 /** Loss-aware bidirectional transform check. Authority-bearing losses always block. */
