@@ -102,6 +102,7 @@ test("blocks missing, unverified and mismatched approvals", () => {
 test("blocks expired approval", () => {
   assert.equal(evaluateIntegrationOperation({
     integration: descriptor(), operation: operation(), request: request(), effectiveScopes: scopes,
+    approval: approval({ expiresAt: "2026-11-26T00:00:00.000Z" }), now: Date.parse("2026-11-27T00:00:00.000Z"),
     approval: approval(), now: Date.parse("2027-01-02T00:00:00.000Z"),
   }).code, "APPROVAL_EXPIRED");
 });

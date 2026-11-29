@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "pack": "node scripts/pack-deploy.mjs",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "test": "node --experimental-strip-types --test packages/kratt-core/test/*.test.mjs"
     "test": "node --test packages/kratt-core/test/*.test.mjs packages/kratt-orchestrator/test/*.test.mjs"
     "test": "node --test packages/kratt-core/test/*.test.mjs",
     "start:wave8": "node packages/kratt-orchestrator/src/wave8-server.mjs",
