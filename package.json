@@ -3,7 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=22 <23" },
+  "engines": {
+    "node": ">=22 <23"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.app.json --noEmit && vite build",
@@ -13,18 +15,11 @@
     "test": "node --test packages/kratt-core/test/*.test.mjs packages/kratt-orchestrator/test/*.test.mjs",
     "bench:kratt": "node packages/kratt-core/bench/throughput.mjs",
     "bench:runtime": "node packages/kratt-core/bench/end-to-end.mjs"
-    "test": "node --test packages/kratt-core/test/*.test.mjs packages/kratt-orchestrator/test/*.test.mjs"
-    "test": "node --test packages/kratt-core/test/*.test.mjs",
-    "start:wave8": "node packages/kratt-orchestrator/src/wave8-server.mjs",
-    "wave8:check": "node scripts/wave8-check-connections.mjs",
-    "wave8:migrate": "node scripts/wave8-apply-migration.mjs",
-    "wave8:webhook": "node scripts/wave8-configure-webhook.mjs"
   },
   "dependencies": {
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
-  "dependencies": { "react": "^19.2.8", "react-dom": "^19.2.8" },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "@types/react": "^19.2.18",
