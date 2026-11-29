@@ -5,7 +5,7 @@ No branch was merged or force-updated.
 
 ## Primary repair branch
 
-repair/main-package-manifest-2026-11-29 was eight commits ahead at the runtime-code verification head; after the evidence/workflow-controls commit below, the active branch is nine commits ahead and zero behind. Its merge base is main SHA 2bb65273b3fd8603fc13fb7e3795a02548c53a46. The verified runtime-code head is 4237e5e3bb71c018338b8e6caaaad7ede1933bc7; the current evidence/configuration head is 9a4d0b0c69f1bfeee78ef0769eb0ff38d04d27dd. Draft PR #73 remains open against main.
+repair/main-package-manifest-2026-11-29 was eight commits ahead at the runtime-code verification head; after the evidence/workflow-controls commit below, the active branch was eleven commits ahead at the latest code-verification head and zero behind. Its merge base is main SHA 2bb65273b3fd8603fc13fb7e3795a02548c53a46. The verified runtime-code head is 4237e5e3bb71c018338b8e6caaaad7ede1933bc7; the current evidence/configuration head is 9a4d0b0c69f1bfeee78ef0769eb0ff38d04d27dd. Draft PR #73 remains open against main.
 
 ## Existing branch graph
 

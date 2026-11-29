@@ -15,7 +15,7 @@ Branch: repair/main-package-manifest-2026-11-29
 
 ## Verified CI result
 
-The runtime repair code passed all five workflows on commit 4237e5e3bb71c018338b8e6caaaad7ede1933bc7. The subsequent evidence and workflow-controls commit 9a4d0b0c69f1bfeee78ef0769eb0ff38d04d27dd was also re-verified by all five workflows. The core suite reported 367 tests, 367 passed, 0 failed. Node.js 22 was used for project checks. npm ci, typecheck, build, hardening, dependency remediation preview and 4x4 benchmark all passed. See reports/CI-EVIDENCE.md for exact links.
+The runtime repair code passed all five workflows on commit 4237e5e3bb71c018338b8e6caaaad7ede1933bc7. The evidence/workflow-controls commit 9a4d0b0c69f1bfeee78ef0769eb0ff38d04d27dd and the final deterministic signature-test fix 037c1c539ed33dea8bedab2eb071503b6d97c2c5 were each re-verified by all five workflows. The final test-fix run reported 367/367 passing, including the hardening signature-tamper case. The core suite reported 367 tests, 367 passed, 0 failed. Node.js 22 was used for project checks. npm ci, typecheck, build, hardening, dependency remediation preview and 4x4 benchmark all passed. See reports/CI-EVIDENCE.md for exact links.
 
 ## Not completed
 
