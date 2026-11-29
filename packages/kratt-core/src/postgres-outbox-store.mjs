@@ -51,6 +51,18 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
      [approval.key_id,approval.nonce,approval.approval_id,approval.expires_at,at]);
     if(nonce.rowCount!==1)return{ok:false,reason:"APPROVAL_REPLAYED"};
    }
+  if(!task||!validId(task.task_id)||!principal||!validId(principal.id)||task.actor!==principal.id||
+   !validId(approval?.key_id)||!validId(approval?.nonce)||!validId(approval?.approval_id)||!validTime(approval?.expires_at)||
+   Date.parse(approval.expires_at)<=Date.parse(at)||!validIdempotencyKey(idempotencyKey)||!HEX.test(approval?.request_digest??"")||!HEX.test(approval?.signature_digest??""))
+   return{ok:false,reason:"RESERVATION_INPUT_INVALID"};
+  const intentId="intent:"+digest(idempotencyKey),outboxId="outbox:"+digest(idempotencyKey);
+  const event={schema_version:SCHEMA,event_id:intentId,event_type:"dispatch.intent_committed",created_at:at,actor_id:principal.id,task_id:task.task_id,
+   provider:task.constraints?.provider??"unknown",operation:task.action,idempotency_key:idempotencyKey,approval_key_id:approval.key_id,approval_id:approval.approval_id,request_digest:approval.request_digest};
+  try{return await tx(pool,async c=>{
+   await c.query("SELECT pg_advisory_xact_lock(hashtext($1))",[task.task_id]);
+   const nonce=await c.query("INSERT INTO kratt_approval_nonces(key_id,nonce,approval_id,expires_at,consumed_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(key_id,nonce) DO NOTHING RETURNING key_id",
+    [approval.key_id,approval.nonce,approval.approval_id,approval.expires_at,at]);
+   if(nonce.rowCount!==1)return{ok:false,reason:"APPROVAL_REPLAYED"};
    const cancelled=await c.query("SELECT task_id FROM kratt_cancelled_tasks WHERE task_id=$1 FOR UPDATE",[task.task_id]);
    if(cancelled.rowCount)return{ok:false,reason:"TASK_CANCELLED"};
    const intent=await c.query("INSERT INTO kratt_dispatch_intents(idempotency_key,task_id,actor_id,provider,operation,status,created_at) VALUES($1,$2,$3,$4,$5,'INTENT_COMMITTED',$6) ON CONFLICT(idempotency_key) DO NOTHING RETURNING idempotency_key",
@@ -136,4 +148,5 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
   });
  }
  return Object.freeze({appendDecision,reserveAuthorizedIntent,claimOutbox,finishOutbox,retryOutbox,cancelTask,verifyAuditChain});
+ return Object.freeze({reserveAuthorizedIntent,claimOutbox,finishOutbox,retryOutbox,cancelTask});
 }
