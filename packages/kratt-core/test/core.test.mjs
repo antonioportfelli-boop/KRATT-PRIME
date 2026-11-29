@@ -11,6 +11,43 @@ import { MemoryLedger } from "../src/memory-ledger.mjs";
 import { createSaga, transitionSaga } from "../src/saga.mjs";
 import { AgentRegistry } from "../src/agent-registry.mjs";
 
+const at = "2026-11-04T08:00:00.000Z";
+const now = Date.parse(at);
+const task = (overrides = {}) => ({
+  schema_version: KRATT_SCHEMA_VERSION, task_id: "task-1", actor: "builder", action: "repo.read",
+  target: { resource_type: "repository", resource_id: "KRATT-PRIME" }, constraints: { branch: "integration" },
+  required_evidence: [], created_at: at, requested_authority: ["untrusted.request.authority"], status: "PENDING", ...overrides,
+});
+const context = (overrides = {}) => ({
+  schema_version: KRATT_SCHEMA_VERSION, authorities: ["repository.read", "repository.approve"],
+  allowed_targets: [{ resource_type: "repository", resource_id: "KRATT-PRIME", branch: "integration" }],
+  policies: [{ action: "repo.read", required_authority: "repository.read", target_types: ["repository"], side_effect_class: "READ_ONLY" }],
+  evaluated_at: at, expires_at: "2026-11-04T08:05:00.000Z", kill_switch: false, ...overrides,
+});
+const evidence = (overrides = {}) => ({
+  schema_version: KRATT_SCHEMA_VERSION, evidence_id: "evidence-1", subject: "KRATT-PRIME", claim_type: "TESTS_PASSED",
+  source: { source_type: "github", source_id: "run-1", revision: "0123456789012345678901234567890123456789" },
+  observed_at: at, verification_method: "signed-attestation", result: "VERIFIED", artifact_digest: null, metadata: {}, ...overrides,
+});
+
+test("task and trusted-context contracts reject privilege injection and unsafe shapes", () => {
+  assert.equal(validateTaskEnvelope(task()).ok, true);
+  assert.equal(validateTaskEnvelope({ ...task(), isAdmin: true }).ok, false);
+  const accessor = task(); Object.defineProperty(accessor, "admin", { enumerable: true, get() { throw new Error("must not run"); } });
+  assert.equal(validateTaskEnvelope(accessor).ok, false);
+  const sparse = []; sparse.length = 1;
+  assert.equal(validateTaskEnvelope(task({ required_evidence: sparse })).ok, false);
+  assert.equal(validateTrustedContext(context()).ok, true);
+  assert.equal(validateTrustedContext({ ...context(), expires_at: undefined }).ok, false);
+});
+
+test("policy denies task-requested authority, out-of-scope targets and kill-switch actions", () => {
+  assert.equal(evaluatePolicy(task(), [], context(), { now }).decision, "ALLOW");
+  assert.equal(evaluatePolicy(task(), [], context({ authorities: [] }), { now }).decision, "DENY");
+  assert.equal(evaluatePolicy(task({ target: { resource_type: "repository", resource_id: "OTHER" } }), [], context(), { now }).decision, "DENY");
+  assert.equal(evaluatePolicy(task(), [], context({ kill_switch: true }), { now }).decision, "DENY");
+  assert.equal(evaluatePolicy(task(), [], context(), {}).decision, "BLOCKED");
+});
 const at = "2026-11-04T07:00:00Z";
 const at = "2026-11-04T08:00:00.000Z";
 const now = Date.parse(at);
@@ -157,6 +194,7 @@ test("same-action overlapping policies block while distinct target types do not 
   assert.equal(evaluatePolicy(task({ action: "resource.read" }), [], context({ policies }), { now }).decision, "ALLOW");
   assert.equal(evaluatePolicy(task(), [], context({ policies: [...context().policies, ...context().policies] }), { now }).decision, "BLOCKED");
 });
+
 test("memory ledger rejects duplicate IDs and verifies entries",()=>{const m=new MemoryLedger();assert.equal(m.append({id:"m1",kind:"finding",createdAt:at,payload:{sha:"abc"}}).ok,true);assert.equal(m.append({id:"m1",kind:"finding",createdAt:at,payload:{sha:"x"}}).reason,"DUPLICATE_MEMORY_ID");assert.equal(m.verify().ok,true);});
 test("Saga state machine rejects invalid transitions",()=>{let s=createSaga({id:"s1",goal:"audit",createdAt:at});s=transitionSaga(s,"RUNNING",{id:"e1",at,kind:"start"}).value;assert.equal(transitionSaga(s,"PENDING",{id:"e2",at,kind:"rewind"}).reason,"INVALID_STATE_TRANSITION");});
 test("agent registry prevents privilege escalation",()=>{const a=new AgentRegistry();assert.equal(a.registerAgent({id:"builder",scopes:["repository.read"],status:"active"}).ok,true);assert.equal(a.registerAgent({id:"root",scopes:["production.deploy"],status:"active"}).reason,"INVALID_AGENT");a.registerTool({name:"read",requiredScopes:["repository.read"]});assert.equal(a.authorize("builder","read","repository.read").allowed,true);assert.equal(a.authorize("builder","read","production.deploy").allowed,false);});

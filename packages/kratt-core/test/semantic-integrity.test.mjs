@@ -1,43 +1,94 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSemanticPreservation, evaluateTalmudPreflight, evaluateAntiTalmudPostflight, createCorrectionProposal, evaluateEchoRestoration, appendMeridianNode, verifyMeridianChain } from "../src/semantic-integrity.mjs";
+import {
+  evaluateSemanticPreservation, evaluateTalmudPreflight, evaluateAntiTalmudPostflight,
+  createCorrectionProposal, evaluateEchoRestoration, evaluatePolymorphosisRoundTrip,
+  evaluateSemanticMemoryDependencies, appendMeridianNode, verifyMeridianChain,
+  createSipa11GuardedDispatchRuntime,
+} from "../src/semantic-integrity.mjs";
 
-const source = () => ({ modality: "MUST", subject: "repository:KRATT-PRIME", scope: "branch:feature", conditions: ["approval:request-bound"], effect: "read-only", authority: "repository.read", freshness: "max-age:5m", provenance: "source:policy-v1", prohibitedEquivalences: ["approval!=authorization"] });
-const validCandidate = () => structuredClone(source());
-
-test("semantic comparison detects modality weakening and dropped conditions", () => {
-  const candidate = validCandidate(); candidate.modality = "SHOULD"; candidate.conditions = [];
-  const result = evaluateSemanticPreservation(source(), candidate);
-  assert.equal(result.ok, false); assert.ok(result.findings.includes("MODALITY_WEAKENED")); assert.ok(result.findings.includes("CONDITION_DROPPED"));
+const source = () => ({
+  modality: "MUST", subject: "repository:KRATT-PRIME", scope: "branch:feature",
+  conditions: ["approval:request-bound"], effect: "read-only", authority: "repository.read",
+  power: "read", freshness: "max-age:5m", provenance: "source:policy-v1",
+  principle: "preserve-source", wordMeaning: "distinct", prohibitedEquivalences: ["approval!=authorization"],
+});
+const candidate = () => structuredClone(source());
+const preflight = () => ({
+  source: source(), proposed: candidate(), provenanceVerified: true, evidenceVerified: true,
+  authorityScoped: true, conflictFree: true, sourceVersionKnown: true, freshnessVerified: true,
 });
 
-test("semantic comparison rejects authority, scope, and provenance changes", () => {
-  const candidate = validCandidate(); candidate.authority = "repository.write"; candidate.scope = "all"; candidate.provenance = "unknown";
-  const result = evaluateSemanticPreservation(source(), candidate);
-  assert.deepEqual(result.findings, ["SCOPE_CHANGED_OR_MISSING", "AUTHORITY_CHANGED_OR_MISSING", "PROVENANCE_CHANGED_OR_MISSING"]);
+test("semantic comparison blocks modality weakening and dropped conditions", () => {
+  const next = candidate(); next.modality = "SHOULD"; next.conditions = [];
+  const result = evaluateSemanticPreservation(source(), next);
+  assert.equal(result.ok, false);
+  assert.ok(result.findings.includes("MODALITY_WEAKENED"));
+  assert.ok(result.findings.includes("CONDITION_DROPPED"));
 });
 
-test("Talmud preflight fails closed unless every trust gate passes", () => {
-  const input = { source: source(), proposed: validCandidate(), provenanceVerified: true, evidenceVerified: true, authorityScoped: true, conflictFree: true };
-  assert.equal(evaluateTalmudPreflight(input).decision, "PASS");
-  assert.equal(evaluateTalmudPreflight({ ...input, authorityScoped: false }).decision, "BLOCKED");
+test("semantic comparison catches polarity changes and non-obvious word dimensions", () => {
+  const next = candidate(); next.modality = "MUST_NOT"; next.wordMeaning = "authority";
+  const result = evaluateSemanticPreservation(source(), next);
+  assert.ok(result.findings.includes("MODALITY_POLARITY_CHANGED"));
+  assert.ok(result.findings.includes("WORDMEANING_CHANGED"));
 });
 
-test("Anti-Talmud requires independent postflight evidence", () => {
-  assert.equal(evaluateAntiTalmudPostflight({ expected: source(), observed: validCandidate() }).decision, "QUARANTINE");
-  const observed = validCandidate(); observed.effect = "external-write";
+test("semantic comparison rejects unknown keys, accessor fields and sparse conditions", () => {
+  const unknown = candidate(); unknown.semanticShortcut = true;
+  assert.equal(evaluateSemanticPreservation(source(), unknown).ok, false);
+  const accessor = candidate();
+  Object.defineProperty(accessor, "authority", { enumerable: true, get() { throw new Error("must not run"); } });
+  assert.equal(evaluateSemanticPreservation(source(), accessor).ok, false);
+  const sparse = candidate(); sparse.conditions = new Array(1);
+  assert.equal(evaluateSemanticPreservation(source(), sparse).ok, false);
+});
+
+test("Talmud preflight passes only when all source, evidence, authority and conflict gates pass", () => {
+  assert.equal(evaluateTalmudPreflight(preflight()).decision, "PASS");
+  assert.equal(evaluateTalmudPreflight({ ...preflight(), sourceVersionKnown: false }).decision, "BLOCKED");
+  assert.equal(evaluateTalmudPreflight({ ...preflight(), authorityScoped: false }).decision, "BLOCKED");
+});
+
+test("Anti-Talmud requires independent evidence and detects actual divergence", () => {
+  assert.equal(evaluateAntiTalmudPostflight({ expected: source(), observed: candidate() }).decision, "QUARANTINE");
+  const observed = candidate(); observed.effect = "external-write";
   assert.equal(evaluateAntiTalmudPostflight({ expected: source(), observed, independentEvidenceVerified: true }).decision, "FINDING");
 });
 
-test("Correction Forge emits proposal only with verified source and explicit invariants", () => {
-  const input = { proposalId: "corr-1", findingId: "finding-1", affectedObjectIds: ["echo-1"], restoredInvariants: ["authority"], sourceVerified: true };
-  assert.equal(createCorrectionProposal(input).ok, true);
-  assert.equal(createCorrectionProposal({ ...input, sourceVerified: false }).ok, false);
+test("Correction Forge freezes a proposal but never grants application rights", () => {
+  const proposal = createCorrectionProposal({
+    proposalId: "correction-1", findingId: "finding-1", affectedObjectIds: ["echo-1"],
+    sourceReferences: ["github:commit:abc"], restoredInvariants: ["authority", "scope"],
+    dependencyObjectIds: ["memory-1"], testReferences: ["test:semantic-1"], sourceVerified: true,
+  });
+  assert.equal(proposal.ok, true);
+  assert.equal(proposal.proposal.applicationAllowed, false);
+  assert.equal(proposal.proposal.status, "PROPOSED");
+  assert.equal(Object.isFrozen(proposal.proposal), true);
+  assert.equal(Object.isFrozen(proposal.proposal.restoredInvariants), true);
+  assert.equal(createCorrectionProposal({ ...proposal.proposal, sourceVerified: false }).ok, false);
 });
 
-test("Echo restoration is quarantined until Meridian, approval, and invariants pass", () => {
-  assert.equal(evaluateEchoRestoration({ meridianRestored: false, approvalVerified: true, invariantsVerified: true }).decision, "QUARANTINE");
-  assert.equal(evaluateEchoRestoration({ meridianRestored: true, approvalVerified: true, invariantsVerified: true }).decision, "RELEASE_ELIGIBLE");
+test("Echo restoration requires Meridian, approval, constitution, invariant and round-trip gates", () => {
+  const ready = { meridianRestored: true, meridianVerified: true, approvalVerified: true, invariantsVerified: true, constitutionVersionMatches: true, roundTripVerified: true };
+  assert.equal(evaluateEchoRestoration({ ...ready, meridianRestored: false }).decision, "QUARANTINE");
+  assert.equal(evaluateEchoRestoration({ ...ready, approvalVerified: false }).decision, "BLOCKED");
+  assert.equal(evaluateEchoRestoration(ready).decision, "RELEASE_ELIGIBLE");
+});
+
+test("Polymorphosis round-trip catches unpreserved fields and blocks privilege loss", () => {
+  assert.equal(evaluatePolymorphosisRoundTrip({ canonical: source(), forward: candidate(), restored: candidate() }).decision, "ROUND_TRIP_PRESERVED");
+  const next = candidate(); next.scope = "all-resources";
+  assert.equal(evaluatePolymorphosisRoundTrip({ canonical: source(), forward: next, restored: candidate() }).ok, false);
+  const privileged = evaluatePolymorphosisRoundTrip({ canonical: source(), forward: candidate(), restored: candidate(), declaredLosses: ["authority"] });
+  assert.equal(privileged.decision, "BLOCKED");
+});
+
+test("semantic memory becomes stale when provenance evidence is invalidated", () => {
+  const memory = { id: "memory-1", evidenceIds: ["evidence-a", "evidence-b"], provenanceVerified: true };
+  assert.equal(evaluateSemanticMemoryDependencies(memory, ["evidence-b"]).decision, "STALE");
+  assert.equal(evaluateSemanticMemoryDependencies({ ...memory, provenanceVerified: false }, []).decision, "QUARANTINE");
 });
 
 test("Meridian chain detects tampering and rejects duplicate node IDs", () => {
