@@ -123,7 +123,7 @@ test("TinyFish connects through trusted promotion and reads through executeRead"
   const connected = await bridge.connect("tinyfish");
   assert.equal(connected.status, "OK");
   assert.equal(connected.state, "VERIFIED_READ_ONLY");
-  assert.deepEqual(connected.advertisedTools, ["search", "fetch_content"]);
+  assert.deepEqual(connected.advertisedTools, ["fetch_content", "search"]);
 
   const result = await bridge.read({
     providerId: "tinyfish",
@@ -194,7 +194,7 @@ test("an untrusted verification result cannot promote a connected MCP provider",
   });
   const result = await bridge.connect("tinyfish");
   assert.equal(result.status, "ERROR");
-  assert.equal(result.reason, "MCP_READ_ONLY_PROMOTION_DENIED");
+  assert.equal(result.reason, "TRUSTED_ADAPTER_VERIFICATION_REQUIRED");
   assert.equal(orchestrator.snapshot().adapters.find(adapter => adapter.id === "tinyfish-mcp").state, "ERROR");
 });
 
