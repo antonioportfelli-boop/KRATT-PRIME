@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { validateTaskEnvelope } from "../../contracts.mjs";
 
 export const KRATT_STEEL_ADAPTER_VERSION = "kratt-steel/v1";
@@ -15,6 +16,10 @@ const FORBIDDEN_ACTIONS = Object.freeze([
   "deploy",
   "secret:read"
 ]);
+
+function repositoryResourceId(repository) {
+  return `repo-${createHash("sha256").update(repository, "utf8").digest("hex").slice(0, 32)}`;
+}
 
 function isPlainObject(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
@@ -85,7 +90,9 @@ export async function mapKrattTaskToSteel(taskInput, {
   if (!TASK_ID.test(task.task_id)) {
     return { ok: false, reason: "TASK_ID_NOT_STEEL_COMPATIBLE" };
   }
-  if (!validRoute(route) || route.repository !== task.target.resource_id) {
+  const repositoryId = typeof route?.repository === "string" ? repositoryResourceId(route.repository) : null;
+  if (!validRoute(route) || repositoryId !== task.target.resource_id ||
+      task.required_evidence.some(item => item.required && item.subject !== repositoryId)) {
     return { ok: false, reason: "STEEL_ROUTE_INVALID_OR_OUT_OF_SCOPE" };
   }
   if (typeof authorizeTask !== "function") {
