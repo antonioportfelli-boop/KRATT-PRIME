@@ -157,6 +157,7 @@ test("agent registry prevents privilege escalation",()=>{const a=new AgentRegist
 
 
 
+
 test("Memory Ledger is append-only, detects duplicate IDs and verifies its digest chain", () => {
   const ledger = new MemoryLedger();
   assert.equal(ledger.append({ id: "m1", kind: "finding", createdAt: at, payload: { digest: "abc" } }).ok, true);
