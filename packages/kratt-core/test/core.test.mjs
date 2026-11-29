@@ -156,6 +156,7 @@ test("Saga state machine rejects invalid transitions",()=>{let s=createSaga({id:
 test("agent registry prevents privilege escalation",()=>{const a=new AgentRegistry();assert.equal(a.registerAgent({id:"builder",scopes:["repository.read"],status:"active"}).ok,true);assert.equal(a.registerAgent({id:"root",scopes:["production.deploy"],status:"active"}).reason,"INVALID_AGENT");a.registerTool({name:"read",requiredScopes:["repository.read"]});assert.equal(a.authorize("builder","read","repository.read").allowed,true);assert.equal(a.authorize("builder","read","production.deploy").allowed,false);});
 
 
+
 test("Memory Ledger is append-only, detects duplicate IDs and verifies its digest chain", () => {
   const ledger = new MemoryLedger();
   assert.equal(ledger.append({ id: "m1", kind: "finding", createdAt: at, payload: { digest: "abc" } }).ok, true);
