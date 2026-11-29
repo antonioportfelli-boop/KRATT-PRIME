@@ -107,7 +107,7 @@ test("blocks expired approval", () => {
 test("requires explicit destructive approval", () => {
   assert.equal(evaluateIntegrationOperation({
     integration: descriptor(), operation: operation({ class: OPERATION_CLASSES.DESTRUCTIVE_WRITE }),
-    request: request(), effectiveScopes: scopes, approval: approval({ destructive: false }),
+    request: request(), effectiveScopes: scopes, approval: approval({ destructive: false }), now: Date.parse("2026-11-25T12:00:00.000Z"),
   }).code, "DESTRUCTIVE_APPROVAL_REQUIRED");
 });
 test("blocks provider mismatch", () => {
@@ -119,7 +119,7 @@ test("blocks provider mismatch", () => {
 test("creates minimal redacted audit record", () => {
   const decision = evaluateIntegrationOperation({
     integration: descriptor(), operation: operation(), request: request(),
-    effectiveScopes: scopes, approval: approval(),
+    effectiveScopes: scopes, approval: approval(), now: Date.parse("2026-11-25T12:00:00.000Z"),
   });
   const audit = toCapabilityAuditRecord(decision, {
     integrationId: "github.primary", actorRef: "principal:antonio",
