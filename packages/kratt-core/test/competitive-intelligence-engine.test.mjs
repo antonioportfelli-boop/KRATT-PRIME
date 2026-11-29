@@ -18,6 +18,7 @@ const offer=(id,sku,price,currency="USD",billing_unit="USER_MONTH",usage_model="
  credit_pack_price:null,credit_pack_size:null,observed_at:at,...overrides
 });
 const claim=(id,kind,options={})=>({claim_id:id,kind,competitor_id:"salesforce",statement:"Published Agentforce pricing is visible.",
+const claim=(id,kind,options={})=>({claim_id:id,claim_key:id,kind,competitor_id:"salesforce",statement:"Published Agentforce pricing is visible.",
  baseline_ref:null,observation_ref:null,baseline_value:null,current_value:null,
  assessments:[assessment("price-evidence")],...options});
 const signal=overrides=>({
@@ -29,6 +30,7 @@ const signal=overrides=>({
  claims:[claim("catalog-claim","PRICING_CATALOG")],evidence:[evidence("price-evidence")],
  pricing_observations:[offer("coworker-us","agentforce-coworker-user-license",50)],
  ranking_snapshot:{universe_id:"agent-platforms-top10",observed_at:at,entries:[{competitor_id:"salesforce",rank:1}]},
+ ranking_snapshot:{universe_id:"agent-platforms-top10",observed_at:at,source_evidence_id:"price-evidence",entries:[{competitor_id:"salesforce",rank:1}]},
  ...overrides
 });
 function makeEngine({sourceVerified=true}={}){

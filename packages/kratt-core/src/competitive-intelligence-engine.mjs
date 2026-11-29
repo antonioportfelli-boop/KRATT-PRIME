@@ -63,6 +63,8 @@ function validateSignal(s){
  for(const c of s.claims){
   if(!exact(c,["claim_id","kind","competitor_id","statement","baseline_ref","observation_ref","baseline_value","current_value","assessments"])||
    !validId(c.claim_id)||!KINDS.has(c.kind)||!validId(c.competitor_id)||
+  if(!exact(c,["claim_id","claim_key","kind","competitor_id","statement","baseline_ref","observation_ref","baseline_value","current_value","assessments"])||
+   !validId(c.claim_id)||!validId(c.claim_key)||!KINDS.has(c.kind)||!validId(c.competitor_id)||
    typeof c.statement!=="string"||c.statement.length<1||c.statement.length>1200||
    (c.baseline_ref!==null&&!validId(c.baseline_ref))||(c.observation_ref!==null&&!validId(c.observation_ref))||
    ![null,"string","number"].includes(c.baseline_value===null?null:typeof c.baseline_value)||
@@ -84,6 +86,8 @@ function validateSignal(s){
  if(s.ranking_snapshot!==null){
   if(!exact(s.ranking_snapshot,["universe_id","observed_at","entries"])||!validId(s.ranking_snapshot.universe_id)||
    !validTime(s.ranking_snapshot.observed_at)||!Array.isArray(s.ranking_snapshot.entries)||s.ranking_snapshot.entries.length>100)
+  if(!exact(s.ranking_snapshot,["universe_id","observed_at","source_evidence_id","entries"])||!validId(s.ranking_snapshot.universe_id)||
+   !validTime(s.ranking_snapshot.observed_at)||!validId(s.ranking_snapshot.source_evidence_id)||!evidenceIds.has(s.ranking_snapshot.source_evidence_id)||!Array.isArray(s.ranking_snapshot.entries)||s.ranking_snapshot.entries.length>100)
    return "RANKING_SNAPSHOT_INVALID";
   const ranks=new Set(),competitors=new Set();
   for(const r of s.ranking_snapshot.entries)if(!exact(r,["competitor_id","rank"])||!validId(r.competitor_id)||
@@ -175,6 +179,10 @@ export function createCompetitiveIntelligenceEngine({motlemineEngine,verifyTeleg
      comparison=current?comparePrice(current,baseline):{status:"CURRENT_PRICE_OBSERVATION_MISSING"};
      if(current&&!verifiedEvidence.has(current.source_evidence_id))comparison={status:"CURRENT_PRICE_EVIDENCE_UNVERIFIED"};
     }else if(c.kind==="RANKING_CHANGE")comparison=compareRanks(signal.ranking_snapshot,baseline);
+    }else if(c.kind==="RANKING_CHANGE"){
+     comparison=compareRanks(signal.ranking_snapshot,baseline);
+     if(signal.ranking_snapshot&&!verifiedEvidence.has(signal.ranking_snapshot.source_evidence_id))comparison={status:"CURRENT_RANKING_EVIDENCE_UNVERIFIED"};
+    }
     else if(c.kind==="NEW_ENTRANT"){
      const old=new Set(baseline.competitor_ids??[]);
      const added=signal.competitor_ids.filter(id=>!old.has(id));
@@ -210,6 +218,7 @@ export function createCompetitiveIntelligenceEngine({motlemineEngine,verifyTeleg
    received_at:signal.received_at,period:signal.period,primary_competitor:signal.primary_competitor,
    telegram_source_verified:telegramVerified,
    reflection_status:reflection.status,reflection_digest:reflection.report_digest??null,
+   reflection_status:reflection.status,reflection_digest:reflection.report_digest??null,verified_evidence_ids:Object.freeze([...verifiedEvidence].sort()),
    claims:comparisons,weekly_change_status:weeklyChangeStatus,confirmed_change_count:confirmedChanges,
    unassessed_checks:unassessedChecks,
    pricing:{verified_observations:trustedOffers,unverified_observation_ids:unavailableOffers},
