@@ -109,6 +109,8 @@ test("outbox worker accepts operation without optional telemetry", async () => {
   const result = await fixture.worker.runOnce();
   assert.equal(result.results[0].status, "RECORDED");
 
+});
+
 const item={outbox_id:"outbox-01",idempotency_key:"kratt:task-01:"+"a".repeat(64),
  provider:"github",payload:{task:{task_id:"task-01"}},attempts:1,lease_token:"lease-01"};
 

@@ -1,12 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { KRATT_SCHEMA_VERSION, validateApprovalArtifact, validateTaskEnvelope } from "../src/contracts.mjs";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { KRATT_SCHEMA_VERSION, validateTaskEnvelope, validateTrustedContext } from "../src/contracts.mjs";
-import { canonicalApprovalPayload, canonicalTaskDigest, evaluatePolicy } from "../src/policy.mjs";
+import { KRATT_SCHEMA_VERSION, validateApprovalArtifact, validateTaskEnvelope, validateTrustedContext } from "../src/contracts.mjs";
 import { createTrustedAuthorizationRuntime } from "../src/trusted-runtime.mjs";
 import { createSqliteNonceStore } from "../src/sqlite-nonce-store.mjs";
-import { evaluatePolicy, createRequestBoundApprovalVerifier, canonicalApprovalPayload, canonicalTaskDigest } from "../src/policy.mjs";
+import { canonicalApprovalPayload, canonicalTaskDigest, createRequestBoundApprovalVerifier, evaluatePolicy } from "../src/policy.mjs";
 import { MemoryLedger } from "../src/memory-ledger.mjs";
 import { createSaga, transitionSaga } from "../src/saga.mjs";
 import { AgentRegistry } from "../src/agent-registry.mjs";

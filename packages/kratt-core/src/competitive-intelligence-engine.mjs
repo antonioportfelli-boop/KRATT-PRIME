@@ -61,8 +61,6 @@ function validateSignal(s){
  if(!Array.isArray(s.claims)||s.claims.length>64)return "CLAIMS_INVALID";
  const claimIds=new Set();
  for(const c of s.claims){
-  if(!exact(c,["claim_id","kind","competitor_id","statement","baseline_ref","observation_ref","baseline_value","current_value","assessments"])||
-   !validId(c.claim_id)||!KINDS.has(c.kind)||!validId(c.competitor_id)||
   if(!exact(c,["claim_id","claim_key","kind","competitor_id","statement","baseline_ref","observation_ref","baseline_value","current_value","assessments"])||
    !validId(c.claim_id)||!validId(c.claim_key)||!KINDS.has(c.kind)||!validId(c.competitor_id)||
    typeof c.statement!=="string"||c.statement.length<1||c.statement.length>1200||
@@ -84,8 +82,6 @@ function validateSignal(s){
   offerIds.add(o.observation_id);
  }
  if(s.ranking_snapshot!==null){
-  if(!exact(s.ranking_snapshot,["universe_id","observed_at","entries"])||!validId(s.ranking_snapshot.universe_id)||
-   !validTime(s.ranking_snapshot.observed_at)||!Array.isArray(s.ranking_snapshot.entries)||s.ranking_snapshot.entries.length>100)
   if(!exact(s.ranking_snapshot,["universe_id","observed_at","source_evidence_id","entries"])||!validId(s.ranking_snapshot.universe_id)||
    !validTime(s.ranking_snapshot.observed_at)||!validId(s.ranking_snapshot.source_evidence_id)||!evidenceIds.has(s.ranking_snapshot.source_evidence_id)||!Array.isArray(s.ranking_snapshot.entries)||s.ranking_snapshot.entries.length>100)
    return "RANKING_SNAPSHOT_INVALID";

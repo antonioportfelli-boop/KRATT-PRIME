@@ -48,6 +48,7 @@ test("outbox persists correlation identity from authorized intent through worker
  assert.match(store,/correlation_id:item\.correlation_id/);
  assert.match(store,/o\.correlation_id/);
  assert.match(worker,/item\?\.correlation_id/);
+ });
 test("PostgreSQL migration makes audit events append-only",()=>{
  assert.match(migration,/CREATE TRIGGER kratt_audit_no_update/i);
  assert.match(migration,/CREATE TRIGGER kratt_audit_no_delete/i);
