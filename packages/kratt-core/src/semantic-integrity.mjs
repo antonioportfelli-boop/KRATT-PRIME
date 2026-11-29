@@ -56,6 +56,70 @@ function deepFreeze(value, seen = new WeakSet()) {
 export function evaluateSemanticPreservation(source, candidate) {
   try { canonical(source); canonical(candidate); } catch { return { ok: false, findings: ["SEMANTIC_OBJECT_INVALID"] }; }
   if (!isRecord(source) || !isRecord(candidate)) return { ok: false, findings: ["SEMANTIC_OBJECT_INVALID"] };
+  const findings = [];
+  if (!own(source, "modality") || !own(candidate, "modality") || !(source.modality in MODALITY) || !(candidate.modality in MODALITY)) {
+    findings.push("MODALITY_MISSING_OR_UNKNOWN");
+  } else if (MODALITY[candidate.modality] < MODALITY[source.modality]) findings.push("MODALITY_WEAKENED");
+  for (const field of ["subject", "scope", "effect", "authority", "freshness", "provenance"]) {
+    if (own(source, field) && (!own(candidate, field) || canonical(source[field]) !== canonical(candidate[field]))) {
+      findings.push(`${field.toUpperCase()}_CHANGED_OR_MISSING`);
+    }
+const MODALITY = Object.freeze({ MUST: [3, 1], SHOULD: [2, 1], MAY: [1, 1], MUST_NOT: [3, -1], SHOULD_NOT: [2, -1], MAY_NOT: [1, -1], INFORMATIONAL: [0, 0] });
+const own = (value, key) => Object.hasOwn(value ?? {}, key);
+const isRecord = value => {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+const SEMANTIC_DIMENSIONS = Object.freeze(["subject", "scope", "effect", "authority", "power", "freshness", "provenance", "negation", "temporal", "principle", "content", "meaning", "influence", "wordContent", "wordMeaning", "wordPrinciple", "wordInfluence", "wordPower", "languageContext", "jurisdiction", "purpose", "schemaVersion"]);
+const SEMANTIC_ALLOWED = new Set(["modality", ...SEMANTIC_DIMENSIONS, "conditions", "prohibitedEquivalences", "losses"]);
+
+function canonical(value, active = new WeakSet(), path = "$") {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (typeof value === "number" && Number.isFinite(value)) return JSON.stringify(Object.is(value, -0) ? 0 : value);
+  if (typeof value !== "object" || active.has(value)) throw new TypeError("SEMANTIC_VALUE_UNSUPPORTED");
+  active.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const keys = Reflect.ownKeys(value);
+      if (keys.length !== value.length + 1 || keys.some(key => typeof key !== "string" || (key !== "length" && !/^(0|[1-9][0-9]*)$/.test(key)))) throw new TypeError("SEMANTIC_ARRAY_INVALID");
+      const items = [];
+      for (let i = 0; i < value.length; i += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
+        if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) throw new TypeError("SEMANTIC_ARRAY_INVALID");
+        items.push(canonical(descriptor.value, active, `${path}[${i}]`));
+      }
+      return `[${items.join(",")}]`;
+    }
+    if (!isRecord(value)) throw new TypeError("SEMANTIC_OBJECT_INVALID");
+    const keys = Reflect.ownKeys(value);
+    if (keys.some(key => typeof key !== "string")) throw new TypeError("SEMANTIC_SYMBOL_KEY");
+    return `{${keys.sort().map(key => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable) throw new TypeError("SEMANTIC_ACCESSOR_INVALID");
+      return `${JSON.stringify(key)}:${canonical(descriptor.value, active, `${path}.${key}`)}`;
+    }).join(",")}}`;
+  } finally { active.delete(value); }
+}
+
+
+function digest(value) { return `sha256:${createHash("sha256").update(canonical(value)).digest("hex")}`; }
+function deepFreeze(value, seen = new WeakSet()) {
+  if (value && typeof value === "object" && !seen.has(value)) {
+    seen.add(value);
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (descriptor && Object.hasOwn(descriptor, "value")) deepFreeze(descriptor.value, seen);
+    }
+    Object.freeze(value);
+  }
+  return value;
+}
+
+/** Compare semantic dimensions conservatively; this is not an NLP truth oracle. */
+export function evaluateSemanticPreservation(source, candidate) {
+  try { canonical(source); canonical(candidate); } catch { return { ok: false, findings: ["SEMANTIC_OBJECT_INVALID"] }; }
+  if (!isRecord(source) || !isRecord(candidate)) return { ok: false, findings: ["SEMANTIC_OBJECT_INVALID"] };
   if ([...Reflect.ownKeys(source), ...Reflect.ownKeys(candidate)].some(key => typeof key !== "string" || !SEMANTIC_ALLOWED.has(key))) {
     return { ok: false, findings: ["SEMANTIC_UNKNOWN_FIELD"] };
   }
@@ -85,6 +149,25 @@ export function evaluateSemanticPreservation(source, candidate) {
 /** Fail-closed preflight. PASS is not an authorization grant. */
 export function evaluateTalmudPreflight(input) {
   if (!isRecord(input)) return { decision: "BLOCKED", reasons: ["PREFLIGHT_INPUT_INVALID"] };
+  const reasons = [];
+  const preservation = evaluateSemanticPreservation(input.source, input.proposed);
+  reasons.push(...preservation.findings);
+  if (input.provenanceVerified !== true) reasons.push("PROVENANCE_NOT_VERIFIED");
+  if (input.evidenceVerified !== true) reasons.push("EVIDENCE_NOT_VERIFIED");
+  if (input.authorityScoped !== true) reasons.push("AUTHORITY_NOT_REQUEST_SCOPED");
+  if (input.conflictFree !== true) reasons.push("CONFLICT_UNRESOLVED");
+  return { decision: reasons.length ? "BLOCKED" : "PASS", reasons };
+  if (own(source, "prohibitedEquivalences")) {
+    if (!Array.isArray(source.prohibitedEquivalences) || !Array.isArray(candidate.prohibitedEquivalences)) findings.push("PROHIBITED_EQUIVALENCES_INVALID_OR_MISSING");
+    else if (source.prohibitedEquivalences.some(item => !candidate.prohibitedEquivalences.some(value => canonical(value) === canonical(item)))) findings.push("PROHIBITED_EQUIVALENCE_DROPPED");
+  }
+  if (own(candidate, "losses") && (!Array.isArray(candidate.losses) || candidate.losses.length)) findings.push("DECLARED_SEMANTIC_LOSS");
+  return { ok: findings.length === 0, findings: [...new Set(findings)] };
+}
+
+/** Fail-closed preflight. PASS is not an authorization grant. */
+export function evaluateTalmudPreflight(input) {
+  if (!isRecord(input)) return { decision: "BLOCKED", reasons: ["PREFLIGHT_INPUT_INVALID"] };
   const reasons = [...evaluateSemanticPreservation(input.source, input.proposed).findings];
   for (const [key, reason] of [
     ["provenanceVerified", "PROVENANCE_NOT_VERIFIED"], ["evidenceVerified", "EVIDENCE_NOT_VERIFIED"],
@@ -103,6 +186,37 @@ export function evaluateAntiTalmudPostflight(input) {
   return { decision: result.ok ? "PASS" : "FINDING", findings: result.findings };
 }
 
+/** Create a reviewable proposal only; never applies or self-approves a correction. */
+export function createCorrectionProposal(input) {
+  if (!isRecord(input) || typeof input.proposalId !== "string" || !input.proposalId.trim() ||
+      typeof input.findingId !== "string" || !input.findingId.trim() ||
+      !Array.isArray(input.affectedObjectIds) || !input.affectedObjectIds.length ||
+      input.affectedObjectIds.some(value => typeof value !== "string" || !value.trim()) ||
+      !Array.isArray(input.restoredInvariants) || !input.restoredInvariants.length ||
+      input.restoredInvariants.some(value => typeof value !== "string" || !value.trim()) || input.sourceVerified !== true) {
+    return { ok: false, reason: "CORRECTION_PROPOSAL_INVALID" };
+  }
+  const uniqueStrings = value => {
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || value.some(item => typeof item !== "string" || !item.trim())) throw new TypeError("CORRECTION_LIST_INVALID");
+    return [...new Set(value)];
+  };
+  try {
+    const proposal = {
+      proposalId: input.proposalId, findingId: input.findingId, affectedObjectIds: uniqueStrings(input.affectedObjectIds),
+      sourceReferences: uniqueStrings(input.sourceReferences), restoredInvariants: uniqueStrings(input.restoredInvariants),
+      dependencyObjectIds: uniqueStrings(input.dependencyObjectIds), requiredApprovalScope: input.requiredApprovalScope ?? "semantic.correction.review",
+      testReferences: uniqueStrings(input.testReferences), status: "PROPOSED", applicationAllowed: false,
+    };
+    return { ok: true, proposal: deepFreeze(proposal) };
+  } catch { return { ok: false, reason: "CORRECTION_PROPOSAL_FIELDS_INVALID" }; }
+}
+
+/** Echo restoration waits for Meridian, approval, constitution and round-trip verification. */
+export function evaluateEchoRestoration(input) {
+  if (!isRecord(input) || input.meridianRestored !== true || input.meridianVerified !== true) return { decision: "QUARANTINE", reason: "MERIDIAN_NOT_RESTORED_AND_VERIFIED" };
+  if (input.approvalVerified !== true) return { decision: "BLOCKED", reason: "RESTORATION_APPROVAL_MISSING" };
+  if (input.invariantsVerified !== true) return { decision: "BLOCKED", reason: "ECHO_INVARIANT_CHECK_FAILED" };
 /** Create a reviewable proposal only; never applies or self-approves a correction. */
 export function createCorrectionProposal(input) {
   if (!isRecord(input) || typeof input.proposalId !== "string" || !input.proposalId.trim() ||
@@ -166,6 +280,7 @@ export function verifyMeridianChain(chain) {
     previousDigest = entry.digest;
   }
   return { ok: true, count: chain.length, head: previousDigest };
+}
 }
 
 /** Loss-aware bidirectional transform check. Authority-bearing losses always block. */
