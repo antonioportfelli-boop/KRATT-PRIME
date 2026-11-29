@@ -32,6 +32,51 @@ function decision(taskId, value, reasons, evidenceIds = [], evaluatedAt = null) 
     reasons: Object.freeze(reasons), evidence_ids: Object.freeze(evidenceIds), evaluated_at: evaluatedAt });
 }
 
+/**
+ * Pure authorization evaluator.
+ *
+ * verifyEvidence MUST be supplied by the trusted composition root (for example,
+ * a server-side verifier backed by authenticated provider responses/signatures).
+ * The request payload's result enum is never proof of verification.
+ *
+ * options.now is an injectable trusted clock, in milliseconds since epoch.
+ * approvalVerifier is a trusted request-bound approval verifier. This increment
+ * requires it for policies marked approval_required; no request-side boolean grants approval.
+ */
+export function evaluatePolicy(taskInput, evidenceInput, trustedContextInput, options = {}) {
+  const trustedOptions = options && typeof options === "object" ? options : {};
+  const task = validateTaskEnvelope(taskInput);
+  const taskId = task.ok ? task.value.task_id : "invalid";
+  const context = validateTrustedContext(trustedContextInput);
+  const evaluatedAt = context.ok ? context.value.evaluated_at : null;
+  if (!task.ok) return decision(taskId, "DENY", ["INVALID_TASK_ENVELOPE"], [], evaluatedAt);
+  if (!context.ok) return decision(taskId, "BLOCKED", ["INVALID_TRUSTED_CONTEXT"], [], null);
+
+  const t = task.value, c = context.value;
+  const now = Number.isFinite(trustedOptions.now) ? trustedOptions.now : Date.now();
+  const maxContextAgeMs = Number.isFinite(trustedOptions.maxContextAgeMs) && trustedOptions.maxContextAgeMs >= 0
+    ? trustedOptions.maxContextAgeMs : 5 * 60 * 1000;
+
+  if (t.status !== "PENDING")
+    return decision(t.task_id, "DENY", [t.status === "CANCELLED" ? "TASK_CANCELLED" : "TASK_NOT_PENDING"], [], evaluatedAt);
+  if (c.kill_switch)
+    return decision(t.task_id, "DENY", ["GLOBAL_KILL_SWITCH_ACTIVE"], [], evaluatedAt);
+
+  const contextTime = Date.parse(c.evaluated_at), contextExpiry = Date.parse(c.expires_at);
+  if (contextTime > now || contextExpiry <= now || now - contextTime > maxContextAgeMs)
+    return decision(t.task_id, "BLOCKED", ["TRUSTED_CONTEXT_STALE_OR_EXPIRED"], [], evaluatedAt);
+
+  if (!Array.isArray(evidenceInput) || evidenceInput.length > 256)
+    return decision(t.task_id, "INSUFFICIENT_EVIDENCE", ["INVALID_EVIDENCE_SET"], [], evaluatedAt);
+  if (!c.policies.length)
+    return decision(t.task_id, "BLOCKED", ["MISSING_POLICY"], [], evaluatedAt);
+
+  const actionRules = c.policies.filter(p => p.action === t.action);
+  if (actionRules.length === 0) return decision(t.task_id,"DENY",["UNSUPPORTED_ACTION"],[],evaluatedAt);
+  const applicable = actionRules.filter(p => p.target_types.includes(t.target.resource_type));
+  if (applicable.length === 0) return decision(t.task_id,"DENY",["TARGET_TYPE_NOT_ALLOWED"],[],evaluatedAt);
+  if (applicable.length !== 1) return decision(t.task_id,"BLOCKED",["POLICY_CONFLICT"],[],evaluatedAt);
+  const rule = applicable[0];
 export function canonicalTaskDigest(input) {
   const checked = validateTaskEnvelope(input);
   if (!checked.ok) return null;
@@ -79,6 +124,8 @@ export function createRequestBoundApprovalVerifier({ verifySignature, consumeNon
   };
 }
 
+  const sideEffect = rule.side_effect_class;
+  const writing = ["LOCAL_WRITE","EXTERNAL_WRITE","IRREVERSIBLE"].includes(sideEffect);
 export function evaluatePolicy(taskInput, evidenceInput, contextInput, options = {}) {
   const taskCheck = validateTaskEnvelope(taskInput);
   const taskId = taskCheck.ok ? taskCheck.value.task_id : "invalid";

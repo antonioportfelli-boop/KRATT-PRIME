@@ -1,17 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { KRATT_SCHEMA_VERSION, validateApprovalArtifact, validateTaskEnvelope } from "../src/contracts.mjs";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { KRATT_SCHEMA_VERSION, validateTaskEnvelope, validateTrustedContext } from "../src/contracts.mjs";
 import { canonicalApprovalPayload, canonicalTaskDigest, evaluatePolicy } from "../src/policy.mjs";
 import { createTrustedAuthorizationRuntime } from "../src/trusted-runtime.mjs";
+import { createSqliteNonceStore } from "../src/sqlite-nonce-store.mjs";
+import { evaluatePolicy, createRequestBoundApprovalVerifier, canonicalApprovalPayload, canonicalTaskDigest } from "../src/policy.mjs";
 import { MemoryLedger } from "../src/memory-ledger.mjs";
 import { createSaga, transitionSaga } from "../src/saga.mjs";
 import { AgentRegistry } from "../src/agent-registry.mjs";
 
+const at = "2026-11-04T07:00:00Z";
 const at = "2026-11-04T08:00:00.000Z";
 const now = Date.parse(at);
 const task = (overrides={}) => ({schema_version:KRATT_SCHEMA_VERSION,task_id:"task-1",actor:"builder",action:"repo.read",target:{resource_type:"repository",resource_id:"KRATT-PRIME"},constraints:{branch:"integration"},required_evidence:[],created_at:at,requested_authority:["admin"],status:"PENDING",...overrides});
-const context = (overrides={}) => ({schema_version:KRATT_SCHEMA_VERSION,authorities:["repository.read"],allowed_targets:[{resource_type:"repository",resource_id:"KRATT-PRIME"}],policies:[{action:"repo.read",required_authority:"repository.read",target_types:["repository"],side_effect_class:"READ_ONLY"}],evaluated_at:at,...overrides});
+const context = (overrides={}) => ({schema_version:KRATT_SCHEMA_VERSION,authorities:["repository.read"],allowed_targets:[{resource_type:"repository",resource_id:"KRATT-PRIME",branch:"integration"}],policies:[{action:"repo.read",required_authority:"repository.read",target_types:["repository"],side_effect_class:"READ_ONLY"}],evaluated_at:at,expires_at:"2026-11-04T07:05:00Z",kill_switch:false,...overrides});
 const evidence = () => ({schema_version:KRATT_SCHEMA_VERSION,evidence_id:"ev-1",subject:"KRATT-PRIME",claim_type:"TESTS_PASSED",source:{source_type:"github",source_id:"run-1",revision:"0123456789012345678901234567890123456789"},observed_at:at,verification_method:"signed-attestation",result:"VERIFIED",artifact_digest:null,metadata:{}});
 const verifyEvidence = record => record.source.source_type === "github" && record.verification_method === "signed-attestation";
 
@@ -25,6 +29,8 @@ test("invalid trusted context blocks",()=>{assert.equal(evaluatePolicy(task(),[]
 test("caller-provided VERIFIED flag is not trusted",()=>{
  const t=task({required_evidence:[{claim_type:"TESTS_PASSED",subject:"KRATT-PRIME",required:true,revision:null}]});
  assert.equal(evaluatePolicy(t,[evidence()],context(),{now}).decision,"INSUFFICIENT_EVIDENCE");
+ const matchingEvidence = {...evidence(),subject:"KRATT-PRIME"};
+ assert.equal(evaluatePolicy(t,[matchingEvidence],context(),{now,verifyEvidence}).decision,"ALLOW");
  assert.equal(evaluatePolicy(t,[evidence()],context(),{now,verifyEvidence}).decision,"ALLOW");
 });
 test("external write with empty evidence is denied",()=>{
@@ -32,7 +38,7 @@ test("external write with empty evidence is denied",()=>{
  const c=context({policies:[{action:"repo.write",required_authority:"repository.read",target_types:["repository"],side_effect_class:"EXTERNAL_WRITE",approval_required:true,approval_authority:"repository.approve",required_claims:["TESTS_PASSED"]}]});
  assert.equal(evaluatePolicy(t,[],c,{now,approvalVerifier:()=>true}).decision,"DENY");
 });
-const writeTask = (overrides={}) => task({action:"repo.write",constraints:{provider:"github"},required_evidence:[{claim_type:"TESTS_PASSED",subject:"KRATT-PRIME",required:true,revision:null}],...overrides});
+const writeTask = (overrides={}) => task({action:"repo.write",constraints:{branch:"integration",provider:"github"},required_evidence:[{claim_type:"TESTS_PASSED",subject:"KRATT-PRIME",required:true,revision:null}],...overrides});
 const writeContext = () => context({policies:[{action:"repo.write",required_authority:"repository.read",target_types:["repository"],side_effect_class:"EXTERNAL_WRITE",approval_required:true,approval_authority:"repository.approve",required_claims:["TESTS_PASSED"]}]});
 const approvalArtifact = (overrides={}) => ({
  schema_version:KRATT_SCHEMA_VERSION,approval_id:"approval-1",task_id:"task-1",actor:"builder",
