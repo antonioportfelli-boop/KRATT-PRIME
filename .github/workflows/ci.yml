@@ -28,6 +28,22 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
+      - name: Validate package manifest and lockfile before install
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+
+          const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+          const root = lock.packages?.[''];
+
+          assert.ok(root, 'package-lock.json must contain the root package entry');
+          assert.equal(lock.lockfileVersion, 3, 'expected lockfileVersion 3');
+          assert.deepEqual(root.dependencies ?? {}, manifest.dependencies ?? {}, 'dependencies must match the lockfile');
+          assert.deepEqual(root.devDependencies ?? {}, manifest.devDependencies ?? {}, 'devDependencies must match the lockfile');
+          console.log('package.json and package-lock.json are valid and synchronized');
+          NODE
       - name: Install
         run: npm ci
       - name: KRATT core and orchestration contract tests
