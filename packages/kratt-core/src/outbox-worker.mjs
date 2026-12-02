@@ -1,10 +1,15 @@
 import { performance } from "node:perf_hooks";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
+const ERROR_CODE = /^[A-Z0-9_:-]{1,96}$/;
 
 function taskCorrelationId(item) {
   const value = item?.correlation_id ?? item?.payload?.correlation_id ?? item?.payload?.task?.task_id ?? item?.payload?.task_id;
   return typeof value === "string" && ID.test(value) ? value : null;
+}
+
+function normalizedErrorCode(value, fallback) {
+  return typeof value === "string" && ERROR_CODE.test(value) ? value : fallback;
 }
 
 /**
@@ -82,16 +87,35 @@ export function createOutboxWorker({
       }
 
       const started = performance.now();
+      const execution = Object.freeze({
+        outboxId: item.outbox_id,
+        leaseToken: item.lease_token,
+        workerId,
+        provider: item.provider,
+        idempotencyKey: item.idempotency_key,
+        correlationId: item.correlation_id ?? taskCorrelationId(item),
+      });
       try {
         const result = await adapter.dispatch({
           payload: item.payload,
-          idempotencyKey:item.idempotency_key
+          idempotencyKey: item.idempotency_key,
+          execution,
         });
         const duration = performance.now() - started;
         const valid = result && typeof result === "object" &&
-          ["accepted", "completed"].includes(result.status);
+          ["accepted", "completed", "failed"].includes(result.status);
+        const failureCode = result?.status === "failed"
+          ? normalizedErrorCode(result.code, "PROVIDER_REJECTED")
+          : null;
+        const outcomeStatus = valid && result.status !== "failed" ? "COMPLETED" : "FAILED";
         const outcome = valid
-          ? { status: "COMPLETED", audit_result: { status: result.status } }
+          ? {
+              status: outcomeStatus,
+              audit_result: {
+                status: result.status,
+                ...(failureCode ? { code: failureCode } : {}),
+              },
+            }
           : { status: "FAILED", audit_result: { status: "invalid_result" } };
         const finished = await store.finishOutbox({
           outboxId: item.outbox_id,
@@ -100,32 +124,33 @@ export function createOutboxWorker({
           taskId: item.payload?.task?.task_id ?? item.payload?.task_id,
           outcome
         });
-        observe(duration, valid ? "completed" : "failed",
-          valid ? "PROVIDER_RESULT_ACCEPTED" : "INVALID_PROVIDER_RESULT");
+        const reason = valid
+          ? (failureCode ?? (result.status === "completed" ? "PROVIDER_RESULT_COMPLETED" : "PROVIDER_RESULT_ACCEPTED"))
+          : "INVALID_PROVIDER_RESULT";
+        observe(duration, outcomeStatus === "COMPLETED" ? "completed" : "failed", reason);
 
         if (!finished.ok) {
           emit("lease.fenced", item, "failed", "OUTBOX_LEASE_LOST", duration);
           results.push({ outbox_id: item.outbox_id, status: "LEASE_LOST" });
-        } else if (valid) {
-          emit("dispatch.completed", item, "completed",
-            result.status === "completed" ? "PROVIDER_RESULT_COMPLETED" : "PROVIDER_RESULT_ACCEPTED",
-            duration);
+        } else if (outcomeStatus === "COMPLETED") {
+          emit("dispatch.completed", item, "completed", reason, duration);
           results.push({ outbox_id: item.outbox_id, status: "RECORDED" });
         } else {
-          emit("dispatch.failed", item, "failed", "INVALID_PROVIDER_RESULT", duration);
-          results.push({ outbox_id: item.outbox_id, status: "RECORDED" });
+          emit("dispatch.failed", item, "failed", reason, duration);
+          results.push({ outbox_id: item.outbox_id, status: "RECORDED", code: reason });
         }
-      } catch {
+      } catch (error) {
         const duration = performance.now() - started;
+        const errorCode = normalizedErrorCode(error?.code, "PROVIDER_DISPATCH_FAILED");
         const retry = await store.retryOutbox({
           outboxId: item.outbox_id,
           leaseToken: item.lease_token,
-          errorCode: "PROVIDER_DISPATCH_FAILED",
+          errorCode,
           maxAttempts
         });
-        observe(duration, "failed", "PROVIDER_DISPATCH_FAILED");
-        emit("dispatch.failed", item, "failed", "PROVIDER_DISPATCH_FAILED", duration);
-        results.push({ outbox_id: item.outbox_id, status: "RETRY_SCHEDULED", retry });
+        observe(duration, "failed", errorCode);
+        emit("dispatch.failed", item, "failed", errorCode, duration);
+        results.push({ outbox_id: item.outbox_id, status: "RETRY_SCHEDULED", retry, code: errorCode });
       }
     }
 

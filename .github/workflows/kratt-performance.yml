@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feature/wave4-performance-security-hardening-2026-11-27
+      - feature/governed-readonly-provider-adapters-2026-12-02
   pull_request:
     branches:
       - main
+      - repair/main-package-manifest-2026-11-29
     paths:
       - "packages/kratt-core/**"
       - "package.json"

@@ -26,7 +26,7 @@ test("nonce, cancellation, intent, outbox and audit reservation share one transa
 });
 test("worker requires an explicit adapter and forwards the stable idempotency key",()=>{
  assert.match(worker,/Object\.hasOwn\(adapters,item\.provider\)/);
- assert.match(worker,/idempotencyKey:item\.idempotency_key/);
+ assert.match(worker,/idempotencyKey:\s*item\.idempotency_key/);
  assert.match(worker,/PROVIDER_ADAPTER_UNAVAILABLE/);
 });
 

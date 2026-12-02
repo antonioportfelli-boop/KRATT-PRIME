@@ -54,12 +54,20 @@ test("intersects server-derived principal, agent and connector scopes", () => {
 test("fails closed on absent context", () => {
   assert.equal(evaluateIntegrationOperation({}).code, "MISSING_CONTEXT");
 });
-test("blocks discovered and connected-unverified states", () => {
-  for (const state of ["DISCOVERED", "CONNECTED_UNVERIFIED"]) {
+test("blocks discovered, authenticated and connected-unverified states", () => {
+  for (const state of ["DISCOVERED", "AUTHENTICATED", "CONNECTED_UNVERIFIED"]) {
     assert.equal(evaluateIntegrationOperation({
       integration: descriptor({ state }), operation: operation(), request: request(),
       effectiveScopes: scopes, approval: approval(), now,
     }).code, "INTEGRATION_UNVERIFIED");
+  }
+});
+test("blocks blocked and unknown lifecycle states", () => {
+  for (const [state, code] of [["BLOCKED", "INTEGRATION_BLOCKED"], ["UNKNOWN", "INTEGRATION_STATE_UNKNOWN"]]) {
+    assert.equal(evaluateIntegrationOperation({
+      integration: descriptor({ state }), operation: operation(), request: request(),
+      effectiveScopes: scopes, now,
+    }).code, code);
   }
 });
 test("blocks disabled and error states", () => {

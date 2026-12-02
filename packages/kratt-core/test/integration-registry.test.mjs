@@ -68,6 +68,30 @@ test("allows a scoped read only after verification", () => {
   assert.deepEqual(result, { allowed: true, decision: "ALLOW_READ_ONLY", approval_required: false });
 });
 
+test("denies authenticated, unknown and blocked states without a verified read probe", () => {
+  const request = { ...REQUEST, mode: "read", operation: "repository.read" };
+  for (const state of ["DISCOVERED", "AUTHENTICATED", "CONNECTED_UNVERIFIED"]) {
+    assert.equal(authorizeIntegrationOperation({
+      integration: { ...INTEGRATION, state }, request, now: NOW,
+    }).reason, "INTEGRATION_NOT_VERIFIED");
+  }
+  assert.equal(authorizeIntegrationOperation({
+    integration: { ...INTEGRATION, state: "BLOCKED" }, request, now: NOW,
+  }).reason, "INTEGRATION_BLOCKED");
+  assert.equal(authorizeIntegrationOperation({
+    integration: { ...INTEGRATION, state: "UNKNOWN" }, request, now: NOW,
+  }).reason, "INTEGRATION_STATE_UNKNOWN");
+});
+
+test("supports the authentication-to-read-verification lifecycle without enabling writes", () => {
+  const authenticated = transitionIntegrationState({ ...INTEGRATION, state: "DISCOVERED" }, "AUTHENTICATED");
+  assert.equal(authenticated.ok, true);
+  const connected = transitionIntegrationState(authenticated.value, "CONNECTED_UNVERIFIED");
+  assert.equal(connected.ok, true);
+  assert.equal(transitionIntegrationState(connected.value, "WRITE_ENABLED").ok, false);
+  assert.ok(listAllowedTransitions("UNKNOWN").includes("AUTHENTICATED"));
+});
+
 test("denies reads from unverified integrations and out-of-scope read operations", () => {
   assert.equal(authorizeIntegrationOperation({
     integration: { ...INTEGRATION, state: "CONNECTED_UNVERIFIED" },

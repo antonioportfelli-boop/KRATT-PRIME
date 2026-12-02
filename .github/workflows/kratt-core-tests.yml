@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - integration/source-reconciliation-2026-10
+      - feature/governed-readonly-provider-adapters-2026-12-02
   pull_request:
     branches:
       - main
+      - repair/main-package-manifest-2026-11-29
 
 permissions:
   contents: read
