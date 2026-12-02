@@ -1,0 +1,216 @@
+{
+  "audit_date": "2026-11-29",
+  "primary_repository": "antonioportfelli-boop/KRATT-PRIME",
+  "main": {
+    "sha": "2bb65273b3fd8603fc13fb7e3795a02548c53a46",
+    "status": "unchanged_at_final_audit"
+  },
+  "repair_branch": {
+    "name": "repair/main-package-manifest-2026-11-29",
+    "starting_head": "3f51180c2a88ff23c2b57aa28821fa433eff6b58",
+    "merge_base": "2bb65273b3fd8603fc13fb7e3795a02548c53a46",
+    "pull_request": {
+      "number": 73,
+      "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/73",
+      "state": "open",
+      "draft": true,
+      "base": "main"
+    },
+    "verified_code_head": "037c1c539ed33dea8bedab2eb071503b6d97c2c5",
+    "ahead_of_main_at_verification": 11,
+    "behind_main_at_verification": 0
+  },
+  "repositories_inspected": [
+    {
+      "name": "antonioportfelli-boop/KRATT-PRIME",
+      "role": "primary",
+      "write_scope": "existing repair feature branch only"
+    },
+    {
+      "name": "3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-",
+      "role": "secondary read-only audit",
+      "branch": "feat/kratt-dual-ai-wave444",
+      "sha": "ad7b347d4c7f89140acd1c20137aecbe60fbc141"
+    },
+    {
+      "name": "Netlify project kratt-fabric",
+      "role": "deployment provenance inspection",
+      "latest_production_deploy": "6b0bbd5d59c844d81da81c8d"
+    }
+  ],
+  "ci": {
+    "commit": "037c1c539ed33dea8bedab2eb071503b6d97c2c5",
+    "test_totals": {
+      "tests": 367,
+      "passed": 367,
+      "failed": 0
+    },
+    "node_version": "22",
+    "workflows": [
+      {
+        "name": "KRATT PRIME CI",
+        "run_id": 46242744865,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242744865",
+        "result": "success"
+      },
+      {
+        "name": "CI",
+        "run_id": 46242744862,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242744862",
+        "result": "success"
+      },
+      {
+        "name": "KRATT hardening checks",
+        "run_id": 46242744842,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242744842",
+        "result": "success"
+      },
+      {
+        "name": "Dependency security remediation preview",
+        "run_id": 46242744840,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242744840",
+        "result": "success"
+      },
+      {
+        "name": "KRATT performance integration benchmark",
+        "run_id": 46242744854,
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/46242744854",
+        "result": "success"
+      }
+    ],
+    "dependency_preview_audit": "0 vulnerabilities reported for the proposed patched dependency tree",
+    "important_limit": "The proposed updated lockfile was uploaded as a CI artifact; package-lock.json in the feature branch was not modified."
+  },
+  "branch_reconciliation": [
+    {
+      "branch": "feature/forge-control-desk-wave5-2026-11-28",
+      "base": "main",
+      "ahead": 0,
+      "behind": 103,
+      "status": "behind"
+    },
+    {
+      "branch": "repair/org-kratt-ci-contract-2026-11-27",
+      "base": "main",
+      "ahead": 381,
+      "behind": 113,
+      "status": "diverged"
+    },
+    {
+      "branch": "integration/org-main-evidence-reconciliation-2026-11-29",
+      "base": "main",
+      "ahead": 397,
+      "behind": 113,
+      "status": "diverged"
+    },
+    {
+      "branch": "feature/wave12-bounded-outbox-throughput-2026-11-27",
+      "base": "feature/wp-04-adapter-contract-foundation-2026-11-27",
+      "ahead": 29,
+      "behind": 70,
+      "status": "diverged"
+    },
+    {
+      "branch": "feature/wave2-runtime-reconciliation-2026-11-26",
+      "base": "main",
+      "ahead": 175,
+      "behind": 55,
+      "status": "diverged"
+    },
+    {
+      "branch": "feature/phase11-wave10-reconciled-2026-11-23",
+      "base": "feature/wave10-observatory-hardening-remediation-v1",
+      "ahead": 65,
+      "behind": 0,
+      "status": "ahead"
+    },
+    {
+      "branch": "feature/wave1-10-observatory-http-integration-2026-11-20",
+      "base": "feature/wave10-observatory-hardening-remediation-v1",
+      "ahead": 17,
+      "behind": 4,
+      "status": "diverged"
+    },
+    {
+      "branch": "feature/phase10-runtime-observatory-v1",
+      "base": "main",
+      "ahead": 128,
+      "behind": 113,
+      "status": "diverged"
+    }
+  ],
+  "netlify": {
+    "project": "kratt-fabric",
+    "site_url": "https://kratt-fabric.netlify.app",
+    "latest_production_deploy_id": "6b0bbd5d59c844d81da81c8d",
+    "state": "ready",
+    "published_at": "2026-11-29T05:52:02.645Z",
+    "source": "upload",
+    "commit_ref": null,
+    "branch": null,
+    "framework": "tanstack-start",
+    "runtime": "nodejs22.x",
+    "edge_functions_present": true,
+    "repository_binding": "not established",
+    "deploys_started_by_this_run": 0
+  },
+  "findings": [
+    {
+      "id": "P0-BUILD-001",
+      "severity": "P0",
+      "status": "fixed_and_verified",
+      "summary": "Root manifest and runtime/test source contained malformed and duplicate blocks; repaired on isolated branch."
+    },
+    {
+      "id": "P1-SEC-001",
+      "severity": "P1",
+      "status": "fixed_and_verified",
+      "summary": "Request-bound approval and trusted context validators repaired fail-closed."
+    },
+    {
+      "id": "P1-OUTBOX-001",
+      "severity": "P1",
+      "status": "fixed_and_CI_verified",
+      "summary": "Correlation propagation and lease expiry checks repaired."
+    },
+    {
+      "id": "P1-BRANCH-001",
+      "severity": "P1",
+      "status": "blocked",
+      "summary": "Several runtime/integration branches are materially divergent."
+    },
+    {
+      "id": "P1-NETLIFY-001",
+      "severity": "P1",
+      "status": "blocked",
+      "summary": "Published Netlify site has no Git commit or branch provenance and uses TanStack Start, unlike the inspected repository Vite root."
+    },
+    {
+      "id": "P2-UI-001",
+      "severity": "P2",
+      "status": "partial",
+      "summary": "Operator console is local-only with synthetic sample records."
+    },
+    {
+      "id": "P2-INTEGRATION-001",
+      "severity": "P2",
+      "status": "partial",
+      "summary": "STEEL adapter exists and tests pass, but cross-system cancellation, correlation transport and provider runtime remain incomplete."
+    },
+    {
+      "id": "P2-PROVIDER-001",
+      "severity": "P2",
+      "status": "blocked",
+      "summary": "A Wave 8 OpenAI/Telegram staging parser and generic adapter contract exist; no normalized OpenAI/xAI provider adapter suite was verified."
+    }
+  ],
+  "safety": {
+    "main_modified": false,
+    "force_push": false,
+    "merge": false,
+    "production_deploy": false,
+    "netlify_mutations": 0,
+    "steel_repository_writes": 0,
+    "real_secrets_read_or_published": false
+  }
+}

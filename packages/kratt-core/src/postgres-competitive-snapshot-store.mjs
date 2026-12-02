@@ -111,12 +111,6 @@ export function createPostgresCompetitiveIntelStore(pool,{clock=()=>new Date(),l
   const chain=await verifySnapshotChain();
   if(chain.ok!==true)throw new Error("COMPETITOR_SNAPSHOT_CHAIN_INVALID");
   return Object.freeze({...snapshot,verified:true});
-   const snapshot=parseJson(row.snapshot_json);
-   if(!validSnapshot(snapshot)||snapshot.snapshot_id!==row.snapshot_id||snapshot.competitor_id!==competitorId||
-    !HEX.test(row.snapshot_digest??"")||hash(stable(snapshot))!==row.snapshot_digest)
-    throw new Error("COMPETITOR_SNAPSHOT_INTEGRITY_FAILED");
-   return Object.freeze({...snapshot,verified:true});
-  }finally{client.release();}
  }
 
  async function commitSnapshot({

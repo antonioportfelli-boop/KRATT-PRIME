@@ -28,7 +28,7 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
  }
  async function reserveAuthorizedIntent({task,principal,approval,idempotencyKey,providerPayload,correlationId}={}){
   const now=clock(),at=(now instanceof Date?now:new Date(now)).toISOString();
-  const resolvedCorrelationId=correlationId??task?.task_id;
+   const resolvedCorrelationId=correlationId??task?.task_id;
   const validatedTask=validateTaskEnvelope(task);
   if(!validatedTask.ok||!principal||!validId(principal.id)||validatedTask.value.actor!==principal.id)
    return{ok:false,reason:"RESERVATION_INPUT_INVALID"};
@@ -36,13 +36,13 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
   const taskDigest=canonicalTaskDigest(task);
   const expectedKey=typeof taskDigest==="string"?"kratt:"+task.task_id+":"+taskDigest.slice(7):null;
   const hasApproval=approval!==null&&approval!==undefined;
-  if(!validId(task.constraints?.provider)||!validIdempotencyKey(idempotencyKey)||idempotencyKey!==expectedKey||
+  if(!validId(task.constraints?.provider)||!validId(resolvedCorrelationId)||!validIdempotencyKey(idempotencyKey)||idempotencyKey!==expectedKey||
    (hasApproval&&(!validId(approval?.key_id)||!validId(approval?.nonce)||!validId(approval?.approval_id)||
     !validTime(approval?.expires_at)||Date.parse(approval.expires_at)<=Date.parse(at)||
     !/^sha256:[a-f0-9]{64}$/.test(approval?.request_digest??"")||approval.request_digest!==taskDigest||!HEX.test(approval?.signature_digest??""))))
    return{ok:false,reason:"RESERVATION_INPUT_INVALID"};
   const intentId="intent:"+digest(idempotencyKey),outboxId="outbox:"+digest(idempotencyKey);
-  const event={schema_version:SCHEMA,event_id:intentId,event_type:"dispatch.intent_committed",created_at:at,actor_id:principal.id,task_id:task.task_id,
+  const event={schema_version:SCHEMA,event_id:intentId,event_type:"dispatch.intent_committed",created_at:at,correlation_id:resolvedCorrelationId,actor_id:principal.id,task_id:task.task_id,
    provider:task.constraints.provider,operation:task.action,idempotency_key:idempotencyKey,
    ...(hasApproval?{approval_key_id:approval.key_id,approval_id:approval.approval_id,request_digest:approval.request_digest}: {})};
   try{return await tx(pool,async c=>{
@@ -52,18 +52,6 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
      [approval.key_id,approval.nonce,approval.approval_id,approval.expires_at,at]);
     if(nonce.rowCount!==1)return{ok:false,reason:"APPROVAL_REPLAYED"};
    }
-  if(!task||!validId(task.task_id)||!principal||!validId(principal.id)||task.actor!==principal.id||
-   !validId(resolvedCorrelationId)||!validId(approval?.key_id)||!validId(approval?.nonce)||!validId(approval?.approval_id)||!validTime(approval?.expires_at)||
-   Date.parse(approval.expires_at)<=Date.parse(at)||!validIdempotencyKey(idempotencyKey)||!HEX.test(approval?.request_digest??"")||!HEX.test(approval?.signature_digest??""))
-   return{ok:false,reason:"RESERVATION_INPUT_INVALID"};
-  const intentId="intent:"+digest(idempotencyKey),outboxId="outbox:"+digest(idempotencyKey);
-  const event={schema_version:SCHEMA,event_id:intentId,event_type:"dispatch.intent_committed",created_at:at,correlation_id:resolvedCorrelationId,actor_id:principal.id,task_id:task.task_id,
-   provider:task.constraints?.provider??"unknown",operation:task.action,idempotency_key:idempotencyKey,approval_key_id:approval.key_id,approval_id:approval.approval_id,request_digest:approval.request_digest};
-  try{return await tx(pool,async c=>{
-   await c.query("SELECT pg_advisory_xact_lock(hashtext($1))",[task.task_id]);
-   const nonce=await c.query("INSERT INTO kratt_approval_nonces(key_id,nonce,approval_id,expires_at,consumed_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(key_id,nonce) DO NOTHING RETURNING key_id",
-    [approval.key_id,approval.nonce,approval.approval_id,approval.expires_at,at]);
-   if(nonce.rowCount!==1)return{ok:false,reason:"APPROVAL_REPLAYED"};
    const cancelled=await c.query("SELECT task_id FROM kratt_cancelled_tasks WHERE task_id=$1 FOR UPDATE",[task.task_id]);
    if(cancelled.rowCount)return{ok:false,reason:"TASK_CANCELLED"};
    const intent=await c.query("INSERT INTO kratt_dispatch_intents(idempotency_key,task_id,correlation_id,actor_id,provider,operation,status,created_at) VALUES($1,$2,$3,$4,$5,$6,'INTENT_COMMITTED',$7) ON CONFLICT(idempotency_key) DO NOTHING RETURNING idempotency_key",
@@ -111,19 +99,45 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
    return{ok:false,reason:"AUDIT_CHAIN_READ_FAILED"};
   }finally{client.release();}
  }
- async function claimOutbox({workerId,limit=10,leaseSeconds=60}={}){
-  if(!validId(workerId)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(leaseSeconds)||leaseSeconds<5||leaseSeconds>900)throw new TypeError("OUTBOX_CLAIM_OPTIONS_INVALID");
-  const token=randomUUID();
-  const r=await pool.query("WITH picked AS (SELECT outbox_id FROM kratt_dispatch_outbox WHERE ((status='PENDING' AND available_at<=NOW()) OR (status='LEASED' AND lease_until<=NOW())) ORDER BY available_at,outbox_id FOR UPDATE SKIP LOCKED LIMIT $1) UPDATE kratt_dispatch_outbox o SET status='LEASED',lease_owner=$2,lease_token=$3,lease_until=NOW()+($4 * INTERVAL '1 second'),attempts=o.attempts+1,updated_at=NOW() FROM picked WHERE o.outbox_id=picked.outbox_id RETURNING o.outbox_id,o.idempotency_key,o.correlation_id,o.provider,o.payload,o.attempts,o.lease_token",
-   [limit,workerId,token,leaseSeconds]);return r.rows;
+  async function verifyOutboxIntent({outboxId,leaseToken,workerId,provider,principalRef,taskId,operationId,target,requestDigest,idempotencyKey}={}) {
+  if(!validId(outboxId)||typeof leaseToken!=="string"||leaseToken.length<8||
+   !validId(workerId)||!validId(provider)||!validId(principalRef)||!validId(taskId)||
+   !validId(operationId)||!target||!validId(target.resource_type)||
+   typeof target.resource_id!=="string"||!target.resource_id||
+   !/^sha256:[a-f0-9]{64}$/.test(requestDigest??"")||!validIdempotencyKey(idempotencyKey))return false;
+  try{
+   const result=await pool.query(
+    "SELECT o.outbox_id,o.idempotency_key,o.provider,o.payload FROM kratt_dispatch_outbox o WHERE o.outbox_id=$1 AND o.status='LEASED' AND o.lease_token=$2 AND o.lease_owner=$3 AND o.lease_until>clock_timestamp() AND NOT EXISTS (SELECT 1 FROM kratt_cancelled_tasks c WHERE c.task_id=o.payload->'task'->>'task_id')",
+    [outboxId,leaseToken,workerId]);
+   if(result.rowCount!==1)return false;
+   const row=result.rows[0];
+   const payload=typeof row.payload==="string"?JSON.parse(row.payload):row.payload;
+   const checked=validateTaskEnvelope(payload?.task);
+   if(!checked.ok)return false;
+   const task=checked.value;
+   return row.outbox_id===outboxId&&row.idempotency_key===idempotencyKey&&
+    row.provider===provider&&task.actor===principalRef&&task.task_id===taskId&&
+    task.action===operationId&&task.constraints.provider===provider&&
+    task.target.resource_type===target.resource_type&&task.target.resource_id===target.resource_id&&
+    canonicalTaskDigest(task)===requestDigest&&
+    idempotencyKey==="kratt:"+task.task_id+":"+requestDigest.slice(7);
+  }catch{return false;}
  }
+ async function claimOutbox({workerId,limit=10,leaseSeconds=60}={}){
+   if(!validId(workerId)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(leaseSeconds)||leaseSeconds<5||leaseSeconds>900)throw new TypeError("OUTBOX_CLAIM_OPTIONS_INVALID");
+   const token=randomUUID();
+   const r=await pool.query("WITH picked AS (SELECT outbox_id FROM kratt_dispatch_outbox WHERE ((status='PENDING' AND available_at<=NOW()) OR (status='LEASED' AND lease_until<=NOW())) ORDER BY available_at,outbox_id FOR UPDATE SKIP LOCKED LIMIT $1) UPDATE kratt_dispatch_outbox o SET status='LEASED',lease_owner=$2,lease_token=$3,lease_until=NOW()+($4 * INTERVAL '1 second'),attempts=o.attempts+1,updated_at=NOW() FROM picked WHERE o.outbox_id=picked.outbox_id RETURNING o.outbox_id,o.idempotency_key,o.correlation_id,o.provider,o.payload,o.attempts,o.lease_token",
+    [limit,workerId,token,leaseSeconds]);return r.rows;
+  }
  async function finishOutbox({outboxId,leaseToken,outcome,actorId,taskId}={}){
   if(!validId(outboxId)||typeof leaseToken!=="string"||!validId(actorId)||!validId(taskId)||!["COMPLETED","FAILED"].includes(outcome?.status))return{ok:false,reason:"OUTBOX_FINISH_INPUT_INVALID"};
   const at=clock().toISOString();return tx(pool,async c=>{
    const q=await c.query("SELECT idempotency_key,correlation_id,provider,attempts FROM kratt_dispatch_outbox WHERE outbox_id=$1 AND status='LEASED' AND lease_token=$2 AND lease_until>clock_timestamp() FOR UPDATE",[outboxId,leaseToken]);
    if(q.rowCount!==1)return{ok:false,reason:"LEASE_LOST"};const item=q.rows[0];
+   const failureCode=outcome.status==="FAILED"&&typeof outcome.audit_result?.code==="string"&&/^[A-Z0-9_:-]{1,96}$/.test(outcome.audit_result.code)?outcome.audit_result.code:null;
    const event={schema_version:SCHEMA,event_id:"outcome:"+digest(item.idempotency_key),event_type:outcome.status==="COMPLETED"?"dispatch.completed":"dispatch.failed",
-    created_at:at,correlation_id:item.correlation_id??taskId,actor_id:actorId,task_id:taskId,provider:item.provider,idempotency_key:item.idempotency_key,result:{status:outcome.status.toLowerCase()}};
+    created_at:at,correlation_id:item.correlation_id??taskId,actor_id:actorId,task_id:taskId,provider:item.provider,idempotency_key:item.idempotency_key,
+    result:{status:outcome.status.toLowerCase(),...(failureCode?{code:failureCode}:{})}};
    await appendAudit(c,event);
    const iu=await c.query("UPDATE kratt_dispatch_intents SET status=$1,updated_at=$2 WHERE idempotency_key=$3 AND status='INTENT_COMMITTED' RETURNING idempotency_key",[outcome.status,at,item.idempotency_key]);
    if(iu.rowCount!==1)throw new Error("INTENT_STATE_CONFLICT");
@@ -148,6 +162,5 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
    if(r.rowCount!==1)return false;await appendAudit(c,{schema_version:SCHEMA,event_id:"cancel:"+digest(taskId),event_type:"task.cancelled",created_at:at,actor_id:actorId,task_id:taskId});return true;
   });
  }
- return Object.freeze({appendDecision,reserveAuthorizedIntent,claimOutbox,finishOutbox,retryOutbox,cancelTask,verifyAuditChain});
- return Object.freeze({reserveAuthorizedIntent,claimOutbox,finishOutbox,retryOutbox,cancelTask});
+ return Object.freeze({appendDecision,reserveAuthorizedIntent,verifyOutboxIntent,claimOutbox,finishOutbox,retryOutbox,cancelTask,verifyAuditChain});
 }

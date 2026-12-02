@@ -8,12 +8,15 @@
 
 export const INTEGRATION_STATES = Object.freeze([
   "DISCOVERED",
+  "AUTHENTICATED",
   "CONNECTED_UNVERIFIED",
   "VERIFIED_READ_ONLY",
   "WRITE_PENDING_APPROVAL",
   "WRITE_ENABLED",
   "DISABLED",
+  "BLOCKED",
   "ERROR",
+  "UNKNOWN",
 ]);
 
 const STATE_SET = new Set(INTEGRATION_STATES);
@@ -24,13 +27,16 @@ const SHA256 = /^[a-f0-9]{64}$/i;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 
 const TRANSITIONS = Object.freeze({
-  DISCOVERED: ["CONNECTED_UNVERIFIED", "DISABLED", "ERROR"],
-  CONNECTED_UNVERIFIED: ["VERIFIED_READ_ONLY", "DISABLED", "ERROR"],
-  VERIFIED_READ_ONLY: ["WRITE_PENDING_APPROVAL", "DISABLED", "ERROR"],
-  WRITE_PENDING_APPROVAL: ["VERIFIED_READ_ONLY", "WRITE_ENABLED", "DISABLED", "ERROR"],
-  WRITE_ENABLED: ["VERIFIED_READ_ONLY", "DISABLED", "ERROR"],
+  DISCOVERED: ["AUTHENTICATED", "DISABLED", "BLOCKED", "ERROR"],
+  AUTHENTICATED: ["CONNECTED_UNVERIFIED", "DISABLED", "BLOCKED", "ERROR"],
+  CONNECTED_UNVERIFIED: ["VERIFIED_READ_ONLY", "DISABLED", "BLOCKED", "ERROR"],
+  VERIFIED_READ_ONLY: ["WRITE_PENDING_APPROVAL", "DISABLED", "BLOCKED", "ERROR"],
+  WRITE_PENDING_APPROVAL: ["VERIFIED_READ_ONLY", "WRITE_ENABLED", "DISABLED", "BLOCKED", "ERROR"],
+  WRITE_ENABLED: ["VERIFIED_READ_ONLY", "DISABLED", "BLOCKED", "ERROR"],
   DISABLED: [],
-  ERROR: ["CONNECTED_UNVERIFIED", "DISABLED"],
+  BLOCKED: ["DISCOVERED", "AUTHENTICATED", "DISABLED", "ERROR"],
+  ERROR: ["AUTHENTICATED", "CONNECTED_UNVERIFIED", "DISABLED", "BLOCKED"],
+  UNKNOWN: ["DISCOVERED", "AUTHENTICATED", "DISABLED", "BLOCKED"],
 });
 
 function isPlainObject(value) {
@@ -131,7 +137,9 @@ export function authorizeIntegrationOperation({
 
   if (integration.state === "DISABLED") return { allowed: false, reason: "INTEGRATION_DISABLED" };
   if (integration.state === "ERROR") return { allowed: false, reason: "INTEGRATION_ERROR" };
-  if (integration.state === "DISCOVERED" || integration.state === "CONNECTED_UNVERIFIED") {
+  if (integration.state === "BLOCKED") return { allowed: false, reason: "INTEGRATION_BLOCKED" };
+  if (integration.state === "UNKNOWN") return { allowed: false, reason: "INTEGRATION_STATE_UNKNOWN" };
+  if (["DISCOVERED", "AUTHENTICATED", "CONNECTED_UNVERIFIED"].includes(integration.state)) {
     return { allowed: false, reason: "INTEGRATION_NOT_VERIFIED" };
   }
 

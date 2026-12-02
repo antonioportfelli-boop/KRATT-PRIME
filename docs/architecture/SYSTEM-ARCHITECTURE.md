@@ -38,3 +38,18 @@ Core policy remains side-effect free where practical. Persistence interfaces doc
 - Multi-host: use shared transactional storage and fencing/lease semantics; local SQLite does not provide distributed consistency.
 - Offline/local-first: queue only permitted operations; revalidate authorization and freshness before replay.
 - Production: disabled until key custody, observability, backup/restore, incident response and acceptance gates are approved.
+
+## Verified implementation snapshot — 2026-11-29
+
+This is an implementation snapshot, not a replacement for the target architecture above.
+
+- The canonical development repository inspected was antonioportfelli-boop/KRATT-PRIME. The verified main baseline was 2bb65273b3fd8603fc13fb7e3795a02548c53a46; the isolated repair branch was 4237e5e3bb71c018338b8e6caaaad7ede1933bc7.
+- The root application is a Vite/TypeScript SPA. The separate KRATT PRIME Console is explicitly a local development preview with synthetic records; it does not connect to remote providers or execute external writes.
+- Core components include the policy engine, trusted authorization runtime composition root, agent registry, generic adapter-contract validator, STEEL factory-protocol adapter, Fabric event-envelope validator, semantic-integrity pipeline and PostgreSQL outbox/snapshot-store modules.
+- The Fabric event module validates and freezes an envelope; it does not authenticate the producer, authorize side effects or persist the event. Those duties remain separate contracts.
+- The agent registry inspected is process-memory based. It is not evidence of a durable distributed agent registry.
+- Wave 8 contains a staging-only Telegram/OpenAI ingestion path. OpenAI text processing requires explicit consent configuration; webhook writes and staging migrations have separate opt-in controls. This is not a normalized multi-provider runtime for OpenAI and xAI/Grok.
+- STEEL interoperability uses the existing factory protocol adapter. The adapter test suite passed in the verified 367-test run. Cross-system cancellation, transport correlation and independently verified evidence mapping still require further integration work.
+- Runtime observability and Forge Control Desk are not accepted as production-ready solely from their documents or local console preview.
+
+Verified CI evidence for the repair branch is recorded in reports/CI-EVIDENCE.md. The current green result does not authorize merging or deployment.

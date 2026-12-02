@@ -128,7 +128,7 @@ test("pipeline quarantines output without independent postflight evidence", () =
   const source = identity();
   const result = runSemanticMorphosisPipeline({
     source,
-    preflight: { source, proposed: source, provenanceVerified: true, evidenceVerified: true, authorityScoped: true, conflictFree: true },
+    preflight: { source, proposed: source, provenanceVerified: true, evidenceVerified: true, authorityScoped: true, conflictFree: true, sourceVersionKnown: true, freshnessVerified: true },
     counterInterpretations: [source], profile: profile(), toTarget: identityTransform, toCanonical: identityTransform,
   });
   assert.equal(result.decision, "QUARANTINE");
@@ -139,7 +139,7 @@ test("pipeline passes only after independent postflight agrees", () => {
   const source = identity();
   const result = runSemanticMorphosisPipeline({
     source,
-    preflight: { source, proposed: source, provenanceVerified: true, evidenceVerified: true, authorityScoped: true, conflictFree: true },
+    preflight: { source, proposed: source, provenanceVerified: true, evidenceVerified: true, authorityScoped: true, conflictFree: true, sourceVersionKnown: true, freshnessVerified: true },
     counterInterpretations: [source], profile: profile(), toTarget: identityTransform, toCanonical: identityTransform,
     observedCanonical: source, independentEvidenceVerified: true,
   });
@@ -151,7 +151,7 @@ test("pipeline creates only a correction proposal after observed divergence", ()
   const source = identity(); const observed = identity(); observed.effect = { expected: "external-write" };
   const result = runSemanticMorphosisPipeline({
     source,
-    preflight: { source, proposed: source, provenanceVerified: true, evidenceVerified: true, authorityScoped: true, conflictFree: true },
+    preflight: { source, proposed: source, provenanceVerified: true, evidenceVerified: true, authorityScoped: true, conflictFree: true, sourceVersionKnown: true, freshnessVerified: true },
     counterInterpretations: [source], profile: profile(), toTarget: identityTransform, toCanonical: identityTransform,
     observedCanonical: observed, independentEvidenceVerified: true,
     proposalId: "fix-1", findingId: "finding-1", affectedObjectIds: ["term:authorization"],
@@ -181,7 +181,7 @@ test("postflight catches semantic meaning, principle, and lexical-content drift"
     observed[dimension] = { ...observed[dimension], postflightMutation: true };
     const result = runSemanticMorphosisPipeline({
       source,
-      preflight: { source, proposed: source, provenanceVerified: true, evidenceVerified: true, authorityScoped: true, conflictFree: true },
+      preflight: { source, proposed: source, provenanceVerified: true, evidenceVerified: true, authorityScoped: true, conflictFree: true, sourceVersionKnown: true, freshnessVerified: true },
       counterInterpretations: [source], profile: profile(), toTarget: identityTransform, toCanonical: identityTransform,
       observedCanonical: observed, independentEvidenceVerified: true,
       proposalId: "fix-" + dimension, findingId: "finding-" + dimension,

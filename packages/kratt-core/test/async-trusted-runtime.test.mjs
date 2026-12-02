@@ -15,7 +15,7 @@ function fixtures(){
   allowed_targets:[{resource_type:"repository",resource_id:"KRATT-PRIME"}],
   policies:[{action:"repo.write",required_authority:"repository.write",target_types:["repository"],
    side_effect_class:"EXTERNAL_WRITE",approval_required:true,approval_authority:"repository.approve",
-   required_claims:["TESTS_PASSED"]}],evaluated_at:at};
+   required_claims:["TESTS_PASSED"]}],evaluated_at:at,expires_at:"2026-11-18T16:05:00.000Z",kill_switch:false};
  const evidence=[{schema_version:KRATT_SCHEMA_VERSION,evidence_id:"evidence-wave5-01",subject:"KRATT-PRIME",
   claim_type:"TESTS_PASSED",source:{source_type:"github",source_id:"run-wave5-01",revision:"0123456789012345678901234567890123456789"},
   observed_at:at,verification_method:"signed-attestation",result:"VERIFIED",artifact_digest:null,metadata:{}}];
@@ -58,7 +58,7 @@ test("valid Ed25519 approval becomes one atomic nonce claim plus queued outbox i
  assert.equal(reservation.providerPayload.task.task_id,task.task_id);
 });
 test("signature tampering fails closed before nonce reservation",async()=>{
- const f=build();const bad={...f.approval,signature:f.approval.signature.slice(0,-2)+"AA"};
+ const f=build();const signature=f.approval.signature;const tampered= (signature[0]==="A"?"B":"A")+signature.slice(1);const bad={...f.approval,signature:tampered};
  const result=await f.runtime.execute({principal:"trusted-session",task:f.task,approval:bad});
  assert.equal(result.status,"DENIED");
  assert.equal(result.reason,"APPROVAL_INVALID_OR_MISSING");

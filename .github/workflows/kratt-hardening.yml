@@ -4,15 +4,21 @@ on:
   push:
     branches:
       - feature/wave4-performance-security-hardening-2026-11-27
+      - feature/governed-readonly-provider-adapters-2026-12-02
   pull_request:
-    branches: [main]
+    branches: [main, repair/main-package-manifest-2026-11-29]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   security-contracts:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

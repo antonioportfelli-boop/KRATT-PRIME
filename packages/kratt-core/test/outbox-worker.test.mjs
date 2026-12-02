@@ -108,6 +108,7 @@ test("outbox worker accepts operation without optional telemetry", async () => {
   const fixture = createFixture();
   const result = await fixture.worker.runOnce();
   assert.equal(result.results[0].status, "RECORDED");
+});
 
 const item={outbox_id:"outbox-01",idempotency_key:"kratt:task-01:"+"a".repeat(64),
  provider:"github",payload:{task:{task_id:"task-01"}},attempts:1,lease_token:"lease-01"};
@@ -116,7 +117,7 @@ test("worker forwards stable idempotency key and records a provider result",asyn
  const calls=[];
  const worker=createOutboxWorker({
   store:{claimOutbox:async()=>[item],finishOutbox:async input=>{calls.push(["finish",input]);return{ok:true};},
-   retryOutbox:async input=>{calls.push(["retry",input]);return{ok:true};}},
+   retryOutbox:async input=>{calls.push(["retry",input]);return{ok:true,terminal:false};}},
   adapters:{github:{dispatch:async input=>{calls.push(["dispatch",input]);return{status:"completed"};}}},
   workerId:"worker-01",actorId:"worker-service",
  });
@@ -149,4 +150,51 @@ test("worker retries provider exceptions rather than reporting success",async()=
  const result=await worker.runOnce();
  assert.equal(result.results[0].status,"RETRY_SCHEDULED");
  assert.equal(calls[0].errorCode,"PROVIDER_DISPATCH_FAILED");
+});
+
+test("worker passes immutable lease and correlation context to adapters",async()=>{
+ const calls=[];
+ const worker=createOutboxWorker({
+  store:{claimOutbox:async()=>[{...item,outbox_id:"outbox:01",correlation_id:"corr:01"}],
+   finishOutbox:async()=>({ok:true}),retryOutbox:async()=>({ok:true})},
+  adapters:{github:{dispatch:async input=>{calls.push(input);return{status:"completed"};}}},
+  workerId:"worker-04",actorId:"worker-service",
+ });
+ await worker.runOnce();
+ const execution=calls[0].execution;
+ assert.equal(execution.outboxId,"outbox:01");
+ assert.equal(execution.leaseToken,"lease-01");
+ assert.equal(execution.workerId,"worker-04");
+ assert.equal(execution.provider,"github");
+ assert.equal(execution.idempotencyKey,item.idempotency_key);
+ assert.equal(execution.correlationId,"corr:01");
+ assert.equal(Object.isFrozen(execution),true);
+});
+
+test("provider adapter normalized permanent failures are durably marked failed",async()=>{
+ const calls=[];
+ const worker=createOutboxWorker({
+  store:{claimOutbox:async()=>[item],finishOutbox:async input=>{calls.push(input);return{ok:true};},
+   retryOutbox:async input=>{calls.push(input);return{ok:true};}},
+  adapters:{github:{dispatch:async()=>({status:"failed",code:"PROVIDER_AUTHORIZATION_FAILED"})}},
+  workerId:"worker-05",actorId:"worker-service",
+ });
+ const result=await worker.runOnce();
+ assert.equal(result.results[0].status,"RECORDED");
+ assert.equal(result.results[0].code,"PROVIDER_AUTHORIZATION_FAILED");
+ assert.equal(calls[0].outcome.status,"FAILED");
+ assert.equal(calls[0].outcome.audit_result.code,"PROVIDER_AUTHORIZATION_FAILED");
+ assert.equal(calls.filter(x=>x.errorCode).length,0);
+});
+
+test("provider transient errors preserve normalized retry codes",async()=>{
+ const calls=[];
+ const worker=createOutboxWorker({
+  store:{claimOutbox:async()=>[item],finishOutbox:async()=>({ok:true}),
+   retryOutbox:async input=>{calls.push(input);return{ok:true};}},
+  adapters:{github:{dispatch:async()=>{const error=new Error("secret");error.code="PROVIDER_RATE_LIMITED";throw error;}}},
+  workerId:"worker-06",actorId:"worker-service",
+ });
+ await worker.runOnce();
+ assert.equal(calls[0].errorCode,"PROVIDER_RATE_LIMITED");
 });

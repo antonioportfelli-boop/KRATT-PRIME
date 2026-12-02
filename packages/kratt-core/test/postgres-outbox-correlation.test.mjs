@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPostgresOutboxStore } from "../src/postgres-outbox-store.mjs";
+import { KRATT_SCHEMA_VERSION } from "../src/contracts.mjs";
+import { canonicalTaskDigest } from "../src/policy.mjs";
 
 const ZERO_HASH = "0".repeat(64);
 const CORRELATION_ID = "corr-end-to-end-1";
 const TASK_ID = "task-end-to-end-1";
-const IDEMPOTENCY_KEY = "kratt:" + TASK_ID + ":" + "a".repeat(64);
 const FIXED_NOW = new Date("2026-11-27T14:00:00.000Z");
 
 function createFakePool() {
@@ -81,20 +82,19 @@ function createFakePool() {
 }
 
 const task = {
+  schema_version: KRATT_SCHEMA_VERSION,
   task_id: TASK_ID,
   actor: "principal-1",
   action: "repo.write",
-  constraints: { provider: "mock-provider" }
+  target: { resource_type: "repository", resource_id: "KRATT-PRIME" },
+  constraints: { provider: "mock-provider" },
+  required_evidence: [],
+  created_at: "2026-11-27T14:00:00.000Z",
+  requested_authority: ["repository.write"],
+  status: "PENDING"
 };
+const IDEMPOTENCY_KEY = "kratt:" + TASK_ID + ":" + canonicalTaskDigest(task).slice(7);
 const principal = { id: "principal-1" };
-const approval = {
-  key_id: "approval-key-1",
-  nonce: "nonce-1",
-  approval_id: "approval-1",
-  expires_at: "2026-11-27T15:00:00.000Z",
-  request_digest: "b".repeat(64),
-  signature_digest: "c".repeat(64)
-};
 
 test("PostgreSQL outbox preserves supplied correlation ID from intent through claim and durable outcome audit", async () => {
   const fixture = createFakePool();
@@ -103,7 +103,6 @@ test("PostgreSQL outbox preserves supplied correlation ID from intent through cl
   const reserved = await store.reserveAuthorizedIntent({
     task,
     principal,
-    approval,
     idempotencyKey: IDEMPOTENCY_KEY,
     correlationId: CORRELATION_ID
   });
@@ -140,7 +139,6 @@ test("PostgreSQL outbox uses task ID only as an explicit legacy correlation fall
   const result = await store.reserveAuthorizedIntent({
     task,
     principal,
-    approval,
     idempotencyKey: IDEMPOTENCY_KEY
   });
 
@@ -159,7 +157,6 @@ test("PostgreSQL outbox rejects malformed correlation ID before opening a transa
   const result = await store.reserveAuthorizedIntent({
     task,
     principal,
-    approval,
     idempotencyKey: IDEMPOTENCY_KEY,
     correlationId: "bad correlation id"
   });

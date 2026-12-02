@@ -4,17 +4,24 @@ on:
   push:
     branches:
       - integration/source-reconciliation-2026-10
+      - feature/governed-readonly-provider-adapters-2026-12-02
   pull_request:
     branches:
       - main
+      - repair/main-package-manifest-2026-11-29
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   contract-tests:
     name: KRATT core contract tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +34,7 @@ jobs:
   typecheck-build:
     name: Existing app typecheck and build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

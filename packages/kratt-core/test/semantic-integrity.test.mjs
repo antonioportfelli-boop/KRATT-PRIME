@@ -98,25 +98,6 @@ test("Meridian chain detects tampering and rejects duplicate node IDs", () => {
   assert.equal(appendMeridianNode(chain, node).reason, "MERIDIAN_DUPLICATE_NODE");
   chain[0] = { ...chain[0], node: { ...chain[0].node, version: "v2" } }; assert.equal(verifyMeridianChain(chain).ok, false);
 });
-import {
-  evaluateSemanticPreservation, evaluateTalmudPreflight, evaluateAntiTalmudPostflight,
-  createCorrectionProposal, evaluateEchoRestoration, evaluatePolymorphosisRoundTrip,
-  evaluateSemanticMemoryDependencies, appendMeridianNode, verifyMeridianChain,
-  createSipa11GuardedDispatchRuntime,
-} from "../src/semantic-integrity.mjs";
-
-const source = () => ({
-  modality: "MUST", subject: "repository:KRATT-PRIME", scope: "branch:feature",
-  conditions: ["approval:request-bound"], effect: "read-only", authority: "repository.read",
-  power: "read", freshness: "max-age:5m", provenance: "source:policy-v1",
-  principle: "preserve-source", wordMeaning: "distinct", prohibitedEquivalences: ["approval!=authorization"],
-});
-const candidate = () => structuredClone(source());
-const preflight = () => ({
-  source: source(), proposed: candidate(), provenanceVerified: true, evidenceVerified: true,
-  authorityScoped: true, conflictFree: true, sourceVersionKnown: true, freshnessVerified: true,
-});
-
 test("semantic comparison blocks modality weakening and dropped conditions", () => {
   const next = candidate(); next.modality = "SHOULD"; next.conditions = [];
   const result = evaluateSemanticPreservation(source(), next);
