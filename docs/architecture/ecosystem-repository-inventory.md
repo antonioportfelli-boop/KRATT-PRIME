@@ -74,3 +74,17 @@ The inventory was checked using explicit repository lookups and repository-name 
 3. Confirm whether the STEEL/AURA integration monorepo is a development harness or approved runtime package owner.
 4. Locate or formally nominate the standalone EdgeFlow, TRINITY EDGE and PANDORA repositories if they exist.
 5. Keep placeholders and mocks visibly separated from operational runtime services until tested adapters are bound.
+
+
+## FRAME.9 legacy repository — deeper capability and security qualification
+
+A subsequent source read of `3XTRINITY-CORPORATION/Frame.-9` confirms it is not merely an Android shell:
+- Root package `frame-9-ai-gateway` is a Node 22 CommonJS Express service with `/ai/health`, `/ai/providers`, `/ai/chat`, `/ai/grok`, `/ai/chatgpt` and `/ai/compare` routes.
+- It contains Grok/xAI and OpenAI provider modules plus a multi-model router. Their availability depends on server environment variables; this audit did not inspect secret values or test provider credentials, so external AI connectivity is **NOT VERIFIED**.
+- Its root Node CI runs syntax checks and a small boot/API test set. This is not a full security or production-acceptance suite.
+- A root AI validation workflow exists alongside an AI contribution/auto-merge workflow described in repository documentation. Any contribution workflow that can approve or merge changes requires separate permission/security review; do not rely on its README claims as runtime evidence.
+- The root Express server currently mounts AI routes without an authentication middleware or request rate limit in the inspected `src/server.js` and `src/routes/aiRoutes.js`; it accepts JSON up to 10 MB and its error handler returns `err.message` to the client. Treat this API surface as **NOT SAFE FOR PUBLIC EXPOSURE** until authentication, per-user/provider rate limits, payload bounds, output/error redaction, usage limits and abuse controls are verified.
+- The nested `apps/control-center` is a separate React/Vite + Express/Postgres vertical slice. It has bearer-session authentication, rate limiting, org roles, RLS-scoped DB access and read-only GitHub fetching, with separate web/RLS and Android CI. Its README explicitly states that sessions are in-memory (restart logs users out), org/member administration UI is incomplete, and the Lovable integration/database has not been applied.
+- The nested control-center build is not the same service as the root AI Gateway. Do not silently combine their auth/session models or deployment configuration.
+
+This strengthens the classification to **DEVELOPMENT SOURCE (MULTI-SURFACE)**, not an accepted canonical FRAME.9 runtime. Before any Lovable connector points here, the owner must decide whether to bind the root AI gateway, the nested control center, or a separately versioned service contract. Use a server-side adapter only; never place provider keys in browser code.
