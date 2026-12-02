@@ -1,11 +1,10 @@
 /**
  * KRATT Integration Capability Registry.
  * Policy-only primitive: no authentication, credential resolution or I/O.
+ * Lifecycle vocabulary is shared with the canonical integration registry.
  */
-export const INTEGRATION_STATES = Object.freeze([
-  "DISCOVERED", "CONNECTED_UNVERIFIED", "VERIFIED_READ_ONLY",
-  "WRITE_PENDING_APPROVAL", "WRITE_ENABLED", "DISABLED", "ERROR",
-]);
+import { INTEGRATION_STATES } from "./integration-registry.mjs";
+export { INTEGRATION_STATES };
 export const OPERATION_CLASSES = Object.freeze({
   READ: "READ", EXTERNAL_WRITE: "EXTERNAL_WRITE", DESTRUCTIVE_WRITE: "DESTRUCTIVE_WRITE",
 });
@@ -91,7 +90,9 @@ export function evaluateIntegrationOperation({
   catch (error) { return deny("INVALID_INTEGRATION", error.message); }
   if (descriptor.state === "DISABLED") return deny("INTEGRATION_DISABLED", "integration is disabled");
   if (descriptor.state === "ERROR") return deny("INTEGRATION_ERROR", "integration is in an error state");
-  if (["DISCOVERED", "CONNECTED_UNVERIFIED"].includes(descriptor.state)) {
+  if (descriptor.state === "BLOCKED") return deny("INTEGRATION_BLOCKED", "integration is blocked by server policy");
+  if (descriptor.state === "UNKNOWN") return deny("INTEGRATION_STATE_UNKNOWN", "integration state is unknown");
+  if (["DISCOVERED", "AUTHENTICATED", "CONNECTED_UNVERIFIED"].includes(descriptor.state)) {
     return deny("INTEGRATION_UNVERIFIED", "integration is not verified");
   }
   if (!Object.values(OPERATION_CLASSES).includes(operation.class)) {

@@ -7,21 +7,40 @@ const at="2026-11-18T16:00:00.000Z",zero="0".repeat(64);
 const task={schema_version:KRATT_SCHEMA_VERSION,task_id:"pg-task-01",actor:"operator-01",action:"repo.read",
  target:{resource_type:"repository",resource_id:"KRATT-PRIME"},constraints:{provider:"github"},
  required_evidence:[],created_at:at,requested_authority:[],status:"PENDING"};
-function pool({nonce=1,cancelled=0,intent=1,failOutbox=false}={}){
+function pool({nonce=1,cancelled=0,intent=1,failOutbox=false,outboxRow}={}) {
  const calls=[];let auditSeq=0;
- return{calls,async connect(){return{async query(sql,values=[]){
-  const s=sql.replace(/\s+/g," ").trim();calls.push({sql:s,values});
-  if(s==="BEGIN"||s==="COMMIT"||s==="ROLLBACK")return{rowCount:0,rows:[]};
-  if(s.includes("pg_advisory_xact_lock"))return{rowCount:1,rows:[]};
-  if(s.includes("INSERT INTO kratt_approval_nonces"))return{rowCount:nonce,rows:nonce?[{key_id:"pg-key"}]:[]};
-  if(s.includes("SELECT task_id FROM kratt_cancelled_tasks"))return{rowCount:cancelled,rows:cancelled?[{task_id:task.task_id}]:[]};
-  if(s.includes("INSERT INTO kratt_dispatch_intents"))return{rowCount:intent,rows:intent?[{idempotency_key:values[0]}]:[]};
-  if(s.includes("INSERT INTO kratt_dispatch_outbox")){if(failOutbox)throw new Error("outbox down");return{rowCount:1,rows:[]};}
-  if(s.includes("SELECT sequence,hash FROM kratt_audit_head"))return{rowCount:1,rows:[{sequence:auditSeq,hash:zero}]};
-  if(s.includes("INSERT INTO kratt_audit_events")){auditSeq++;return{rowCount:1,rows:[]};}
-  if(s.includes("UPDATE kratt_audit_head"))return{rowCount:1,rows:[]};
-  throw new Error("Unexpected SQL: "+s);
- },release(){calls.push({sql:"RELEASE"});}};},async query(){throw new Error("pool.query not expected");}};
+ async function query(sql,values=[]) {
+  const statement=sql.replace(/\s+/g," ").trim();
+  calls.push({sql:statement,values});
+  if(statement.includes("FROM kratt_dispatch_outbox")&&statement.includes("lease_owner=$3")) {
+   const taskDigest=canonicalTaskDigest(task);
+   const row=outboxRow??{
+    outbox_id:values[0],lease_token:values[1],lease_owner:values[2],
+    idempotency_key:"kratt:"+task.task_id+":"+taskDigest.slice(7),
+    provider:"github",payload:{task},
+   };
+   const valid=row.outbox_id===values[0]&&row.lease_token===values[1]&&row.lease_owner===values[2];
+   return {rowCount:valid?1:0,rows:valid?[row]:[]};
+  }
+  if(statement==="BEGIN"||statement==="COMMIT"||statement==="ROLLBACK")return {rowCount:0,rows:[]};
+  if(statement.includes("pg_advisory_xact_lock"))return {rowCount:1,rows:[]};
+  if(statement.includes("INSERT INTO kratt_approval_nonces"))return {rowCount:nonce,rows:nonce?[{key_id:"pg-key"}]:[]};
+  if(statement.includes("SELECT task_id FROM kratt_cancelled_tasks"))return {rowCount:cancelled,rows:cancelled?[{task_id:task.task_id}]:[]};
+  if(statement.includes("INSERT INTO kratt_dispatch_intents"))return {rowCount:intent,rows:intent?[{idempotency_key:values[0]}]:[]};
+  if(statement.includes("INSERT INTO kratt_dispatch_outbox")) {
+   if(failOutbox)throw new Error("outbox down");
+   return {rowCount:1,rows:[]};
+  }
+  if(statement.includes("SELECT sequence,hash FROM kratt_audit_head"))return {rowCount:1,rows:[{sequence:auditSeq,hash:zero}]};
+  if(statement.includes("INSERT INTO kratt_audit_events")){auditSeq++;return {rowCount:1,rows:[]};}
+  if(statement.includes("UPDATE kratt_audit_head"))return {rowCount:1,rows:[]};
+  throw new Error("Unexpected SQL: "+statement);
+ }
+ return {
+  calls,
+  async query(sql,values){return query(sql,values);},
+  async connect(){return {query,release(){calls.push({sql:"RELEASE"});}};},
+ };
 }
 function approval(){return{key_id:"pg-key",nonce:"pg-nonce-01",approval_id:"pg-approval-01",expires_at:"2026-11-18T16:04:00.000Z",
  request_digest:canonicalTaskDigest(task),signature_digest:"a".repeat(64)};}
@@ -69,6 +88,26 @@ test("caller cannot choose an idempotency key detached from the canonical task d
  assert.equal(r.reason,"RESERVATION_INPUT_INVALID");assert.equal(p.calls.length,0);
 });
 
+
+test("outbox adapter verifies the current fenced lease and exact task request before dispatch",async()=>{
+ const p=pool(),store=createPostgresOutboxStore(p,{clock:()=>new Date(at)});
+ const taskDigest=canonicalTaskDigest(task);
+ const result=await store.verifyOutboxIntent({
+  outboxId:"outbox-01",leaseToken:"lease-token-01",workerId:"worker-01",
+  provider:"github",principalRef:task.actor,taskId:task.task_id,
+  operationId:task.action,target:task.target,requestDigest:taskDigest,
+  idempotencyKey:"kratt:"+task.task_id+":"+taskDigest.slice(7),
+ });
+ assert.equal(result,true);
+ assert.equal(p.calls.length,1);
+ const denied=await store.verifyOutboxIntent({
+  outboxId:"outbox-01",leaseToken:"wrong-lease-token",workerId:"worker-01",
+  provider:"github",principalRef:task.actor,taskId:task.task_id,
+  operationId:task.action,target:task.target,requestDigest:taskDigest,
+  idempotencyKey:"kratt:"+task.task_id+":"+taskDigest.slice(7),
+ });
+ assert.equal(denied,false);
+});
 
 test("audit-chain verifier accepts an empty initialized PostgreSQL audit log",async()=>{
  const auditPool={async connect(){return{
