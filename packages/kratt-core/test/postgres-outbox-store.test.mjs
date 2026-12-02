@@ -15,7 +15,7 @@ function pool({nonce=1,cancelled=0,intent=1,failOutbox=false,outboxRow}={}) {
   if(statement.includes("FROM kratt_dispatch_outbox")&&statement.includes("lease_owner=$3")) {
    const taskDigest=canonicalTaskDigest(task);
    const row=outboxRow??{
-    outbox_id:values[0],lease_token:values[1],lease_owner:values[2],
+    outbox_id:"outbox-01",lease_token:"lease-token-01",lease_owner:"worker-01",
     idempotency_key:"kratt:"+task.task_id+":"+taskDigest.slice(7),
     provider:"github",payload:{task},
    };

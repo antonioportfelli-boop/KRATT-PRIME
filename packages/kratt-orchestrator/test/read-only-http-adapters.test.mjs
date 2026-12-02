@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canonicalTaskDigest } from "../../../kratt-core/src/policy.mjs";
+import { canonicalTaskDigest } from "../../kratt-core/src/policy.mjs";
 import { createReadOnlyHttpProviderAdapters } from "../src/adapters/read-only-http-adapters.mjs";
 
 const createdAt = "2026-12-02T00:00:00.000Z";
