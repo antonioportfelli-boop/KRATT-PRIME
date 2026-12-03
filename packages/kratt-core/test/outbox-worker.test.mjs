@@ -12,7 +12,7 @@ const baseItem = Object.freeze({
   payload: { task: { task_id: "task-outbox-1" } }
 });
 
-function createFixture({ adapter, finished = { ok: true }, telemetry } = {}) {
+function createFixture({ adapter, finished = { ok: true, durable_receipt: "sha256:" + "a".repeat(64) }, telemetry } = {}) {
   const calls = { claim: [], finish: [], retry: [] };
   const store = {
     async claimOutbox(input) {
@@ -42,8 +42,10 @@ test("outbox worker emits correlated completion after durable outcome recording"
   assert.deepEqual(result, { claimed: 1, results: [{ outbox_id: "outbox-1", status: "RECORDED" }] });
   assert.equal(fixture.calls.finish.length, 1);
   assert.equal(fixture.calls.finish[0].taskId, "task-outbox-1");
-  assert.equal(events.some(event => event.name === "dispatch.completed" &&
-    event.outcome === "completed" && event.correlationId === "corr-outbox-1"), true);
+  const completion = events.find(event => event.name === "dispatch.completed" &&
+    event.outcome === "completed" && event.correlationId === "corr-outbox-1");
+  assert.ok(completion);
+  assert.equal(completion.durableReceipt, "sha256:" + "a".repeat(64));
   assert.equal(telemetry.snapshot().latency.length, 1);
 });
 
@@ -197,4 +199,15 @@ test("provider transient errors preserve normalized retry codes",async()=>{
  });
  await worker.runOnce();
  assert.equal(calls[0].errorCode,"PROVIDER_RATE_LIMITED");
+});
+
+
+test("outbox worker never emits completion telemetry without a committed durable receipt", async () => {
+  const events = [];
+  const telemetry = createSecurityTelemetry({ sink: event => events.push(event) });
+  const fixture = createFixture({ telemetry, finished: { ok: true } });
+  const result = await fixture.worker.runOnce();
+  assert.equal(result.results[0].status, "RECORDED");
+  assert.equal(result.results[0].telemetry, "DURABLE_RECEIPT_MISSING");
+  assert.equal(events.some(event => event.name === "dispatch.completed"), false);
 });
