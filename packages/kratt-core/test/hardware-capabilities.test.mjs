@@ -64,3 +64,14 @@ test("rejects malformed route inputs", () => {
   assert.equal(proposeComputeRoute({ snapshot, stage: "UNKNOWN", allowedBackends: ["CPU"] }).reason, "INFERENCE_STAGE_INVALID");
   assert.equal(proposeComputeRoute({ snapshot, stage: "DECODE", allowedBackends: ["ROOT"] }).reason, "BACKEND_ALLOWLIST_INVALID");
 });
+
+test("revalidates a route snapshot and rejects a forged or malformed snapshot", () => {
+  const forged = { ...sample(), untrustedField: true };
+  const result = proposeComputeRoute({
+    snapshot: forged,
+    stage: "PREFILL",
+    allowedBackends: ["CPU", "GPU"],
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "SNAPSHOT_INVALID:SNAPSHOT_UNKNOWN_FIELD");
+});

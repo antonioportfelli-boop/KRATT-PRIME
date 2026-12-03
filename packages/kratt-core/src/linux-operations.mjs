@@ -123,6 +123,9 @@ function readOsRelease(readFileSync = fs.readFileSync) {
 function readNetworkManagerConfigMetadata(existsSync = fs.existsSync, readdirSync = fs.readdirSync) {
   const main = "/etc/NetworkManager/NetworkManager.conf";
   const dropin = "/etc/NetworkManager/conf.d";
+  const safeExists = target => {
+    try { return existsSync(target); } catch { return false; }
+  };
   let dropins = [];
   try {
     dropins = readdirSync(dropin).filter(name => name.endsWith(".conf")).sort().slice(0, 100);
@@ -130,8 +133,8 @@ function readNetworkManagerConfigMetadata(existsSync = fs.existsSync, readdirSyn
     // A missing or inaccessible directory is represented as an empty list.
   }
   return Object.freeze({
-    mainConfigPresent: existsSync(main),
-    dropInDirectoryPresent: existsSync(dropin),
+    mainConfigPresent: safeExists(main),
+    dropInDirectoryPresent: safeExists(dropin),
     dropInFiles: Object.freeze(dropins),
     contentsRead: false,
     connectionProfilesRead: false
@@ -172,7 +175,20 @@ export function collectLinuxDiagnostics(options = {}) {
   }));
 
   const commands = LINUX_DIAGNOSTIC_COMMANDS.map(spec => {
-    if (!commandAvailable(spec.executable)) {
+    let isAvailable;
+    try {
+      isAvailable = commandAvailable(spec.executable);
+    } catch (error) {
+      return Object.freeze({
+        id: spec.id,
+        state: "ERROR",
+        exitCode: null,
+        stderr: clip(error?.message ?? "Diagnostic availability probe failed", 4096),
+        purpose: spec.purpose,
+        dataClass: spec.dataClass
+      });
+    }
+    if (!isAvailable) {
       return Object.freeze({ id: spec.id, state: "UNAVAILABLE", purpose: spec.purpose, dataClass: spec.dataClass });
     }
     try {

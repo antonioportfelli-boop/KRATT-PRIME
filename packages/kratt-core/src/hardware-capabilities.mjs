@@ -76,6 +76,9 @@ export function validateHardwareSnapshot(input) {
 /** Route proposal only. Caller must still run policy, approval and model compatibility gates. */
 export function proposeComputeRoute({ snapshot, stage, allowedBackends, requireLocal = false } = {}) {
   if (!snapshot || !isPlainObject(snapshot) || snapshot.schemaVersion !== HARDWARE_CONTRACT_VERSION) return invalid("SNAPSHOT_REQUIRED");
+  const validated = validateHardwareSnapshot(snapshot);
+  if (!validated.ok) return invalid(`SNAPSHOT_INVALID:${validated.reason}`);
+  snapshot = validated.snapshot;
   if (!INFERENCE_STAGES.includes(stage)) return invalid("INFERENCE_STAGE_INVALID");
   if (!Array.isArray(allowedBackends) || allowedBackends.length === 0 || allowedBackends.some(x => !COMPUTE_BACKENDS.includes(x))) return invalid("BACKEND_ALLOWLIST_INVALID");
   if (typeof requireLocal !== "boolean") return invalid("LOCALITY_FLAG_INVALID");
