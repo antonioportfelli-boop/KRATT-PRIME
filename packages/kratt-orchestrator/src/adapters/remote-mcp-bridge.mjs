@@ -59,40 +59,34 @@ export function registerRemoteMcpAdapters({
     throw new TypeError("TRUSTED_VERIFICATION_EVIDENCE_FACTORY_REQUIRED");
   }
 
-  const clients = new Map();
-  const toolsets = new Map();
+  // MCP Streamable HTTP requires POST. Under the current GET-only policy,
+  // keep these providers visible for discovery but register no executable
+  // orchestrator permission or handler. A future policy change must be
+  // separately reviewed before this boundary is relaxed.
   const connectionStates = new Map();
 
   for (const providerId of Object.keys(PROVIDER_SPECS)) {
     const spec = PROVIDER_SPECS[providerId];
     const tokenProvider = providerId === "gitlab" ? getGitLabAccessToken : getTinyFishAccessToken;
-    const client = new RemoteMcpReadOnlyClient({
+
+    // Preserve constructor-time validation of the legacy provider contract,
+    // but never initialize the client, resolve credentials, or expose it to
+    // the orchestrator while the POST transport is blocked.
+    new RemoteMcpReadOnlyClient({
       providerId,
       authorize,
       getAccessToken: tokenProvider,
       fetchImpl,
       timeoutMs,
     });
-    clients.set(providerId, client);
-    toolsets.set(providerId, new Set());
-    connectionStates.set(providerId, "DISCOVERED");
 
+    connectionStates.set(providerId, "DISCOVERED");
     orchestrator.registerAdapter({
       id: spec.adapterId,
       name: spec.name,
       kind: spec.kind,
       capabilities: Object.keys(spec.operations),
-      permissions: { read: true, write: false },
-    }, {
-      read: async ({ capability, input }) => {
-        const tool = spec.operations[capability];
-        if (!tool) throw new RemoteMcpReadOnlyError("MCP_CAPABILITY_NOT_ALLOWED");
-        if (!toolsets.get(providerId).has(tool)) {
-          throw new RemoteMcpReadOnlyError("MCP_TOOL_NOT_ADVERTISED");
-        }
-        return client.callTool(tool, input);
-      },
-      // Deliberately no write handler.
+      permissions: { read: false, write: false },
     });
   }
 
@@ -113,14 +107,15 @@ export function registerRemoteMcpAdapters({
     });
   }
 
-  async function read({ providerId, capability, input, correlationId } = {}) {
+  async function read({ providerId } = {}) {
     const spec = PROVIDER_SPECS[providerId];
     if (!spec) return Object.freeze({ status: "NOT_FOUND", reason: "MCP_PROVIDER_UNKNOWN" });
-    return orchestrator.executeRead({
+    return Object.freeze({
+      status: "BLOCKED",
+      providerId,
       adapterId: spec.adapterId,
-      capability,
-      input,
-      correlationId,
+      state: "BLOCKED_BY_POLICY",
+      reason: "GET_ONLY_NETWORK_POLICY",
     });
   }
 
