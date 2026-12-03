@@ -19,6 +19,7 @@ Use createJackbotPostgresProviderHost from packages/kratt-orchestrator/src/jackb
 - a stable principalRef, actorId and workerId;
 - providerDependencies: credentialResolver, authorizeRead, rateLimiter, evidenceStore, resultStore (with getReadResult), integrationStore, now;
 - the existing trusted adapter evidence factory/verifier pair;
+- verifyProviderIdentity, a trusted provider-specific identity binding check that compares the authenticated `/user` read result to the expected account/namespace;
 - the configured STEEL endpoint and shared HMAC secret.
 
 The host overrides verifyOutboxIntent with the actual PostgreSQL store verifier and leases reserved reads by exact outbox ID. No bulk claim can capture an unrelated task.

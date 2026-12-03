@@ -210,6 +210,12 @@ function fixture({ denyRead = false } = {}) {
       record.resultRef.startsWith("result:") &&
       record.responseDigest.startsWith("sha256:") &&
       record.requestDigest.startsWith("sha256:"),
+    verifyProviderIdentity: record =>
+      record.provider === "github"
+        ? record.identity?.login === "antonioportfelli-boop"
+        : record.provider === "gitlab"
+          ? record.identity?.username === "ARHIDEKT"
+          : false,
     steelDeliveryTransport: deliveryTransport,
     now: () => new Date(STAMP),
     intervalMs: 60_000,
@@ -259,4 +265,71 @@ test("provider READ denial fails closed and emits no STEEL event", async () => {
 
 test("host requires distinct durable state stores and read-result evidence resolver", () => {
   assert.throws(() => createJackbotPostgresProviderHost({}), /JACKBOT_HOST_PRINCIPAL_REQUIRED/);
+});
+
+
+test("provider identity mismatch blocks fabric promotion and all downstream delivery", async () => {
+  const { host, calls } = fixture();
+  // The trusted identity verifier is the only authority that binds a credential
+  // to the expected provider account/namespace. Simulate an account mismatch.
+  const broken = createJackbotPostgresProviderHost({
+    outboxStore: {
+      ...host.outboxStore,
+      async reserveAuthorizedIntent(input) {
+        return host.outboxStore.reserveAuthorizedIntent(input);
+      },
+      async claimOutboxById(input) {
+        return host.outboxStore.claimOutboxById(input);
+      },
+      async verifyOutboxIntent(input) {
+        return host.outboxStore.verifyOutboxIntent(input);
+      },
+      async finishOutbox(input) {
+        return host.outboxStore.finishOutbox(input);
+      },
+      async retryOutbox(input) {
+        return host.outboxStore.retryOutbox(input);
+      },
+    },
+    fabricStore: createInMemoryJackbotFabricStore(),
+    runtimeStore: createMemoryStore(),
+    principalRef: "jackbot-service-principal",
+    providerDependencies: {
+      verifyOutboxIntent: async () => true,
+      authorizeRead: async input => ({
+        allowed: true, principalRef: input.principalRef, provider: input.provider,
+        operationId: input.operationId, target: input.target,
+        requestId: input.requestId, requestDigest: input.requestDigest,
+      }),
+      credentialResolver: {
+        resolveAccount: async ({ provider }) => ({ accountRef: provider+"-account", credentialRef: "vault:"+provider }),
+        resolveAccessToken: async () => SECRET_FREE_TOKEN,
+      },
+      rateLimiter: { consume: async () => true },
+      evidenceStore: { appendReadEvidence: async record => ({ ok: true, evidenceRef: "evidence:"+record.provider+":"+record.taskId }) },
+      resultStore: {
+        putReadResult: async record => ({ ok: true, resultRef: "result:"+record.provider+":"+record.taskId }),
+        getReadResult: async () => ({ ok: true, data: { login: "somebody-else", username: "other" } }),
+      },
+      integrationStore: { get: async () => ({ state: "CONNECTED_UNVERIFIED" }), recordReadVerification: async () => true },
+      fetchImpl: async () => new Response(JSON.stringify({ login: "somebody-else", username: "other" }), {
+        status: 200, headers: { "content-type": "application/vnd.github+json" },
+      }),
+      now: () => Date.parse(STAMP),
+    },
+    createVerificationEvidence: probe => ({ verifierId: "trusted-jackbot-host", evidenceRef: probe.evidenceRef }),
+    verifyAdapterEvidence: () => true,
+    verifyReadEvidence: () => true,
+    verifyProviderIdentity: () => false,
+    steelDeliveryTransport: {
+      deliverySink: { publish: async message => { calls.steel.push(message); return { status: "ACCEPTED", evidenceRef: "steel-ack:denied", issuedAt: STAMP, signature: "a".repeat(64) }; } },
+      verifyDeliveryEvidence: async () => true,
+    },
+    now: () => new Date(STAMP),
+  });
+  await broken.open();
+  const summary = await broken.runOnce();
+  assert.equal(summary.status, "DEGRADED");
+  assert.equal(summary.delivered, 0);
+  assert.equal(broken.fabric.snapshot().summary.verifiedReadConnections, 0);
 });

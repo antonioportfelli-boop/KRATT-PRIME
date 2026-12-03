@@ -189,6 +189,7 @@ export function createJackbotPostgresProviderHost({
   createVerificationEvidence,
   verifyAdapterEvidence,
   verifyReadEvidence,
+  verifyProviderIdentity,
   readResultResolver = null,
   steelDeliveryTransport = null,
   steelEndpoint = null,
@@ -211,6 +212,7 @@ export function createJackbotPostgresProviderHost({
   if (typeof now !== "function") throw new TypeError("JACKBOT_HOST_CLOCK_REQUIRED");
   if (typeof verifyAdapterEvidence !== "function") throw new TypeError("JACKBOT_HOST_ADAPTER_VERIFIER_REQUIRED");
   if (typeof verifyReadEvidence !== "function") throw new TypeError("JACKBOT_HOST_READ_VERIFIER_REQUIRED");
+  if (typeof verifyProviderIdentity !== "function") throw new TypeError("JACKBOT_HOST_IDENTITY_VERIFIER_REQUIRED");
   if (typeof createVerificationEvidence !== "function") throw new TypeError("JACKBOT_HOST_EVIDENCE_FACTORY_REQUIRED");
 
   const resultResolver = readResultResolver ??
@@ -376,23 +378,35 @@ export function createJackbotPostgresProviderHost({
       if (reset?.status !== "OK") throw new Error("PROVIDER_ADAPTER_RESET_DENIED");
     }
 
-    let identity;
-    if (adapter.state === "VERIFIED_READ_ONLY") {
-      identity = await dispatchRead({
-        provider: connection.provider,
-        action: connection.provider + ".identity.read",
-        targetType: "provider-account",
-        resourceId: "self",
-      });
-    } else {
-      identity = await dispatchRead({
-        provider: connection.provider,
-        action: connection.provider + ".identity.read",
-        targetType: "provider-account",
-        resourceId: "self",
-        connect: true,
-      });
+    const identityRequest = {
+      provider: connection.provider,
+      action: connection.provider + ".identity.read",
+      targetType: "provider-account",
+      resourceId: "self",
+    };
+    if (adapter.state !== "VERIFIED_READ_ONLY") {
+      const connected = await dispatchRead({ ...identityRequest, connect: true });
+      if (connected?.result?.status !== "OK") throw new Error("PROVIDER_IDENTITY_CONNECTION_FAILED");
     }
+    // Verify the actual authenticated provider identity after promotion. A
+    // configured accountRef is a label, not proof that the credential resolved
+    // to the intended GitHub user or GitLab account/namespace.
+    const identity = await dispatchRead(identityRequest);
+    let identityVerified = false;
+    try {
+      identityVerified = await verifyProviderIdentity(Object.freeze({
+        provider: connection.provider,
+        accountRef: connection.accountRef,
+        targetRefs: Object.freeze(connection.targets.map(target => target.targetRef)),
+        identity: identity.data,
+        evidenceRef: identity.result?.output?.evidenceRef ?? null,
+        resultRef: identity.result?.output?.resultRef ?? null,
+        observedAt: identity.result?.output?.observedAt ?? null,
+      })) === true;
+    } catch {
+      identityVerified = false;
+    }
+    if (!identityVerified) throw new Error("PROVIDER_IDENTITY_BINDING_FAILED");
 
     const operations = OPERATION_PLANS[connection.provider];
     if (!operations) throw new Error("JACKBOT_PROVIDER_UNSUPPORTED");
@@ -428,7 +442,7 @@ export function createJackbotPostgresProviderHost({
       targetRefs: sourceRefs,
       capabilities,
       evidenceRefs: evidenceRefs.sort(),
-      identityEvidence: identity.result?.evidenceRef ?? identity.result?.output?.evidenceRef ?? null,
+      identityEvidence: identity.result?.output?.evidenceRef ?? null,
     })).slice(0, 32);
     const evidence = Object.freeze({
       schemaVersion: "jackbot-connection-evidence/v1",
