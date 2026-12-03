@@ -90,6 +90,7 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
   const adapters = new Map();
   const implementations = new Map();
   const journal = [];
+  const eventSubscribers = new Set();
   const pending = new Map();
   const intakes = [];
   const segmentations = [];
@@ -120,8 +121,33 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
       previousHash,
     };
     event.hash = digest(event);
-    journal.push(freeze(event));
-    return event;
+    const committedEvent = freeze(event);
+    journal.push(committedEvent);
+    for (const listener of eventSubscribers) {
+      try {
+        listener(committedEvent);
+      } catch {
+        // Observers must never change a governed operation or journal append result.
+      }
+    }
+    return committedEvent;
+  }
+
+  function subscribeEvents(listener, { afterSequence = 0 } = {}) {
+    if (typeof listener !== "function") throw new TypeError("EVENT_LISTENER_REQUIRED");
+    if (!Number.isSafeInteger(afterSequence) || afterSequence < 0) {
+      throw new TypeError("EVENT_REPLAY_CURSOR_INVALID");
+    }
+    const replay = journal.filter(event => event.sequence > afterSequence);
+    eventSubscribers.add(listener);
+    for (const event of replay) {
+      try {
+        listener(event);
+      } catch {
+        // A replay observer failure is isolated from the source journal.
+      }
+    }
+    return () => eventSubscribers.delete(listener);
   }
 
   function registerAdapter(spec, implementation = {}) {
@@ -442,6 +468,7 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
   }
 
   return Object.freeze({
+    subscribeEvents,
     registerAdapter,
     transitionAdapter,
     executeRead,
