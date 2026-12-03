@@ -1,4 +1,5 @@
 import { listControlPlaneIntegrations } from "../../../kratt-core/src/control-plane-integrations.mjs";
+import { INTEGRATION_STATES } from "../../../kratt-core/src/integration-registry.mjs";
 import { getReadOnlyHttpProviderSpecs } from "./read-only-http-adapters.mjs";
 import {
   getRemoteMcpAdapterSpecs,
@@ -156,18 +157,26 @@ export function listProviderCapabilityRecords() {
       item.adapterStatus === "IMPLEMENTED" && item.httpMethod === "GET"
     );
     const hasOnlyBlockedAdapters = provider.adapters.length > 0 && !hasExecutableAdapter;
+
+    // This registry is a source-code inventory, not a live connection store.
+    // A provider with a known adapter is only DISCOVERED until a host-owned
+    // probe persists current evidence. POST-only adapters are BLOCKED by
+    // policy. Historical catalogue snapshots never promote runtime status.
+    const state = hasOnlyBlockedAdapters
+      ? "BLOCKED"
+      : provider.adapters.length > 0
+        ? "DISCOVERED"
+        : provider.catalogState === "DISCOVERED"
+          ? "DISCOVERED"
+          : "UNKNOWN";
+    if (!INTEGRATION_STATES.includes(state)) {
+      throw new TypeError("PROVIDER_STATE_NOT_IN_CANONICAL_LIFECYCLE:" + state);
+    }
+
     return {
       ...provider,
-      // Provider code is not an authenticated live connection. Providers
-      // without an actual adapter remain NOT_CONNECTED even if a historical
-      // catalogue snapshot once described them as connected.
-      connectionStatus: provider.catalogState === "ERROR"
-        ? "FAILED"
-        : hasOnlyBlockedAdapters
-          ? "DEGRADED"
-          : hasExecutableAdapter
-            ? "CONFIGURED_UNVERIFIED"
-            : "NOT_CONNECTED",
+      state,
+      connectionStatus: state,
       adapters: [...provider.adapters],
       capabilities: [...provider.capabilities],
     };
@@ -204,7 +213,8 @@ export function resolveProviderCapability({
     capabilityId,
     operation: capability.operation,
     permissionLevel: "READ",
-    connectionStatus: provider.connectionStatus,
+    state: provider.state,
+    connectionStatus: provider.state,
     liveVerified: false,
   });
 }
