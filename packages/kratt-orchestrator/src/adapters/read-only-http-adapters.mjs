@@ -79,6 +79,13 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/branches?per_page=30" : null;
         },
       }),
+      "github.commits.read": Object.freeze({
+        targetType: "repository", requiredScopes: ["repo.commits.read"],
+        path: target => {
+          const parts = parseGitHubRepository(target);
+          return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/commits?per_page=30" : null;
+        },
+      }),
       "github.workflow-runs.read": Object.freeze({
         targetType: "repository", requiredScopes: ["repo.actions.read"],
         path: target => {
@@ -125,6 +132,13 @@ const PROVIDER_DEFINITIONS = Object.freeze({
         path: target => {
           const project = parseGitLabProject(target);
           return project ? "/projects/" + project + "/merge_requests?state=opened&per_page=30" : null;
+        },
+      }),
+      "gitlab.pipelines.read": Object.freeze({
+        targetType: "gitlab-project", requiredScopes: ["project.pipelines.read"],
+        path: target => {
+          const project = parseGitLabProject(target);
+          return project ? "/projects/" + project + "/pipelines?per_page=30" : null;
         },
       }),
     }),

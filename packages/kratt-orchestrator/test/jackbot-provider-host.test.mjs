@@ -144,6 +144,8 @@ function fixture({ denyRead = false, eventStore = null } = {}) {
         data = [{ number: 7, updated_at: STAMP, state: "open" }];
       } else if (address.pathname.endsWith("/actions/runs")) {
         data = { workflow_runs: [{ id: 70, status: "completed", updated_at: STAMP }] };
+      } else if (address.pathname.endsWith("/commits")) {
+        data = [{ sha: "d".repeat(40), commit: { author: { date: STAMP }, committer: { date: STAMP } } }];
       } else if (address.pathname.endsWith("/repository/branches")) {
         data = [{
           name: "main",
@@ -151,6 +153,8 @@ function fixture({ denyRead = false, eventStore = null } = {}) {
         }];
       } else if (address.pathname.endsWith("/merge_requests")) {
         data = [{ iid: 8, updated_at: STAMP, state: "opened" }];
+      } else if (address.pathname.endsWith("/pipelines")) {
+        data = [{ id: 3147977413, updated_at: STAMP, status: "failed" }];
       } else if (address.pathname.includes("/projects/")) {
         data = { id: 85678631, path_with_namespace: "ARHIDEKT/my-side-project" };
       } else if (address.pathname.includes("/repos/")) {
@@ -246,16 +250,16 @@ test("PostgreSQL provider host composes request-bound GET reads, fabric verifica
   assert.equal(summary.probed, 2);
   assert.equal(summary.activated, 4);
   assert.equal(summary.polled, 4);
-  assert.equal(summary.events, 11);
-  assert.equal(summary.delivered, 11);
+  assert.equal(summary.events, 15);
+  assert.equal(summary.delivered, 15);
   assert.equal(calls.intents.length > 0, true);
   assert.equal(calls.leases.length, calls.intents.length);
   assert.equal(calls.finishes.length, calls.intents.length);
   assert.equal(calls.retries.length, 0);
   assert.equal(calls.authorizations.length, calls.intents.length);
   assert.equal(calls.fetch.every(item => item.method === "GET" && item.redirect === "error"), true);
-  assert.equal(calls.steel.length, 11);
-  assert.equal(calls.receiptChecks.length, 11);
+  assert.equal(calls.steel.length, 15);
+  assert.equal(calls.receiptChecks.length, 15);
   assert.equal(calls.steel.every(item => item.event.payload === undefined), true);
   assert.equal(host.fabric.snapshot().summary.verifiedReadConnections, 2);
   assert.equal(host.fabric.snapshot().summary.readyBindings, 4);
@@ -362,10 +366,12 @@ test("provider host persists normalized metadata events before durable delivery 
 
   assert.equal(opened, true);
   assert.equal(summary.status, "OK");
-  assert.equal(persisted.length, 11);
+  assert.equal(persisted.length, 15);
   assert.equal(persisted.every(event => event.schemaVersion === "jackbot-event/v1"), true);
   assert.equal(persisted.every(event => event.classification === "PRIVATE_METADATA"), true);
   assert.equal(persisted.every(event => event.payloadDigest.startsWith("sha256:") && event.evidenceRef.startsWith("evidence:")), true);
   assert.equal(persisted.every(event => event.sourceUrl.startsWith("https://")), true);
+  assert.equal(persisted.some(event => event.eventType === "scm.commit.created"), true);
+  assert.equal(persisted.some(event => event.eventType === "scm.pipeline.failed"), true);
   assert.equal(calls.steel.length, persisted.length);
 });

@@ -17,11 +17,13 @@ const OPERATION_PLANS = Object.freeze({
     Object.freeze({ action: "github.branches.read", targetType: "repository", eventType: "scm.branch.updated" }),
     Object.freeze({ action: "github.pull-requests.read", targetType: "repository", eventType: "scm.pull_request.updated" }),
     Object.freeze({ action: "github.workflow-runs.read", targetType: "repository", eventType: "scm.workflow_run.completed" }),
+    Object.freeze({ action: "github.commits.read", targetType: "repository", eventType: "scm.commit.created" }),
   ]),
   gitlab: Object.freeze([
     Object.freeze({ action: "gitlab.project.read", targetType: "gitlab-project" }),
     Object.freeze({ action: "gitlab.branches.read", targetType: "gitlab-project", eventType: "scm.branch.updated" }),
     Object.freeze({ action: "gitlab.merge-requests.read", targetType: "gitlab-project", eventType: "scm.merge_request.updated" }),
+    Object.freeze({ action: "gitlab.pipelines.read", targetType: "gitlab-project", eventType: "scm.pipeline.completed" }),
   ]),
 });
 
@@ -162,6 +164,19 @@ function normalizeProviderRecord(provider, operation, item, observedAt) {
     if (item.status !== "completed" || !Number.isSafeInteger(item.id) || !Number.isFinite(Date.parse(item.updated_at))) return null;
     occurredAt = new Date(Date.parse(item.updated_at)).toISOString();
     eventId = "workflow-" + item.id + "-" + hash(item.updated_at).slice(0, 12);
+  } else if (operation.action === "github.commits.read") {
+    const sha = item.sha;
+    const when = item.commit?.committer?.date ?? item.commit?.author?.date;
+    if (typeof sha !== "string" || !/^[a-f0-9]{40,64}$/i.test(sha) || !Number.isFinite(Date.parse(when))) return null;
+    occurredAt = new Date(Date.parse(when)).toISOString();
+    eventId = "commit-" + sha;
+  } else if (operation.action === "gitlab.pipelines.read") {
+    const when = item.updated_at ?? item.created_at;
+    if (!Number.isSafeInteger(item.id) || !Number.isFinite(Date.parse(when)) ||
+        typeof item.status !== "string" || !/^[a-z_]{2,32}$/.test(item.status)) return null;
+    occurredAt = new Date(Date.parse(when)).toISOString();
+    eventId = "pipeline-" + item.id + "-" + hash(when + "|" + item.status).slice(0, 12);
+    eventType = item.status === "failed" ? "scm.pipeline.failed" : "scm.pipeline.completed";
   } else if (operation.action === "gitlab.merge-requests.read") {
     const id = item.iid ?? item.id;
     if (!Number.isSafeInteger(id) || !Number.isFinite(Date.parse(item.updated_at))) return null;

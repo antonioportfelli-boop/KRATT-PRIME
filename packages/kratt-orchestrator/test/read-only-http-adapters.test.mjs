@@ -304,3 +304,20 @@ test("GitHub pull request reads use a fixed repository endpoint and GET only",as
  assert.equal(calls.fetch[0].init.method,"GET");
  assert.deepEqual(adapters.github.capabilities().write,[]);
 });
+
+
+test("GitHub commit and GitLab pipeline adapters use fixed read-only endpoints", async () => {
+  const github = fixture();
+  const githubTask = makeTask("github", "github.commits.read", "repository", "owner/repo", "task-commit-read");
+  const githubResult = await github.adapters.github.read(makeInput(githubTask));
+  assert.equal(githubResult.status, "completed");
+  assert.equal(github.calls.fetch[0].url, "https://api.github.com/repos/owner/repo/commits?per_page=30");
+  assert.equal(github.calls.fetch[0].init.method, "GET");
+
+  const gitlab = fixture();
+  const gitlabTask = makeTask("gitlab", "gitlab.pipelines.read", "gitlab-project", "ARHIDEKT/my-side-project", "task-pipeline-read");
+  const gitlabResult = await gitlab.adapters.gitlab.read(makeInput(gitlabTask));
+  assert.equal(gitlabResult.status, "completed");
+  assert.equal(gitlab.calls.fetch[0].url, "https://gitlab.com/api/v4/projects/ARHIDEKT%2Fmy-side-project/pipelines?per_page=30");
+  assert.equal(gitlab.calls.fetch[0].init.method, "GET");
+});
