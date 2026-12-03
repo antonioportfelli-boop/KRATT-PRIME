@@ -17,7 +17,7 @@ const OUTCOMES = new Set([
 ]);
 const COMPONENTS = new Set([
   "kratt", "kratt-core", "policy-engine", "orchestrator", "approval", "evidence",
-  "adapter", "queue", "worker", "provider", "runtime", "persistence", "unknown",
+  "adapter", "queue", "worker", "provider", "runtime", "persistence", "outbox-worker", "unknown",
 ]);
 const SAFE_REASONS = /^[A-Z0-9_:-]{1,96}$/;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
