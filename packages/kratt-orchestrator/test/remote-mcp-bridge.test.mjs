@@ -57,7 +57,7 @@ test("registers GitLab and TinyFish under read-only MCP contracts but marks POST
   ]);
   assert.ok(snapshot.adapters.every((adapter) =>
     adapter.state === "DISCOVERED" &&
-    adapter.permissions.read === true &&
+    adapter.permissions.read === false &&
     adapter.permissions.write === false
   ));
   assert.deepEqual(bridge.snapshot(), {
@@ -84,7 +84,8 @@ test("TinyFish and GitLab connect attempts are blocked before any POST or creden
       input: {},
     });
     assert.equal(read.status, "BLOCKED");
-    assert.equal(read.reason, "ADAPTER_NOT_VERIFIED_READ_ONLY");
+    assert.equal(read.state, "BLOCKED_BY_POLICY");
+    assert.equal(read.reason, "GET_ONLY_NETWORK_POLICY");
   }
 
   assert.equal(calls.fetch, 0);
@@ -94,8 +95,34 @@ test("TinyFish and GitLab connect attempts are blocked before any POST or creden
   assert.equal(bridge.snapshot().tinyfish, "BLOCKED_BY_POLICY");
   assert.equal(bridge.snapshot().gitlab, "BLOCKED_BY_POLICY");
   assert.equal(orchestrator.snapshot().adapters.every((item) =>
-    item.state === "DISCOVERED"
+    item.state === "DISCOVERED" && item.permissions.read === false
   ), true);
+});
+
+test("direct orchestrator execution remains denied even after a trusted test promotion", async () => {
+  const { orchestrator, calls } = setup();
+
+  for (const adapterId of ["tinyfish-mcp", "gitlab-mcp"]) {
+    assert.equal(orchestrator.transitionAdapter(adapterId, "CONNECTED_UNVERIFIED").status, "OK");
+    assert.equal(orchestrator.transitionAdapter(adapterId, "VERIFIED_READ_ONLY", {
+      verifierId: "trusted-test-verifier",
+      evidenceRef: "test-evidence-" + adapterId,
+    }).status, "OK");
+
+    const result = await orchestrator.executeRead({
+      adapterId,
+      capability: adapterId === "tinyfish-mcp" ? "tinyfish.search.read" : "gitlab.project.read",
+      input: { query: "must-not-execute" },
+      correlationId: "blocked-" + adapterId,
+    });
+    assert.equal(result.status, "DENY");
+    assert.equal(result.reason, "READ_CAPABILITY_NOT_GRANTED");
+  }
+
+  assert.equal(calls.fetch, 0);
+  assert.equal(calls.token, 0);
+  assert.equal(calls.authorize, 0);
+  assert.equal(calls.evidence, 0);
 });
 
 test("unknown provider and all write-capability attempts remain denied", async () => {
