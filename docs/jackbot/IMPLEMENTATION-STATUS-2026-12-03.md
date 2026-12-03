@@ -81,3 +81,8 @@ The controlled continuation on PR #91 adds two fail-closed corrections:
 The corresponding regression suite covers verified parent binding, orphan binding rejection, readiness rollback, open/start/cleanup failures, default-deny runtime controls, accepted operator authorization and redacted authorizer failures.
 
 This is code-level/CI-verifiable hardening. It does not provision a real provider service principal, PostgreSQL, STEEL receiver, public TLS endpoint or ChatGPT MCP connector.
+
+
+## Provider event classification correction — 2026-12-04
+
+The GitLab pipeline adapter now emits `scm.pipeline.completed` only for an explicit `success` status and `scm.pipeline.failed` only for an explicit `failed` status. Non-terminal and currently unmodelled statuses (including `created`, `pending`, `running`, `manual`, `scheduled`, `canceled` and `skipped`) are not misrepresented as completion events. Dedicated event types can be added later with corresponding fabric-schema and consumer-contract migration.

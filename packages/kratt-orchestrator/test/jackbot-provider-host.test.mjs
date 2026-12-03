@@ -11,7 +11,7 @@ const STAMP = "2026-12-03T17:00:00.000Z";
 const SECRET_FREE_TOKEN = "mock-provider-token-not-real";
 const sha = value => createHash("sha256").update(value, "utf8").digest("hex");
 
-function fixture({ denyRead = false, eventStore = null, intelligenceService = null } = {}) {
+function fixture({ denyRead = false, eventStore = null, intelligenceService = null, gitlabPipelineStatus = "failed" } = {}) {
   const fabricStore = createInMemoryJackbotFabricStore();
   const runtimeStore = createMemoryStore();
   const calls = {
@@ -162,7 +162,7 @@ function fixture({ denyRead = false, eventStore = null, intelligenceService = nu
       } else if (address.pathname.endsWith("/merge_requests")) {
         data = [{ iid: 8, updated_at: STAMP, state: "opened" }];
       } else if (address.pathname.endsWith("/pipelines")) {
-        data = [{ id: 3147977413, updated_at: STAMP, status: "failed" }];
+        data = [{ id: 3147977413, updated_at: STAMP, status: gitlabPipelineStatus }];
       } else if (address.pathname.includes("/projects/")) {
         data = { id: 85678631, path_with_namespace: "ARHIDEKT/my-side-project" };
       } else if (address.pathname.includes("/repos/")) {
@@ -408,4 +408,33 @@ test("provider host routes metadata events through the intelligence service befo
   assert.equal(persisted.some(event => event.eventType === "scm.commit.created"), true);
   assert.equal(persisted.some(event => event.eventType === "scm.pipeline.failed"), true);
   assert.equal(calls.steel.length, persisted.length);
+});
+
+
+test("GitLab pipeline events are emitted only for explicit success or failure states", async () => {
+  for (const status of ["created", "pending", "running", "manual", "scheduled", "canceled", "skipped"]) {
+    const { host, calls, persistedEvents } = fixture({ gitlabPipelineStatus: status });
+    await host.open();
+    const summary = await host.runOnce();
+    assert.equal(summary.status, "OK", "unsupported pipeline status should not degrade the provider poll: " + status);
+    assert.equal(summary.events, 34, "non-terminal/unsupported pipeline state must not become a completion event: " + status);
+    assert.equal(summary.delivered, 34);
+    assert.equal(calls.steel.length, 34);
+    assert.equal(persistedEvents.some(event => event.eventType === "scm.pipeline.completed" ||
+      event.eventType === "scm.pipeline.failed"), false, status);
+    await host.stop();
+  }
+});
+
+test("successful GitLab pipelines map to completed events", async () => {
+  const { host, calls, persistedEvents } = fixture({ gitlabPipelineStatus: "success" });
+  await host.open();
+  const summary = await host.runOnce();
+  assert.equal(summary.status, "OK");
+  assert.equal(summary.events, 45);
+  assert.equal(summary.delivered, 45);
+  assert.equal(persistedEvents.some(event => event.eventType === "scm.pipeline.completed"), true);
+  assert.equal(persistedEvents.some(event => event.eventType === "scm.pipeline.failed"), false);
+  assert.equal(calls.steel.length, 45);
+  await host.stop();
 });

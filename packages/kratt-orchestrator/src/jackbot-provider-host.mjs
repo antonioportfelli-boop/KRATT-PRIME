@@ -188,7 +188,7 @@ function normalizeProviderRecord(provider, operation, item, observedAt) {
   } else if (operation.action === "gitlab.pipelines.read") {
     const when = item.updated_at ?? item.created_at;
     if (!Number.isSafeInteger(item.id) || !Number.isFinite(Date.parse(when)) ||
-        typeof item.status !== "string" || !/^[a-z_]{2,32}$/.test(item.status)) return null;
+        (item.status !== "success" && item.status !== "failed")) return null;
     occurredAt = new Date(Date.parse(when)).toISOString();
     eventId = "pipeline-" + item.id + "-" + hash(when + "|" + item.status).slice(0, 12);
     eventType = item.status === "failed" ? "scm.pipeline.failed" : "scm.pipeline.completed";
