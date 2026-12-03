@@ -78,7 +78,10 @@ These are two distinct histories with unique implementation on both sides. Do no
 | KRATT PR #75 | Merged | Merge commit e8c0f18f1262bc398bd09c619e6c4df8283e77fd |
 | KRATT PR #76 | Merged | Merge commit c69c6c570c43277f4ab78ad7d33be80006056a6e |
 | KRATT PR #77 | Merged | Merge commit e94ae86af8a65391fdea6df1fee29f2326f55a47 |
-| KRATT PR #78 | OPEN / DRAFT | Head 40bb56dc1198582acbafde8b9502952c0861572f; four visible workflows succeeded; real host/PG integration blockers remain |
+| KRATT PR #78 | OPEN / DRAFT | Head 43179c238d8d37149b2ceba6b69d939bda11e63d; four latest-head workflows succeeded; real host/PG integration blockers remain |
+| KRATT PR #79 | OPEN / DRAFT | Head e8f4719ed44b3e56a644a06dafbfe65dd79deb6e; five latest-head workflows succeeded; source registry and AURA/KRATT identity repair awaits review |
+| KRATT PR #80 | OPEN / DRAFT | Head cb5174a724e041019ee4875a7040c3dd0c7da6cb; four latest-head workflows succeeded; dependency lockfile proposal is not yet promoted into the committed lockfile |
+| My Side Project MR !50 | OPEN / DRAFT | Branch feature/wave8-p0-credential-hygiene-2026-12-03 at a65bdd1f91a418faa12abdb3e0affe848997a117; documentation-only credential hygiene record; pipeline status NOT_VERIFIED (read returned 403) |
 | My Side Project MR !49 | OPEN / DRAFT | Head 9bd06084de904d52ab7254e6e1f242e22d1e6447; pipeline #3145371020 success; six blocking jobs succeeded, formatting report is non-blocking warning |
 | FRAME.9 PR #71 | OPEN / DRAFT | Head 8339dee8c6c0c3d1ce0d6dffadeb1e08250a1134; two visible workflows succeeded |
 | STEEL PR #90 | Merged | Merge commit and current main 12fe999789fe7c415baa6a09139a95d8e3f4acc7 |
