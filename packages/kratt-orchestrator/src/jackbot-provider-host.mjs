@@ -207,6 +207,7 @@ export function createJackbotPostgresProviderHost({
   verifyProviderIdentity,
   readResultResolver = null,
   eventStore = null,
+  intelligenceService = null,
   steelDeliveryTransport = null,
   steelEndpoint = null,
   steelSharedSecret = null,
@@ -238,6 +239,13 @@ export function createJackbotPostgresProviderHost({
   if (typeof resultResolver !== "function") throw new TypeError("JACKBOT_HOST_READ_RESULT_RESOLVER_REQUIRED");
   if (eventStore !== null && (typeof eventStore.open !== "function" || typeof eventStore.append !== "function")) {
     throw new TypeError("JACKBOT_HOST_EVENT_STORE_CONTRACT_REQUIRED");
+  }
+  if (intelligenceService !== null &&
+      (typeof intelligenceService.open !== "function" || typeof intelligenceService.recordEvent !== "function")) {
+    throw new TypeError("JACKBOT_HOST_INTELLIGENCE_SERVICE_CONTRACT_REQUIRED");
+  }
+  if (intelligenceService !== null && eventStore !== null) {
+    throw new TypeError("JACKBOT_HOST_EVENT_STORE_OWNERSHIP_AMBIGUOUS");
   }
 
   const outbox = outboxStore ?? createPostgresOutboxStore(pool, { clock: () => new Date(isoNow(now)) });
@@ -567,7 +575,12 @@ export function createJackbotPostgresProviderHost({
   }
 
   const providerDeliverySink = deliveryTransport.deliverySink;
-  const deliverySink = eventStore ? Object.freeze({
+  const metadataEventSink = intelligenceService
+    ? (event => intelligenceService.recordEvent(event))
+    : eventStore
+      ? (event => eventStore.append(event))
+      : null;
+  const deliverySink = metadataEventSink ? Object.freeze({
     async publish(message) {
       const sourceMatch = typeof message?.sourceRef === "string"
         ? message.sourceRef.match(/^(github|gitlab):(.+)$/)
@@ -576,7 +589,7 @@ export function createJackbotPostgresProviderHost({
       const observedAt = isoNow(now);
       const provider = sourceMatch[1];
       const sourceId = sourceMatch[2];
-      await eventStore.append({
+      const persisted = await metadataEventSink({
         schemaVersion: "jackbot-event/v1",
         eventId: message.event.eventId,
         provider,
@@ -594,6 +607,7 @@ export function createJackbotPostgresProviderHost({
         sourceUrl: (provider === "github" ? "https://github.com/" : "https://gitlab.com/") + sourceId,
         classification: "PRIVATE_METADATA",
       });
+      if (!persisted || persisted.status !== "OK") throw new Error("JACKBOT_EVENT_PERSISTENCE_NOT_CONFIRMED");
       return providerDeliverySink.publish(message);
     },
   }) : providerDeliverySink;
@@ -610,7 +624,8 @@ export function createJackbotPostgresProviderHost({
   });
 
   async function open() {
-    if (eventStore) await eventStore.open();
+    if (intelligenceService) await intelligenceService.open();
+    else if (eventStore) await eventStore.open();
     return runtime.open();
   }
 
@@ -625,5 +640,6 @@ export function createJackbotPostgresProviderHost({
     bridge,
     orchestrator,
     outboxStore: outbox,
+    intelligenceService,
   });
 }

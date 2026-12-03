@@ -11,7 +11,7 @@ const STAMP = "2026-12-03T17:00:00.000Z";
 const SECRET_FREE_TOKEN = "mock-provider-token-not-real";
 const sha = value => createHash("sha256").update(value, "utf8").digest("hex");
 
-function fixture({ denyRead = false, eventStore = null } = {}) {
+function fixture({ denyRead = false, eventStore = null, intelligenceService = null } = {}) {
   const fabricStore = createInMemoryJackbotFabricStore();
   const runtimeStore = createMemoryStore();
   const calls = {
@@ -201,6 +201,7 @@ function fixture({ denyRead = false, eventStore = null } = {}) {
     workerId: "jackbot-provider-worker",
     providerDependencies,
     eventStore,
+    intelligenceService,
     createVerificationEvidence: probe => ({
       verifierId: "trusted-jackbot-host",
       evidenceRef: probe.evidenceRef,
@@ -371,6 +372,29 @@ test("provider host persists normalized metadata events before durable delivery 
   assert.equal(persisted.every(event => event.classification === "PRIVATE_METADATA"), true);
   assert.equal(persisted.every(event => event.payloadDigest.startsWith("sha256:") && event.evidenceRef.startsWith("evidence:")), true);
   assert.equal(persisted.every(event => event.sourceUrl.startsWith("https://")), true);
+  assert.equal(persisted.some(event => event.eventType === "scm.commit.created"), true);
+  assert.equal(persisted.some(event => event.eventType === "scm.pipeline.failed"), true);
+  assert.equal(calls.steel.length, persisted.length);
+});
+
+
+test("provider host routes metadata events through the intelligence service before signed ACK", async () => {
+  const persisted = [];
+  let opened = false;
+  const intelligenceService = {
+    async open() { opened = true; },
+    async recordEvent(event) {
+      persisted.push(event);
+      return { status: "OK", duplicate: false, eventId: event.eventId };
+    },
+  };
+  const { host, calls } = fixture({ intelligenceService });
+  await host.open();
+  const summary = await host.runOnce();
+  assert.equal(opened, true);
+  assert.equal(summary.status, "OK");
+  assert.equal(persisted.length, 15);
+  assert.equal(persisted.every(event => event.schemaVersion === "jackbot-event/v1"), true);
   assert.equal(persisted.some(event => event.eventType === "scm.commit.created"), true);
   assert.equal(persisted.some(event => event.eventType === "scm.pipeline.failed"), true);
   assert.equal(calls.steel.length, persisted.length);

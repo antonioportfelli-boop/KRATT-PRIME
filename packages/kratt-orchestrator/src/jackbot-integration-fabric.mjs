@@ -288,22 +288,49 @@ function validatePersistedSnapshot(value) {
       !validTime(value.updatedAt) || !Array.isArray(value.connections) ||
       !Array.isArray(value.bindings) || !Array.isArray(value.deliveries) ||
       hasSecretLikeKey(value)) throw new Error("JACKBOT_FABRIC_STORE_SCHEMA_INVALID");
-  const connections = value.connections.map(item => normalizeConnection(
-    item.provider === "github" && Array.isArray(item.readCapabilities) &&
-      !item.readCapabilities.includes("github.pull-requests.read")
-      ? { ...item, readCapabilities: [...item.readCapabilities, "github.pull-requests.read"] }
-      : item
-  ));
+  const legacySteelRef = "github:antonioportfelli-boop/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-";
+  const canonicalSteelRef = "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-";
+  const connections = value.connections.map(item => {
+    const upgraded = { ...item };
+    if (item.connectionId === "github-main" && item.provider === "github") {
+      upgraded.readCapabilities = [...new Set([
+        ...(Array.isArray(item.readCapabilities) ? item.readCapabilities : []),
+        "github.commits.read", "github.pull-requests.read",
+      ])];
+      if (Array.isArray(item.targets)) {
+        const targets = new Map();
+        for (const target of item.targets) {
+          const next = target.targetRef === legacySteelRef
+            ? { ...target, targetRef: canonicalSteelRef, visibility: "public" }
+            : target;
+          targets.set(next.targetRef, next);
+        }
+        upgraded.targets = [...targets.values()];
+      }
+    }
+    if (item.connectionId === "gitlab-arhidekt" && item.provider === "gitlab") {
+      upgraded.readCapabilities = [...new Set([
+        ...(Array.isArray(item.readCapabilities) ? item.readCapabilities : []),
+        "gitlab.pipelines.read",
+      ])];
+    }
+    return normalizeConnection(upgraded);
+  });
   const byId = new Map(connections.map(item => [item.connectionId, item]));
   if (byId.size !== connections.length) throw new Error("JACKBOT_FABRIC_STORE_DUPLICATE_CONNECTION");
   const bindings = value.bindings.map(item => {
     const connection = byId.get(item.connectionId);
     if (!connection) throw new Error("JACKBOT_FABRIC_STORE_BINDING_CONNECTION_MISSING");
-    const upgraded = item.connectionId === "github-main" &&
-      Array.isArray(item.requiredScopes) &&
-      !item.requiredScopes.includes("github.pull-requests.read")
-      ? { ...item, requiredScopes: [...item.requiredScopes, "github.pull-requests.read"] }
-      : item;
+    const upgraded = { ...item };
+    if (item.connectionId === "github-main") {
+      upgraded.sourceRef = item.sourceRef === legacySteelRef ? canonicalSteelRef : item.sourceRef;
+      upgraded.eventTypes = [...new Set([...(item.eventTypes ?? []), "scm.commit.created"])];
+      upgraded.requiredScopes = [...new Set([...(item.requiredScopes ?? []), "github.commits.read", "github.pull-requests.read"])];
+    }
+    if (item.connectionId === "gitlab-arhidekt") {
+      upgraded.eventTypes = [...new Set([...(item.eventTypes ?? []), "scm.pipeline.completed", "scm.pipeline.failed"])];
+      upgraded.requiredScopes = [...new Set([...(item.requiredScopes ?? []), "gitlab.pipelines.read"])];
+    }
     return normalizeBinding(upgraded, connection);
   });
   const deliveries = value.deliveries.map(item => {
