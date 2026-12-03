@@ -128,7 +128,7 @@ export function createMotlemineEngine({verifyEvidence,minIndependentSources=2,ma
    reports.set(id,report);return report;
   }
   for(const id of claimById.keys())assess(id);
-  const rows=[...reports.values()].sort((a,b)=>a.claim_id.localeCompare(b.claim_id));
+  const rows=[...reports.values()].sort((a,b)=>a.claim_id<b.claim_id?-1:a.claim_id>b.claim_id?1:0);
   const counts=Object.fromEntries(["SUPPORTED","REFUTED","CONFLICTED","INSUFFICIENT_EVIDENCE","BLOCKED"].map(s=>[s,rows.filter(r=>r.status===s).length]));
   const status=counts.CONFLICTED||counts.REFUTED||counts.BLOCKED?"REVIEW_REQUIRED":
    counts.INSUFFICIENT_EVIDENCE?"EVIDENCE_INCOMPLETE":"READY_FOR_REVIEW";
@@ -139,7 +139,8 @@ export function createMotlemineEngine({verifyEvidence,minIndependentSources=2,ma
    counts:Object.freeze(counts),verified_evidence_ids:Object.freeze([...trustedEvidence.keys()].sort()),
    claims:Object.freeze(rows),
   };
-  return Object.freeze({...report,report_digest:"sha256:"+digest(JSON.stringify(report))});
+  const reportDigest="sha256:"+digest(JSON.stringify(report));
+  return deepFreeze({...report,report_digest:reportDigest});
  }
  return Object.freeze({analyze});
 }
