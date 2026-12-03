@@ -66,6 +66,7 @@ export function createLocalServer({
   jackbotRuntime = null,
   jackbotProviderHost = null,
   jackbotInformationApi = null,
+  authorizeRuntimeControl = null,
   orchestrator: injectedOrchestrator = null,
 } = {}) {
   if (jackbotRuntime !== null && jackbotProviderHost !== null) {
@@ -88,6 +89,9 @@ export function createLocalServer({
   }
   if (jackbotInformationApi !== null && typeof jackbotInformationApi.handle !== "function") {
     throw new TypeError("LOCAL_SERVER_JACKBOT_INFORMATION_API_CONTRACT_INVALID");
+  }
+  if (authorizeRuntimeControl !== null && typeof authorizeRuntimeControl !== "function") {
+    throw new TypeError("LOCAL_SERVER_JACKBOT_RUNTIME_AUTHORIZER_CONTRACT_INVALID");
   }
   if (host !== "127.0.0.1" && host !== "::1" && host !== "localhost") {
     throw new TypeError("LOCAL_SERVER_MUST_BIND_LOOPBACK");
@@ -130,6 +134,20 @@ export function createLocalServer({
   if (!jackbotFabric || typeof jackbotFabric.open !== "function" ||
       typeof jackbotFabric.snapshot !== "function") {
     throw new TypeError("LOCAL_SERVER_JACKBOT_FABRIC_CONTRACT_INVALID");
+  }
+
+  async function runtimeControlAllowed(action, request, pathname) {
+    if (typeof authorizeRuntimeControl !== "function") return false;
+    try {
+      return await authorizeRuntimeControl(Object.freeze({
+        action,
+        method: request.method,
+        pathname,
+        headers: Object.freeze({ ...request.headers }),
+      })) === true;
+    } catch {
+      return false;
+    }
   }
 
   const server = createServer(async (request, response) => {
@@ -192,15 +210,24 @@ export function createLocalServer({
     }
     if (request.method === "POST" && url.pathname === "/api/jackbot/runtime/run") {
       if (!activeJackbotRuntime) return send(response, 503, { status: "UNAVAILABLE", reason: "JACKBOT_RUNTIME_NOT_CONFIGURED" });
+      if (!await runtimeControlAllowed("run", request, url.pathname)) {
+        return send(response, 403, { status: "FORBIDDEN", reason: "JACKBOT_RUNTIME_CONTROL_DENIED" });
+      }
       const result = await activeJackbotRuntime.runOnce();
       return send(response, result.status === "DEGRADED" ? 503 : 200, result);
     }
     if (request.method === "POST" && url.pathname === "/api/jackbot/runtime/start") {
       if (!activeJackbotRuntime) return send(response, 503, { status: "UNAVAILABLE", reason: "JACKBOT_RUNTIME_NOT_CONFIGURED" });
+      if (!await runtimeControlAllowed("start", request, url.pathname)) {
+        return send(response, 403, { status: "FORBIDDEN", reason: "JACKBOT_RUNTIME_CONTROL_DENIED" });
+      }
       return send(response, 200, await activeJackbotRuntime.start());
     }
     if (request.method === "POST" && url.pathname === "/api/jackbot/runtime/stop") {
       if (!activeJackbotRuntime) return send(response, 503, { status: "UNAVAILABLE", reason: "JACKBOT_RUNTIME_NOT_CONFIGURED" });
+      if (!await runtimeControlAllowed("stop", request, url.pathname)) {
+        return send(response, 403, { status: "FORBIDDEN", reason: "JACKBOT_RUNTIME_CONTROL_DENIED" });
+      }
       return send(response, 200, await activeJackbotRuntime.stop());
     }
     if (request.method === "GET" && url.pathname === "/api/state") {

@@ -67,3 +67,17 @@ Still missing for full acceptance:
 - Ambiguous simultaneous `jackbotRuntime` and `jackbotProviderHost` injection is rejected.
 - Added local HTTP/lifecycle contract tests. This is MOCK_TESTED / CI_TESTED host composition, not EXTERNAL_API_TESTED service operation.
 - The default CLI remains local-only and does not instantiate the provider host. Runtime provider credentials, provider identity/evidence verification, request-bound authorization, external persistent stores, STEEL endpoint and authenticated information API remain unconfigured.
+
+
+## Control-plane hardening — 2026-12-04
+
+The controlled continuation on PR #91 adds two fail-closed corrections:
+
+- Readiness only counts an activation-ready binding when its `connectionId` belongs to a connection whose READ evidence is verified. Orphaned or unverified bindings are explicit blockers.
+- `startJackbotHostSafely` attempts `stop()` after open failure, readiness-evaluation failure, a blocked readiness result, and start failure. Cleanup outcome is reported as booleans; exception text and private paths are not exposed.
+- The local console's `POST /api/jackbot/runtime/run`, `/start` and `/stop` routes require an injected `authorizeRuntimeControl` callback. Missing, denying or throwing authorizers fail closed with HTTP 403. The callback receives a fixed action, method, path and request headers; it must return literal `true`.
+- The callback is a host authorization hook, not provider credentials or a substitute for request-bound provider READ authorization. Provider writes remain disabled.
+
+The corresponding regression suite covers verified parent binding, orphan binding rejection, readiness rollback, open/start/cleanup failures, default-deny runtime controls, accepted operator authorization and redacted authorizer failures.
+
+This is code-level/CI-verifiable hardening. It does not provision a real provider service principal, PostgreSQL, STEEL receiver, public TLS endpoint or ChatGPT MCP connector.
