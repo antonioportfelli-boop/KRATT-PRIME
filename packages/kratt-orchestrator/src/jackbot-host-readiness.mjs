@@ -1,5 +1,3 @@
-const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
-
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -31,7 +29,7 @@ export function evaluateJackbotHostReadiness(host, {
   const unverified = connections.filter(item => !item || item.readReady !== true);
   const active = bindings.filter(item =>
     item && item.state !== "DISABLED" && item.state !== "ERROR" &&
-    item.readiness === "ACTIVE"
+    item.readiness === "READY_FOR_HOST_ACTIVATION"
   );
 
   const checks = [
