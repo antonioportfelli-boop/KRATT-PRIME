@@ -1,67 +1,94 @@
 # 3XTRINITY SOFTWARE — canonical source registry
 
-**Snapshot date:** 2026-12-03  
-**Evidence type:** GitHub/GitLab repository metadata, branch heads, ancestry comparison, recursive trees, PR/MR state and visible pipeline status  
-**Decision status:** product sources mapped; KRATT PRIME canonical repository owner decision remains open
+**Snapshot:** 2026-12-03, refreshed after KRATT PRIME PR #82 and GitLab MRs !49/!50  
+**Evidence:** GitHub branch/PR/workflow reads; GitLab branch/pipeline/job reads  
+**Decision status:** repositories and module paths mapped; KRATT PRIME canonical-repository ownership decision remains open
 
 ## 1. Registry rules
 
-- Repository identity, product identity, deployment identity and runtime identity are separate concepts.
+- Repository identity, product identity, deployment identity and runtime identity are separate.
 - A personal fork is not silently promoted over its parent; a parent repository is not silently promoted over a fork.
 - A module path inside a monorepo is not an independent repository.
-- A UI route, catalog record, mock, passing unit test or historical pipeline is not proof of a live connection.
-- An unverified fact is marked NOT_VERIFIED or PENDING_REFRESH; previous observations are not presented as current.
+- A UI route, catalog record, mock, unit test or historical pipeline is not proof of a live integration.
+- Every repository head and review state is time-bound. Values not refreshed in this snapshot are explicitly marked as last-known or pending refresh.
 - This registry is descriptive. It cannot authenticate providers, grant capabilities, deploy software or enable external writes.
 
-## 2. KRATT PRIME source-of-truth decision
+## 2. KRATT PRIME repository relationship and decision
 
 | Field | Personal repository | Organization repository |
 |---|---|---|
 | Repository | antonioportfelli-boop/KRATT-PRIME | 3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME |
-| Relationship | Fork of organization repository | Parent organization repository |
+| Relationship | Personal fork | Fork parent / organization history |
 | Default branch | main | main |
-| Observed HEAD | 8d49c5c3bc79bb3c77539c15430aa0ec565c5006 | e0f1510e4aec2c2437404b7c88030a189fb5a340 |
-| Interim role | Governance/integration development candidate | Broad runtime/platform implementation candidate |
+| Observed HEAD | 27a5490bc4b4a703b4a4fd62c0e3db0e77d01460 (2026-12-03 09:39:15Z) | e0f1510e4aec2c2437404b7c88030a189fb5a340 (last fetched 2026-12-03; commit authored 2026-11-29) |
+| Branch protection | NOT ENABLED; required checks enforcement is off | NOT ENABLED; required checks enforcement is off |
+| Interim role | Active integration / governance candidate | Separate implementation history; compare and reconcile by module |
 | Canonical decision | OWNER_DECISION_REQUIRED | OWNER_DECISION_REQUIRED |
 
-The exact cross-fork compare returned:
-- Personal: 152 commits ahead and 377 commits behind.
-- Common ancestor: ef3422809bbc54381a9ca3a15904727074ca0b16.
-- Recursive trees: personal 274 files; organization 342 files.
-- Shared paths 156; 112 identical, 44 divergent.
-- Personal-only 118; organization-only 186.
+The repositories have independent histories and unique implementation areas. The last recorded cross-fork comparison in the prior registry snapshot is not a refreshed current delta. Do not merge full trees, reset either history, or blindly cherry-pick. Reconcile module-by-module against explicit interfaces, tests and provenance.
 
-These are two distinct histories with unique implementation on both sides. Do not merge the full trees, reset a branch, or blindly cherry-pick. Reconcile by module and reviewed contract.
+**Governance consequence:** the personal KRATT PRIME main branch is writable and currently unprotected. The organization KRATT PRIME main branch was also returned as unprotected. No branch-protection policy was changed in this work.
 
-## 3. Repository inventory
+## 3. Current repository and branch evidence
 
-| Product / system | Repository | Branch and HEAD | Source relationship | Readiness / note |
-|---|---|---|---|---|
-| KRATT PRIME (personal) | antonioportfelli-boop/KRATT-PRIME | main — 8d49c5c3bc79bb3c77539c15430aa0ec565c5006 | Personal fork | Integration candidate; not sole canonical |
-| KRATT PRIME (organization) | 3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME | main — e0f1510e4aec2c2437404b7c88030a189fb5a340 | Fork parent / separate org history | Runtime candidate; not sole canonical |
-| KRATT FABRIC / My Side Project | ARHIDEKT/my-side-project | main — 48c1e41c1a84bdf5e4d575afc63e75fa7182eab8 | Customer application on GitLab | Protected main; MR !49 Draft |
-| GOLIATH OS | goliath-os1/goliath-os | main — 636062af523c4c27ba0c747b77b822c2163c1844 | Independent private GitLab repo | Product repository; no live privileged host link verified |
-| STEEL | 3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP- | main — 12fe999789fe7c415baa6a09139a95d8e3f4acc7 | Organization GitHub repo | PR #90 merged |
-| FRAME.9 | antonioportfelli-boop/FRAME.9 | main — 4fca91b73abdebf0c882266cd4877df4563b471c | Personal GitHub repo | PR #71 Draft; Forge.-9 remains development line |
-| AURA | 3XTRINITY-CORPORATION-AND-SOFTWARE/AURA-3XTRINITY-CORPORATION-SOFTWARE-OFFICIAL-visualizer-programm | main — 22caaeac17bf157cc6354d570f574bff2731e644 | Independent organization repo | Visualizer product; source relation to embedded AURA copies unverified |
-
-## 4. Product and module ownership map
-
-| Product / module | Verified source path | Repository owner | Classification |
+| Product / system | Repository | Observed branch and HEAD | Evidence / status |
 |---|---|---|---|
-| KRATT PRIME core | packages/kratt-core | Personal and organization KRATT trees, with divergent histories | Central authorization/orchestration authority |
-| KRATT PRIME runtime | packages/kratt-runtime | KRATT PRIME; exact parity across the two histories must be checked by path | Runtime component |
-| KRATT PRIME Console | products/kratt-prime-console | Personal KRATT PRIME | Separate local-first UI; sample data is DEMO |
+| KRATT PRIME — personal | antonioportfelli-boop/KRATT-PRIME | main — 27a5490bc4b4a703b4a4fd62c0e3db0e77d01460 | Current at refresh; PR #82 merge commit; push CI completed successfully |
+| KRATT PRIME — organization | 3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME | main — e0f1510e4aec2c2437404b7c88030a189fb5a340 | Branch read succeeded; last commit observed 2026-11-29; distinct history; protection off |
+| KRATT FABRIC / customer application | ARHIDEKT/my-side-project | main — d5fb9ff1ab9edf3f388e3fca5d71826aaca2adb9 | Current at refresh; main protected; MRs !49 and !50 merged; pipelines #412/#413 success with non-blocking formatting warnings |
+| GOLIATH OS | goliath-os1/goliath-os | main — 636062af523c4c27ba0c747b77b822c2163c1844 | Last-known value from earlier snapshot; NOT_REFRESHED in this pass; no privileged live host connection verified |
+| STEEL | 3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP- | main — 12fe999789fe7c415baa6a09139a95d8e3f4acc7 | Last-known value from earlier snapshot; PR #90 had merged; NOT_REFRESHED in this pass |
+| FRAME.9 | antonioportfelli-boop/FRAME.9 | main — 4fca91b73abdebf0c882266cd4877df4563b471c | Last-known value from earlier snapshot; NOT_REFRESHED in this pass |
+| AURA | 3XTRINITY-CORPORATION-AND-SOFTWARE/AURA-3XTRINITY-CORPORATION-SOFTWARE-OFFICIAL-visualizer-programm | main — 22caaeac17bf157cc6354d570f574bff2731e644 | Last-known value from earlier snapshot; NOT_REFRESHED in this pass |
+
+A value marked NOT_REFRESHED is not evidence that the corresponding branch is unchanged. Refresh that repository before using its SHA for a merge, deployment, or source-of-truth decision.
+
+## 4. KRATT PRIME merge and CI ledger
+
+| PR | Scope | State | Merge commit |
+|---|---|---|---|
+| #78 | Wave 7 governed read-only integration foundation | MERGED | bb3464b685d83f851b73e3ffc680d7b6b417a8ce |
+| #79 | Wave 8 source reconciliation and KRATT/AURA identity repair | MERGED | 4b55291b8822dcea75769a3aabdc3ed39efca1f9 |
+| #80 | Wave 8 dependency security floor enforcement | MERGED | a419eec151d06fe893feb98b7ffb8c6b9142491e |
+| #82 | Patched Vite and source-map-js dependency promotion | MERGED | 27a5490bc4b4a703b4a4fd62c0e3db0e77d01460 |
+
+PR #82 promoted Vite to 8.4.1 and source-map-js to 1.3.0 in the committed manifest/lockfile. The isolated dependency audit reported zero vulnerabilities at the time of that run. The exact merge-commit push CI completed successfully, including Node 22 install, contract tests, syntax checks, typecheck and build.
+
+PR #81 is an obsolete Draft registry proposal. It targets the old feature branch feature/wave7-post-merge-stabilization-2026-12-03 and records pre-merge PR states and old branch heads. It must not be merged. This refreshed registry supersedes it.
+
+## 5. GitLab merge and pipeline evidence
+
+| MR | Scope | State | Merge commit |
+|---|---|---|---|
+| !49 | P0 CI quality gates fail closed | MERGED | 89145fbed2e087e7ff4794f7bc791198acf54bab |
+| !50 | Wave 8 P0 runner credential hygiene documentation | MERGED | d5fb9ff1ab9edf3f388e3fca5d71826aaca2adb9 |
+
+GitLab main is protected and currently points to d5fb9ff1ab9edf3f388e3fca5d71826aaca2adb9.
+
+| Pipeline | Commit | Final state | Blocking jobs | Non-blocking debt |
+|---|---|---|---|---|
+| #412 | 89145fbed2e087e7ff4794f7bc791198acf54bab | SUCCESS_WITH_WARNINGS | repo_governance, kratt_unit, contracts_unit, quality_baseline, build_smoke, evidence_capsule all succeeded | format_debt_report failed with allow_failure=true |
+| #413 | d5fb9ff1ab9edf3f388e3fca5d71826aaca2adb9 | SUCCESS_WITH_WARNINGS | repo_governance, kratt_unit, contracts_unit, quality_baseline, build_smoke, evidence_capsule all succeeded | format_debt_report failed with allow_failure=true |
+
+The formatting report is technical debt, not a blocking regression under the current CI policy. Do not describe either pipeline as completely warning-free.
+
+## 6. Product and module ownership map
+
+| Product / module | Verified source path | Repository owner | Classification / limit |
+|---|---|---|---|
+| KRATT PRIME core | packages/kratt-core | Both KRATT PRIME trees; divergent histories | Central authorization/orchestration authority; canonical repo decision still open |
+| KRATT PRIME runtime | packages/kratt-runtime | KRATT PRIME trees | Runtime component; cross-repository parity not established |
+| KRATT PRIME Console | products/kratt-prime-console | Personal KRATT PRIME | Separate local-first UI; sample data remains DEMO |
 | KRATT FABRIC | src/lib/kratt, src/lib/kratt-status.functions.ts | ARHIDEKT/my-side-project | Customer-facing control plane |
-| FRAME.9 | Separate repository plus src/routes/_authenticated/frame9.tsx UI route | Personal FRAME.9 repo; My Side Project contains customer UI only | Runtime product and a separate portal surface |
+| FRAME.9 | Separate FRAME.9 repository plus src/routes/_authenticated/frame9.tsx | Personal FRAME.9 repo; GitLab project contains customer UI surface | Runtime product and portal surface are distinct |
 | GOLIATH OS | Separate goliath-os1/goliath-os repository | GOLIATH OS GitLab group | Host/operational intelligence product |
-| GOLIATH kernel specimen | packages/goliath-kernel | Personal KRATT PRIME repository | Experimental component, not GOLIATH OS |
+| GOLIATH kernel specimen | packages/goliath-kernel | Personal KRATT PRIME | Experimental component, not GOLIATH OS |
 | STEEL | STEEL repository root and studio modules | STEEL organization repository | Music production/audio product |
 | CERBERUS | cerberus/core/decide.ts and related policy/receipt modules | STEEL repository | Trust/decision subsystem; not a competing central authorization authority |
 | AURA official | AURA repository src/ | AURA organization repository | Separate visualizer product |
-| AURA embedded shell | src/App.tsx and trinitywayve-aura/ | Personal KRATT PRIME repository | Embedded copies; canonical copy relationship unverified |
-| PANDORA | src/routes/pandora.tsx and drizzle/migrations/0010_pandora_ledger.sql | My Side Project | Finance sandbox module |
-| TRINITY EDGE / EdgeFlow | src/lib/platform/edgeflow-engine.ts and EdgeFlow UI | My Side Project | Edge module source; live hardware link unverified |
+| AURA embedded shell | src/App.tsx and trinitywayve-aura/ | Personal KRATT PRIME | Embedded copies; canonical copy relationship remains unverified |
+| PANDORA | src/routes/pandora.tsx and drizzle/migrations/0010_pandora_ledger.sql | ARHIDEKT/my-side-project | Finance sandbox module |
+| TRINITY EDGE / EdgeFlow | src/lib/platform/edgeflow-engine.ts and EdgeFlow UI | ARHIDEKT/my-side-project | Edge module source; live hardware link unverified |
 | MÕTLEMINE | packages/kratt-core/src/motlemine-engine.mjs | Personal KRATT PRIME tree | Reasoning component; evaluation completeness not established |
 | SIPA-11 | packages/kratt-core/src/semantic-integrity.mjs | Personal KRATT PRIME tree | Semantic integrity component |
 | SMF-01 | packages/kratt-core/src/semantic-morphosis.mjs | Personal KRATT PRIME tree | Semantic transformation component |
@@ -69,46 +96,31 @@ These are two distinct histories with unique implementation on both sides. Do no
 | ARTHAUSE | packages/kratt-core/src/arthause-pipeline.mjs | Organization KRATT tree | Hardware-aware output pipeline; execution remains restricted |
 | NNN | No verified canonical path/repository found | UNASSIGNED | NOT_VERIFIED; do not claim implemented |
 
-## 5. PR/MR and CI evidence snapshot
+## 7. Runtime and connector readiness
 
-| Workstream | Current review state | Exact observed evidence |
-|---|---|---|
-| KRATT PR #73 | Merged | Merge commit 4ea54c52474d9e82647ed328cb6e176cf393f48e |
-| KRATT PR #74 | Merged | Merge commit 8d49c5c3bc79bb3c77539c15430aa0ec565c5006 |
-| KRATT PR #75 | Merged | Merge commit e8c0f18f1262bc398bd09c619e6c4df8283e77fd |
-| KRATT PR #76 | Merged | Merge commit c69c6c570c43277f4ab78ad7d33be80006056a6e |
-| KRATT PR #77 | Merged | Merge commit e94ae86af8a65391fdea6df1fee29f2326f55a47 |
-| KRATT PR #78 | OPEN / DRAFT | Head 43179c238d8d37149b2ceba6b69d939bda11e63d; four latest-head workflows succeeded; real host/PG integration blockers remain |
-| KRATT PR #79 | OPEN / DRAFT | Head e8f4719ed44b3e56a644a06dafbfe65dd79deb6e; five latest-head workflows succeeded; source registry and AURA/KRATT identity repair awaits review |
-| KRATT PR #80 | OPEN / DRAFT | Head cb5174a724e041019ee4875a7040c3dd0c7da6cb; four latest-head workflows succeeded; dependency lockfile proposal is not yet promoted into the committed lockfile |
-| My Side Project MR !50 | OPEN / DRAFT | Branch feature/wave8-p0-credential-hygiene-2026-12-03 at a65bdd1f91a418faa12abdb3e0affe848997a117; documentation-only credential hygiene record; pipeline status NOT_VERIFIED (read returned 403) |
-| My Side Project MR !49 | OPEN / DRAFT | Head 9bd06084de904d52ab7254e6e1f242e22d1e6447; pipeline #3145371020 success; six blocking jobs succeeded, formatting report is non-blocking warning |
-| FRAME.9 PR #71 | OPEN / DRAFT | Head 8339dee8c6c0c3d1ce0d6dffadeb1e08250a1134; two visible workflows succeeded |
-| STEEL PR #90 | Merged | Merge commit and current main 12fe999789fe7c415baa6a09139a95d8e3f4acc7 |
-| GOLIATH OS | No open MRs found in inspected list | Main pipeline #2891322860 and bridge pipeline #3042447590 succeeded on observed historical SHAs |
-
-A passing workflow on a feature branch does not merge the work and does not prove live provider authentication.
-
-## 6. Runtime and connector readiness
-
-- KRATT Wave 7 remote-MCP adapter entries remain blocked because GitLab/TinyFish Streamable HTTP uses POST while the current external-network policy allows GET only.
-- Fixed HTTPS GET provider adapters are source-implemented but require server-owned principal, tenant, credential, policy, rate-limit, outbox-lease and evidence composition.
-- No ChatGPT connector read counts as a KRATT-host authenticated live probe.
-- No provider is marked VERIFIED_READ_ONLY unless the KRATT runtime executes the read and persists evidence/result with a verifiable audit receipt.
+- A merged connector adapter or a successful GitHub/GitLab API read is not proof of a KRATT-host authenticated integration.
+- KRATT Wave 7 remote-MCP adapter entries remain blocked where the transport requires POST but the current external-network policy permits GET only.
+- Fixed HTTPS GET provider adapters still require server-owned principal, tenant, credential, policy, rate-limit, outbox-lease and evidence composition.
+- A provider is not VERIFIED_READ_ONLY until the KRATT runtime executes the read and persists its result with a verifiable audit receipt.
 - Supabase RLS and cross-tenant isolation remain unverified.
-- Real PostgreSQL 16 integration is not yet established by mocked-pool tests.
-- Netlify Git/branch/commit binding was not refreshed in this snapshot. Previous deployment metadata described an upload-origin deployment with null commit/branch; treat source binding as UNVERIFIED until refreshed.
-- Lovable, Base44, Asana and Linear are PENDING_REFRESH for this snapshot.
+- Real PostgreSQL 16 integration is not established by mocked-pool tests.
+- Netlify Git/branch/commit binding remains pending refresh; earlier deployment metadata described an upload-origin deployment with null branch/commit.
+- Lovable, Base44, Asana and Linear integrations remain PENDING_REFRESH until re-read through their respective connections.
 
-## 7. Credential hygiene event
+## 8. Credential hygiene event
 
-A GitLab project metadata response included a sensitive runner-credential field. The value is intentionally not reproduced, stored or re-used here. Treat the field as a potential exposure. No revocation, rotation, role change or runner reconfiguration was performed. The owner must decide whether the credential remains valid and authorize remediation. Repository/CI file review and a non-disclosing validity check remain outstanding.
+A GitLab project metadata response previously included a sensitive runner-credential field. Its value is intentionally not reproduced, copied, tested, logged or stored here. The metadata observation alone does not prove that the credential is valid or that it was misused.
 
-## 8. Required next source decisions
+MR !50 documents the exposure surface only. No credential was revoked or rotated, no runner was reconfigured, and no incident-closure evidence has been collected. The owner must identify the affected runner without copying the credential, review ownership/scope/tags/protection/executor and relevant history, then revoke/replace it through the approved secret-management process if it is valid or its status remains uncertain. Verify the old value is no longer accepted without disclosing it. Do not mark this event closed until the owner has supplied evidence.
 
-1. Owner decision on the KRATT PRIME canonical repository and per-module ownership.
-2. Reconcile AURA root and nested copies with the official AURA repo using content/ancestry evidence.
-3. Map GOLIATH OS application boundaries separately from the KRATT kernel specimen.
-4. Confirm Lovable, Netlify, Base44, Asana and Linear source/issue mapping with fresh connector reads.
-5. Assign NNN a repository only after executable source and acceptance tests are found.
-6. Keep all external writes disabled until request-bound authorization and evidence are independently verified.
+## 9. Required next actions
+
+1. **P0 — GitHub branch governance:** enable protection for personal KRATT PRIME main with required status checks, disallow force-push and deletion, and require review as appropriate. The branch is currently unprotected; no setting was changed in this work.
+2. **P0 — runner credential hygiene:** owner-led validity/impact review and approved rotation if required; produce non-secret evidence of remediation.
+3. **P1 — formatting debt:** inspect and reduce the Prettier failures surfaced by format_debt_report without weakening the blocking quality/build gates.
+4. **P1 — source ownership:** decide the canonical KRATT PRIME repository and define module-level ownership/merge rules for the personal and organization histories.
+5. **P1 — runtime proof:** add reproducible PostgreSQL 16 and tenant-isolation tests, and execute genuine read-only provider probes that persist evidence receipts.
+6. **P2 — ecosystem refresh:** re-read GOLIATH OS, STEEL, FRAME.9, AURA, Netlify, Lovable, Base44, Asana and Linear before claiming their latest state.
+7. Keep production deployment, external writes, credential changes, role changes and database migrations outside this registry task.
+
+**Change boundary for this snapshot:** documentation only in a feature branch; no push to main, no merge, no production deploy, no branch-protection change, no secret rotation, no role change and no database migration.
