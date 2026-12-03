@@ -59,6 +59,48 @@ test("GitLab account identity can be verified without promoting a candidate proj
  assert.equal(fabric.snapshot().bindings.filter(x=>x.connectionId==="gitlab-arhidekt").length,0);
 });
 
+test("a verified GitLab account cannot activate a project until that project has its own evidence", async () => {
+  const evidence = {
+    schemaVersion: "jackbot-connection-evidence/v1",
+    connectionId: "gitlab-arhidekt",
+    provider: "gitlab",
+    accountRef: "gitlab-namespace:ARHIDEKT",
+    targetRefs: [],
+    capabilities: ["gitlab.identity.read"],
+    observedAt: stamp,
+    expiresAt: "2026-12-03T15:10:00.000Z",
+    evidenceRef: "evidence:gitlab-account-only",
+    adapterVersion: "1.0.0",
+    transport: "HTTPS_GET",
+  };
+  const fabric = createJackbotIntegrationFabric({
+    store: createInMemoryJackbotFabricStore(),
+    now: () => stamp,
+    verifyConnectionEvidence: async () => true,
+  });
+  await fabric.open();
+  assert.equal((await fabric.recordProbe({ connectionId: "gitlab-arhidekt", evidence })).status, "OK");
+  const created = await fabric.createBinding({
+    bindingId: "gitlab-project-explicit-source",
+    connectionId: "gitlab-arhidekt",
+    sourceRef: "gitlab:85678631/ARHIDEKT/my-side-project",
+    targetRef: "jackbot:scm-activity",
+    eventTypes: ["scm.branch.updated"],
+    transport: "POLL",
+    cursorStrategy: "provider_updated_at+immutable_id",
+    correlationKey: "provider+target+event_id",
+    dedupeKey: "provider+target+event_id+event_type",
+    schemaVersion: "kratt-scm-event/v1",
+    deliveryMode: "AT_LEAST_ONCE",
+    pollIntervalMs: 60_000,
+    requiredScopes: ["gitlab.project.read", "gitlab.branches.read"],
+  });
+  assert.equal(created.status, "OK");
+  const denied = await fabric.activateBinding("gitlab-project-explicit-source");
+  assert.equal(denied.status, "BLOCKED");
+  assert.equal(denied.reason, "JACKBOT_SOURCE_NOT_VERIFIED");
+});
+
 test("JACKBOT fabric survives a new instance when backed by an append-only host store", async () => {
   const store = createInMemoryJackbotFabricStore();
   const first = createJackbotIntegrationFabric({ store, now: () => stamp });

@@ -265,7 +265,15 @@ export function createJackbotRuntime({
   async function ensureConnections(summary) {
     let current = fabric.snapshot();
     for (const connection of current.connections) {
-      if (!connection.readReady && !["DISABLED", "BLOCKED", "ERROR"].includes(connection.state)) {
+      const selectedSources = current.bindings
+        .filter(binding => binding.connectionId === connection.connectionId &&
+          binding.state !== "DISABLED" && binding.state !== "ERROR")
+        .map(binding => binding.sourceRef);
+      const missingSourceEvidence = selectedSources.some(sourceRef =>
+        !connection.evidence?.targetRefs?.includes(sourceRef)
+      );
+      if ((!connection.readReady || missingSourceEvidence) &&
+          !["DISABLED", "BLOCKED", "ERROR"].includes(connection.state)) {
         const result = await fabric.probe(connection.connectionId);
         if (result?.status === "OK") summary.probed += 1;
         else if (result?.status === "UNAVAILABLE") summary.waitingForHostProbe += 1;

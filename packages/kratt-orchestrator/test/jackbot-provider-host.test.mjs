@@ -310,6 +310,26 @@ test("GitLab project reads are limited to an explicitly bound inventory candidat
  await host.stop();
 });
 
+test("a GitLab source bound after account verification triggers target-specific re-probe", async () => {
+  const { host, calls, persistedEvents } = fixture({ gitlabPipelineStatus: "failed" });
+  await host.open();
+  const first = await host.runOnce();
+  assert.equal(first.status, "OK");
+  assert.equal(calls.fetch.map(x => new URL(x.url)).filter(u =>
+    u.hostname === "gitlab.com" && u.pathname.startsWith("/api/v4/projects/")).length, 0);
+  assert.equal((await registerGitLabCandidateForRead(host)).status, "OK");
+  const second = await host.runOnce();
+  assert.equal(second.status, "OK");
+  const projectReads = calls.fetch.map(x => new URL(x.url)).filter(u =>
+    u.hostname === "gitlab.com" && u.pathname.startsWith("/api/v4/projects/"));
+  assert.equal(projectReads.length, 7);
+  assert.equal(projectReads.every(u => u.pathname.startsWith("/api/v4/projects/85678631/")), true);
+  const verified = host.fabric.snapshot().connections.find(x => x.connectionId === "gitlab-arhidekt");
+  assert.deepEqual(verified.evidence.targetRefs, ["gitlab:85678631/ARHIDEKT/my-side-project"]);
+  assert.equal(persistedEvents.some(e => e.provider === "gitlab" && e.eventType === "scm.pipeline.failed"), true);
+  await host.stop();
+});
+
 test("provider READ denial fails closed and emits no STEEL event", async () => {
   const { host, calls } = fixture({ denyRead: true });
   await host.open();

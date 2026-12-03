@@ -586,8 +586,12 @@ export function createJackbotIntegrationFabric({
       return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_BINDING_NOT_ACTIVATABLE" });
     }
     const connection = state.connections.find(item => item.connectionId === binding.connectionId);
-    if (!connection || !effectiveConnection(connection).readReady) {
+    const effective = connection ? effectiveConnection(connection) : null;
+    if (!effective || !effective.readReady) {
       return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_CONNECTION_NOT_VERIFIED" });
+    }
+    if (!effective.evidence?.targetRefs?.includes(binding.sourceRef)) {
+      return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_SOURCE_NOT_VERIFIED" });
     }
     if (binding.state === "READY_FOR_HOST_ACTIVATION") {
       return Object.freeze({ status: "OK", reason: "JACKBOT_BINDING_ALREADY_READY", bindingId });

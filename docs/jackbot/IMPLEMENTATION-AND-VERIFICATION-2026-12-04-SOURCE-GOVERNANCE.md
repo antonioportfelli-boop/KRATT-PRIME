@@ -37,3 +37,8 @@ Changes and regression tests are committed to the feature branch. GitHub Actions
 
 ## Governance
 READ-only provider operations only. No provider writes, merge, main-branch mutation, release, production deployment, production migration, secret operation or role change.
+
+
+## Additional source-evidence gate — 2026-12-04
+
+A binding now requires its own source target to appear in the currently verified connection evidence before activation. If a project binding is added after account identity was already verified, the runtime detects the missing target evidence and probes the provider again before activating the new binding. The provider-host evidence target list is deduplicated and exactly matches the selected binding sources.

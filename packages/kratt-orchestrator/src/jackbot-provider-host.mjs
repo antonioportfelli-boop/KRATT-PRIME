@@ -464,7 +464,6 @@ export function createJackbotPostgresProviderHost({
     const evidenceRefs = [identity.result.output.evidenceRef];
     for (const target of selectedTargets) {
       const resourceId = targetId(target.targetRef, connection.provider);
-      sourceRefs.push(target.targetRef);
       for (const operation of operations) {
         if (!connection.readCapabilities.includes(operation.action)) {
           throw new Error("JACKBOT_READ_CAPABILITY_NOT_DECLARED");
