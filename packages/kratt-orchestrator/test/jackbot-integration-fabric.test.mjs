@@ -226,3 +226,27 @@ test("fabric persists through the production PrimeStore append-only journal", as
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("binding activation is denied until independent read-only connection evidence is verified", async () => {
+  const fabric = createJackbotIntegrationFabric({
+    store: createInMemoryJackbotFabricStore(),
+    now: () => stamp,
+    verifyConnectionEvidence: async evidence => evidence.evidenceRef === "evidence:github-probe-1",
+  });
+  await fabric.open();
+  const blocked = await fabric.activateBinding("github-kratt-to-jackbot");
+  assert.equal(blocked.status, "BLOCKED");
+  assert.equal(blocked.reason, "JACKBOT_CONNECTION_NOT_VERIFIED");
+
+  const probed = await fabric.recordProbe({
+    connectionId: "github-main",
+    evidence: githubEvidence,
+  });
+  assert.equal(probed.status, "OK");
+  const activated = await fabric.activateBinding("github-kratt-to-jackbot");
+  assert.equal(activated.status, "OK");
+  const binding = fabric.snapshot().bindings.find(item => item.bindingId === "github-kratt-to-jackbot");
+  assert.equal(binding.readiness, "READY_FOR_HOST_ACTIVATION");
+  assert.equal(binding.active, false);
+});

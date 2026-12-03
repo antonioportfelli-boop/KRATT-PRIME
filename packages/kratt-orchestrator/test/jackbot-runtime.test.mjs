@@ -91,7 +91,8 @@ test("JACKBOT runtime probes verified connections, activates bindings and delive
   assert.equal(calls.publishes.length, 1);
   assert.equal(calls.publishes[0].schemaVersion, "kratt-jackbot-event/v1");
   assert.equal(calls.publishes[0].event.evidenceRef, "evidence:provider-read-100");
-  assert.equal(JSON.stringify(calls.publishes).includes("payload"), false);
+  assert.equal(calls.publishes[0].event.payload, undefined);
+  assert.equal(JSON.stringify(calls.publishes).includes("secret-token"), false);
   assert.equal(fabric.snapshot().summary.verifiedReadConnections, 2);
   assert.equal(fabric.snapshot().summary.readyBindings, 4);
   assert.equal(fabric.snapshot().deliveries[0].outcome, "ACKED");

@@ -30,6 +30,11 @@ test("local KRATT console exposes JACKBOT health, bindings and live journal even
     assert.equal(bindingList.bindings.length, 4);
     assert.ok(bindingList.bindings.every(item => item.active === false));
 
+    const runtime = await (await fetch(origin + "/api/jackbot/runtime")).json();
+    assert.equal(runtime.state, "NOT_CONFIGURED");
+    const run = await fetch(origin + "/api/jackbot/runtime/run", { method: "POST" });
+    assert.equal(run.status, 503);
+
     const intake = await fetch(origin + "/api/intake", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

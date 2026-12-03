@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 const SCHEMA = "kratt-jackbot-runtime/v1";
 const STORE_KEY = "jackbot-runtime-state";
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
@@ -44,9 +42,6 @@ function freeze(value) {
   return value;
 }
 
-function digest(value) {
-  return "sha256:" + createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
-}
 
 function initialState(now) {
   return {
@@ -270,7 +265,7 @@ export function createJackbotRuntime({
   async function ensureConnections(summary) {
     let current = fabric.snapshot();
     for (const connection of current.connections) {
-      if (!connection.readReady) {
+      if (!connection.readReady && !["DISABLED", "BLOCKED", "ERROR"].includes(connection.state)) {
         const result = await fabric.probe(connection.connectionId);
         if (result?.status === "OK") summary.probed += 1;
         else if (result?.status === "UNAVAILABLE") summary.waitingForHostProbe += 1;
@@ -297,7 +292,13 @@ export function createJackbotRuntime({
       return true;
     }
 
-    const attempt = (state.attempts[attemptKey] ?? 0) + 1;
+    const previousAttempt = state.attempts[attemptKey] ?? 0;
+    if (previousAttempt >= 100) {
+      summary.failures += 1;
+      summary.lastError = "DELIVERY_ATTEMPT_LIMIT_REACHED";
+      return false;
+    }
+    const attempt = previousAttempt + 1;
     await persist({ ...state, attempts: { ...state.attempts, [attemptKey]: attempt } });
 
     const idempotencyKey = "jackbot:" + binding.bindingId + ":" + event.eventId;
