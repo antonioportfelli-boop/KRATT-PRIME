@@ -86,6 +86,13 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/actions/runs?per_page=30" : null;
         },
       }),
+      "github.pull-requests.read": Object.freeze({
+        targetType: "repository", requiredScopes: ["repo.pull_requests.read"],
+        path: target => {
+          const parts = parseGitHubRepository(target);
+          return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/pulls?state=all&per_page=30" : null;
+        },
+      }),
     }),
   }),
   gitlab: Object.freeze({

@@ -313,10 +313,13 @@ export function createJackbotRuntime({
         sourceRef: binding.sourceRef,
         event,
       }));
-      if (hasExactKeys(receipt, ["status", "evidenceRef"]) &&
-          receipt.status === "ACCEPTED" && typeof receipt.evidenceRef === "string" && ID.test(receipt.evidenceRef)) {
+      if (hasExactKeys(receipt, ["status", "evidenceRef", "issuedAt", "signature"]) &&
+          receipt.status === "ACCEPTED" &&
+          typeof receipt.evidenceRef === "string" && ID.test(receipt.evidenceRef) &&
+          validTime(receipt.issuedAt) &&
+          typeof receipt.signature === "string" && /^[a-f0-9]{64}$/.test(receipt.signature)) {
         verified = await verifyDeliveryEvidence(
-          freeze({ status: receipt.status, evidenceRef: receipt.evidenceRef }),
+          freeze({ status: receipt.status, evidenceRef: receipt.evidenceRef, issuedAt: receipt.issuedAt, signature: receipt.signature }),
           freeze({
             idempotencyKey,
             bindingId: binding.bindingId,

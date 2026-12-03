@@ -65,7 +65,7 @@ function fixture(overrides = {}) {
     deliverySink: {
       publish: async input => {
         calls.publishes.push(input);
-        return { status: "ACCEPTED", evidenceRef: "evidence:steel-ack-100" };
+        return { status: "ACCEPTED", evidenceRef: "evidence:steel-ack-100", issuedAt: now, signature: "a".repeat(64) };
       },
     },
     verifyDeliveryEvidence: async receipt => {
@@ -120,7 +120,7 @@ test("JACKBOT runtime persists cursor and delivery deduplication across restart"
       calls.polls.push(input);
       return { events: [makeEvent()], nextCursor: "cursor-next", observedAt: now };
     },
-    deliverySink: { publish: async input => { calls.publishes.push(input); return { status: "ACCEPTED", evidenceRef: "evidence:ack-next" }; } },
+    deliverySink: { publish: async input => { calls.publishes.push(input); return { status: "ACCEPTED", evidenceRef: "evidence:ack-next", issuedAt: now, signature: "b".repeat(64) }; } },
     verifyDeliveryEvidence: async () => true,
   });
   await second.open();

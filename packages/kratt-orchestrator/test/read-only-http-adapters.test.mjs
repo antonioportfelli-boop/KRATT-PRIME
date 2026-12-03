@@ -286,3 +286,21 @@ test("oversized responses are rejected before body parsing or evidence persisten
   assert.equal(calls.evidence.length, 0);
   assert.equal(calls.results.length, 0);
 });
+
+
+test("GitHub pull request reads use a fixed repository endpoint and GET only",async()=>{
+ const {adapters,calls}=fixture({
+  fetchImpl:async(url,init)=>{
+   calls.fetch.push({url:String(url),init});
+   return new Response(JSON.stringify([{number:7,updated_at:createdAt,state:"open"}]),{
+    status:200,headers:{"content-type":"application/vnd.github+json"},
+   });
+  },
+ });
+ const task=makeTask("github","github.pull-requests.read","repository","owner/repo","task-pr-read");
+ const result=await adapters.github.read(makeInput(task));
+ assert.equal(result.status,"completed");
+ assert.equal(calls.fetch[0].url,"https://api.github.com/repos/owner/repo/pulls?state=all&per_page=30");
+ assert.equal(calls.fetch[0].init.method,"GET");
+ assert.deepEqual(adapters.github.capabilities().write,[]);
+});
