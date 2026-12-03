@@ -121,3 +121,40 @@ test("audit-chain verifier accepts an empty initialized PostgreSQL audit log",as
  const store=createPostgresOutboxStore(auditPool,{clock:()=>new Date(at)});
  assert.deepEqual(await store.verifyAuditChain(),{ok:true,count:0,head_hash:zero});
 });
+
+
+test("claimOutboxById atomically leases only the reserved read intent", async()=>{
+ const taskDigest=canonicalTaskDigest(task);
+ const expectedKey="kratt:"+task.task_id+":"+taskDigest.slice(7);
+ const calls=[];
+ const leasePool={
+  async query(sql,values=[]){
+   calls.push({sql:sql.replace(/\s+/g," ").trim(),values});
+   return{rowCount:1,rows:[{
+    outbox_id:"outbox-01",idempotency_key:expectedKey,correlation_id:task.task_id,
+    provider:"github",payload:{task},attempts:1,lease_token:values[2],
+   }]};
+  },
+  async connect(){ return { query: this.query.bind(this), release(){} }; },
+ };
+ const store=createPostgresOutboxStore(leasePool,{clock:()=>new Date(at)});
+ const claimed=await store.claimOutboxById({outboxId:"outbox-01",workerId:"worker-01",leaseSeconds:60});
+ assert.equal(claimed.outbox_id,"outbox-01");
+ assert.equal(claimed.provider,"github");
+ assert.equal(claimed.lease_token.length>8,true);
+ assert.match(calls[0].sql,/outbox_id=\$1/);
+ assert.match(calls[0].sql,/FOR UPDATE SKIP LOCKED/);
+ assert.deepEqual(calls[0].values.slice(0,2),["outbox-01","worker-01"]);
+});
+
+test("claimOutboxById rejects unbounded or malformed lease requests before SQL",async()=>{
+ let calls=0;
+ const pool={
+  async query(){calls++;return{rows:[]};},
+  async connect(){return{async query(){calls++;return{rows:[]};},release(){}};},
+ };
+ const store=createPostgresOutboxStore(pool);
+ await assert.rejects(()=>store.claimOutboxById({outboxId:"../bad",workerId:"worker-01"}),/OUTBOX_CLAIM_BY_ID_OPTIONS_INVALID/);
+ await assert.rejects(()=>store.claimOutboxById({outboxId:"outbox-01",workerId:"worker-01",leaseSeconds:1}),/OUTBOX_CLAIM_BY_ID_OPTIONS_INVALID/);
+ assert.equal(calls,0);
+});

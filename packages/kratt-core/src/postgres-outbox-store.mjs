@@ -123,6 +123,15 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
     idempotencyKey==="kratt:"+task.task_id+":"+requestDigest.slice(7);
   }catch{return false;}
  }
+ async function claimOutboxById({outboxId,workerId,leaseSeconds=60}={}) {
+  if(!validId(outboxId)||!validId(workerId)||!Number.isInteger(leaseSeconds)||leaseSeconds<5||leaseSeconds>900)
+   throw new TypeError("OUTBOX_CLAIM_BY_ID_OPTIONS_INVALID");
+  const token=randomUUID();
+  const result=await pool.query(
+   "WITH candidate AS (SELECT outbox_id FROM kratt_dispatch_outbox WHERE outbox_id=$1 AND ((status='PENDING' AND available_at<=NOW()) OR (status='LEASED' AND lease_until<=NOW())) FOR UPDATE SKIP LOCKED) UPDATE kratt_dispatch_outbox o SET status='LEASED',lease_owner=$2,lease_token=$3,lease_until=NOW()+($4 * INTERVAL '1 second'),attempts=o.attempts+1,updated_at=NOW() FROM candidate WHERE o.outbox_id=candidate.outbox_id RETURNING o.outbox_id,o.idempotency_key,o.correlation_id,o.provider,o.payload,o.attempts,o.lease_token",
+   [outboxId,workerId,token,leaseSeconds]);
+  return result.rows[0] ?? null;
+ }
  async function claimOutbox({workerId,limit=10,leaseSeconds=60}={}){
    if(!validId(workerId)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(leaseSeconds)||leaseSeconds<5||leaseSeconds>900)throw new TypeError("OUTBOX_CLAIM_OPTIONS_INVALID");
    const token=randomUUID();
@@ -162,5 +171,5 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
    if(r.rowCount!==1)return false;await appendAudit(c,{schema_version:SCHEMA,event_id:"cancel:"+digest(taskId),event_type:"task.cancelled",created_at:at,actor_id:actorId,task_id:taskId});return true;
   });
  }
- return Object.freeze({appendDecision,reserveAuthorizedIntent,verifyOutboxIntent,claimOutbox,finishOutbox,retryOutbox,cancelTask,verifyAuditChain});
+ return Object.freeze({appendDecision,reserveAuthorizedIntent,verifyOutboxIntent,claimOutbox,claimOutboxById,finishOutbox,retryOutbox,cancelTask,verifyAuditChain});
 }

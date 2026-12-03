@@ -111,3 +111,67 @@ test("invalid segmentation input is rejected before an intake is recorded", asyn
     await app.close();
   }
 });
+
+
+test("local server wires an injected JACKBOT provider host through its fabric and lifecycle", async () => {
+  const calls = [];
+  const providerHost = {
+    fabric: {
+      async open() { calls.push("fabric.open"); },
+      snapshot() {
+        return {
+          status: "CONFIGURED_UNVERIFIED",
+          summary: { connections: 14, verifiedReadConnections: 0, bindings: 14, readyBindings: 0 },
+          connections: [],
+          bindings: [],
+        };
+      },
+    },
+    async open() { calls.push("host.open"); },
+    snapshot() {
+      return { state: "READY_FOR_TEST", configured: true, externalConnections: false, externalWrites: false };
+    },
+    async runOnce() { calls.push("runOnce"); return { status: "OK", events: 0 }; },
+    async start() { calls.push("start"); return { status: "STARTED" }; },
+    async stop() { calls.push("stop"); return { status: "STOPPED" }; },
+  };
+  const app = createLocalServer({
+    port: 0,
+    host: "127.0.0.1",
+    jackbotProviderHost: providerHost,
+  });
+  const address = await app.listen();
+  const origin = `http://127.0.0.1:${address.port}`;
+  try {
+    const health = await (await fetch(`${origin}/api/health`)).json();
+    assert.equal(health.integrationFabric.bindings, 14);
+    assert.equal(health.providerRuntime.state, "READY_FOR_TEST");
+
+    const runtime = await (await fetch(`${origin}/api/jackbot/runtime`)).json();
+    assert.equal(runtime.state, "READY_FOR_TEST");
+
+    const run = await fetch(`${origin}/api/jackbot/runtime/run`, { method: "POST" });
+    assert.equal(run.status, 200);
+    assert.equal((await run.json()).events, 0);
+
+    const start = await fetch(`${origin}/api/jackbot/runtime/start`, { method: "POST" });
+    assert.equal(start.status, 200);
+    const stop = await fetch(`${origin}/api/jackbot/runtime/stop`, { method: "POST" });
+    assert.equal(stop.status, 200);
+  } finally {
+    await app.close();
+  }
+  assert.deepEqual(calls, ["fabric.open", "host.open", "runOnce", "start", "stop", "stop"]);
+});
+
+test("local server refuses ambiguous JACKBOT runtime and provider-host injection", () => {
+  const runtime = { open() {}, snapshot() {}, runOnce() {}, start() {}, stop() {} };
+  const providerHost = {
+    ...runtime,
+    fabric: { open() {}, snapshot() {} },
+  };
+  assert.throws(
+    () => createLocalServer({ jackbotRuntime: runtime, jackbotProviderHost: providerHost }),
+    /LOCAL_SERVER_JACKBOT_RUNTIME_SOURCE_AMBIGUOUS/,
+  );
+});

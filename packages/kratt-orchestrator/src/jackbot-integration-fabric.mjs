@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { INTEGRATION_STATES } from "../../kratt-core/src/integration-registry.mjs";
 
-const SCHEMA_VERSION = "kratt-jackbot-fabric/v1";
+const SCHEMA_VERSION = "kratt-jackbot-fabric/v2";
+const LEGACY_SCHEMA_VERSION = "kratt-jackbot-fabric/v1";
 const STORE_KEY = "jackbot-fabric-state";
 const SAFE_ID = /^[a-z][a-z0-9._:-]{1,127}$/;
 const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,255}$/;
@@ -160,6 +161,41 @@ function normalizeBinding(input, connection) {
   });
 }
 
+const GITLAB_PROJECT_TARGETS = Object.freeze([
+  { targetRef: "gitlab:86875467/goliath-os-demo2/steel-3xtrinity-corporation-official-music-software", kind: "gitlab-project", defaultBranch: "main", visibility: "private" },
+  { targetRef: "gitlab:86546326/goliath-os1/steel-3xtrinity-corporation-official-music-software", kind: "gitlab-project", defaultBranch: "main", visibility: "private" },
+  { targetRef: "gitlab:86121543/goliath-os1/goliath-os", kind: "gitlab-project", defaultBranch: "main", visibility: "private" },
+  { targetRef: "gitlab:85678631/ARHIDEKT/my-side-project", kind: "gitlab-project", defaultBranch: "main", visibility: "private" },
+  { targetRef: "gitlab:82516839/goliath-os-demo2/goliath", kind: "gitlab-project", defaultBranch: "main", visibility: "private" },
+  { targetRef: "gitlab:82516725/ARHIDEKT/goliath", kind: "gitlab-project", defaultBranch: "main", visibility: "private" },
+  { targetRef: "gitlab:82516401/3xtrinity/goliath-os-2", kind: "gitlab-project", defaultBranch: "master", visibility: "private" },
+  { targetRef: "gitlab:82142682/ARHIDEKT/auto-deploy-image", kind: "gitlab-project", defaultBranch: "master", visibility: "public" },
+  { targetRef: "gitlab:81627837/goliath-os-demo2/goliath-os", kind: "gitlab-project", defaultBranch: "master", visibility: "private" },
+  { targetRef: "gitlab:81619867/ARHIDEKT/goliath-os", kind: "gitlab-project", defaultBranch: "master", visibility: "private" },
+  { targetRef: "gitlab:80718519/3xtrinity/goliath-os", kind: "gitlab-project", defaultBranch: "master", visibility: "private" },
+].map(target => deepFreeze(target)));
+
+function createGitLabBinding(target) {
+  const projectId = target.targetRef.slice("gitlab:".length).split("/", 1)[0];
+  if (!/^[1-9][0-9]{1,15}$/.test(projectId)) throw new TypeError("JACKBOT_GITLAB_PROJECT_ID_INVALID");
+  return {
+    bindingId: projectId === "85678631" ? "gitlab-arhidekt-to-jackbot" : "gitlab-project-" + projectId + "-to-jackbot",
+    connectionId: "gitlab-arhidekt",
+    sourceRef: target.targetRef,
+    targetRef: "jackbot:scm-activity",
+    eventTypes: ["scm.branch.updated", "scm.merge_request.updated", "scm.pipeline.completed", "scm.pipeline.failed"],
+    transport: "POLL",
+    cursorStrategy: "provider_updated_at+immutable_id",
+    correlationKey: "provider+target+event_id",
+    dedupeKey: "provider+target+event_id+event_type",
+    schemaVersion: "kratt-scm-event/v1",
+    deliveryMode: "AT_LEAST_ONCE",
+    pollIntervalMs: 60_000,
+    requiredScopes: ["gitlab.project.read", "gitlab.branches.read", "gitlab.merge-requests.read", "gitlab.pipelines.read"],
+    state: "WAITING_FOR_CONNECTION_VERIFICATION",
+  };
+}
+
 const DEFAULT_CONNECTIONS = Object.freeze([
   {
     connectionId: "github-main",
@@ -169,7 +205,7 @@ const DEFAULT_CONNECTIONS = Object.freeze([
     apiOrigin: "https://api.github.com",
     state: "DISCOVERED",
     readCapabilities: [
-      "github.identity.read", "github.repository.read", "github.branches.read", "github.workflow-runs.read",
+      "github.identity.read", "github.repository.read", "github.branches.read", "github.commits.read", "github.pull-requests.read", "github.workflow-runs.read",
     ],
     writeCapabilities: [],
     credentialRef: null,
@@ -178,7 +214,7 @@ const DEFAULT_CONNECTIONS = Object.freeze([
     targets: [
       { targetRef: "github:antonioportfelli-boop/KRATT-PRIME", kind: "repository", defaultBranch: "main", visibility: "public" },
       { targetRef: "github:antonioportfelli-boop/FRAME.9", kind: "repository", defaultBranch: "main", visibility: "public" },
-      { targetRef: "github:antonioportfelli-boop/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-", kind: "repository", defaultBranch: "main", visibility: "private" },
+      { targetRef: "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-", kind: "repository", defaultBranch: "main", visibility: "public" },
     ],
   },
   {
@@ -189,15 +225,13 @@ const DEFAULT_CONNECTIONS = Object.freeze([
     apiOrigin: "https://gitlab.com",
     state: "DISCOVERED",
     readCapabilities: [
-      "gitlab.identity.read", "gitlab.project.read", "gitlab.branches.read", "gitlab.merge-requests.read",
+      "gitlab.identity.read", "gitlab.project.read", "gitlab.branches.read", "gitlab.merge-requests.read", "gitlab.pipelines.read",
     ],
     writeCapabilities: [],
     credentialRef: null,
     evidence: null,
     disabledReason: null,
-    targets: [
-      { targetRef: "gitlab:85678631/ARHIDEKT/my-side-project", kind: "gitlab-project", defaultBranch: "main", visibility: "private" },
-    ],
+    targets: GITLAB_PROJECT_TARGETS,
   },
 ]);
 
@@ -207,7 +241,7 @@ const DEFAULT_BINDINGS = Object.freeze([
     connectionId: "github-main",
     sourceRef: "github:antonioportfelli-boop/KRATT-PRIME",
     targetRef: "jackbot:scm-activity",
-    eventTypes: ["scm.branch.updated", "scm.pull_request.updated", "scm.workflow_run.completed"],
+    eventTypes: ["scm.branch.updated", "scm.commit.created", "scm.pull_request.updated", "scm.workflow_run.completed"],
     transport: "POLL",
     cursorStrategy: "provider_updated_at+immutable_id",
     correlationKey: "provider+target+event_id",
@@ -215,7 +249,7 @@ const DEFAULT_BINDINGS = Object.freeze([
     schemaVersion: "kratt-scm-event/v1",
     deliveryMode: "AT_LEAST_ONCE",
     pollIntervalMs: 60_000,
-    requiredScopes: ["github.repository.read", "github.branches.read", "github.workflow-runs.read"],
+    requiredScopes: ["github.repository.read", "github.branches.read", "github.commits.read", "github.pull-requests.read", "github.workflow-runs.read"],
     state: "WAITING_FOR_CONNECTION_VERIFICATION",
   },
   {
@@ -223,7 +257,7 @@ const DEFAULT_BINDINGS = Object.freeze([
     connectionId: "github-main",
     sourceRef: "github:antonioportfelli-boop/FRAME.9",
     targetRef: "jackbot:scm-activity",
-    eventTypes: ["scm.branch.updated", "scm.pull_request.updated", "scm.workflow_run.completed"],
+    eventTypes: ["scm.branch.updated", "scm.commit.created", "scm.pull_request.updated", "scm.workflow_run.completed"],
     transport: "POLL",
     cursorStrategy: "provider_updated_at+immutable_id",
     correlationKey: "provider+target+event_id",
@@ -231,15 +265,15 @@ const DEFAULT_BINDINGS = Object.freeze([
     schemaVersion: "kratt-scm-event/v1",
     deliveryMode: "AT_LEAST_ONCE",
     pollIntervalMs: 60_000,
-    requiredScopes: ["github.repository.read", "github.branches.read", "github.workflow-runs.read"],
+    requiredScopes: ["github.repository.read", "github.branches.read", "github.commits.read", "github.pull-requests.read", "github.workflow-runs.read"],
     state: "WAITING_FOR_CONNECTION_VERIFICATION",
   },
   {
     bindingId: "github-steel-to-jackbot",
     connectionId: "github-main",
-    sourceRef: "github:antonioportfelli-boop/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-",
+    sourceRef: "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-",
     targetRef: "jackbot:scm-activity",
-    eventTypes: ["scm.branch.updated", "scm.pull_request.updated", "scm.workflow_run.completed"],
+    eventTypes: ["scm.branch.updated", "scm.commit.created", "scm.pull_request.updated", "scm.workflow_run.completed"],
     transport: "POLL",
     cursorStrategy: "provider_updated_at+immutable_id",
     correlationKey: "provider+target+event_id",
@@ -247,25 +281,10 @@ const DEFAULT_BINDINGS = Object.freeze([
     schemaVersion: "kratt-scm-event/v1",
     deliveryMode: "AT_LEAST_ONCE",
     pollIntervalMs: 60_000,
-    requiredScopes: ["github.repository.read", "github.branches.read", "github.workflow-runs.read"],
+    requiredScopes: ["github.repository.read", "github.branches.read", "github.commits.read", "github.pull-requests.read", "github.workflow-runs.read"],
     state: "WAITING_FOR_CONNECTION_VERIFICATION",
   },
-  {
-    bindingId: "gitlab-arhidekt-to-jackbot",
-    connectionId: "gitlab-arhidekt",
-    sourceRef: "gitlab:85678631/ARHIDEKT/my-side-project",
-    targetRef: "jackbot:scm-activity",
-    eventTypes: ["scm.branch.updated", "scm.merge_request.updated"],
-    transport: "POLL",
-    cursorStrategy: "provider_updated_at+immutable_id",
-    correlationKey: "provider+target+event_id",
-    dedupeKey: "provider+target+event_id+event_type",
-    schemaVersion: "kratt-scm-event/v1",
-    deliveryMode: "AT_LEAST_ONCE",
-    pollIntervalMs: 60_000,
-    requiredScopes: ["gitlab.project.read", "gitlab.branches.read", "gitlab.merge-requests.read"],
-    state: "WAITING_FOR_CONNECTION_VERIFICATION",
-  },
+  ...GITLAB_PROJECT_TARGETS.map(createGitLabBinding),
 ]);
 
 function initialSnapshot(now) {
@@ -283,19 +302,130 @@ function initialSnapshot(now) {
 }
 
 function validatePersistedSnapshot(value) {
-  if (!isRecord(value) || value.schemaVersion !== SCHEMA_VERSION ||
+  if (!isRecord(value) ||
+      ![LEGACY_SCHEMA_VERSION, SCHEMA_VERSION].includes(value.schemaVersion) ||
       !Number.isSafeInteger(value.revision) || value.revision < 1 ||
       !validTime(value.updatedAt) || !Array.isArray(value.connections) ||
       !Array.isArray(value.bindings) || !Array.isArray(value.deliveries) ||
       hasSecretLikeKey(value)) throw new Error("JACKBOT_FABRIC_STORE_SCHEMA_INVALID");
-  const connections = value.connections.map(normalizeConnection);
+
+  let migrationRequired = value.schemaVersion !== SCHEMA_VERSION;
+  const legacySteelRef = "github:antonioportfelli-boop/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-";
+  const canonicalSteelRef = "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-";
+  const connections = value.connections.map(item => {
+    const upgraded = { ...item };
+    if (item.connectionId === "github-main" && item.provider === "github") {
+      const existingCapabilities = Array.isArray(item.readCapabilities) ? item.readCapabilities : [];
+      if (!existingCapabilities.includes("github.commits.read") || !existingCapabilities.includes("github.pull-requests.read")) {
+        migrationRequired = true;
+      }
+      upgraded.readCapabilities = [...new Set([
+        ...existingCapabilities,
+        "github.commits.read", "github.pull-requests.read",
+      ])];
+      if (Array.isArray(item.targets)) {
+        const targets = new Map();
+        for (const target of item.targets) {
+          const next = target.targetRef === legacySteelRef
+            ? { ...target, targetRef: canonicalSteelRef, visibility: "public" }
+            : target;
+          if (target.targetRef === legacySteelRef) migrationRequired = true;
+          targets.set(next.targetRef, next);
+        }
+        upgraded.targets = [...targets.values()];
+      }
+    }
+    if (item.connectionId === "gitlab-arhidekt" && item.provider === "gitlab") {
+      const existingCapabilities = Array.isArray(item.readCapabilities) ? item.readCapabilities : [];
+      if (!existingCapabilities.includes("gitlab.pipelines.read")) migrationRequired = true;
+      upgraded.readCapabilities = [...new Set([...existingCapabilities, "gitlab.pipelines.read"])];
+      const existingTargets = Array.isArray(item.targets) ? item.targets : [];
+      const targets = new Map(existingTargets.map(target => [target.targetRef, target]));
+      for (const target of GITLAB_PROJECT_TARGETS) {
+        const previous = targets.get(target.targetRef);
+        if (!previous || previous.kind !== target.kind ||
+            previous.defaultBranch !== target.defaultBranch || previous.visibility !== target.visibility) {
+          migrationRequired = true;
+        }
+        targets.set(target.targetRef, target);
+      }
+      upgraded.targets = [...targets.values()];
+    }
+    return normalizeConnection(upgraded);
+  });
+
   const byId = new Map(connections.map(item => [item.connectionId, item]));
   if (byId.size !== connections.length) throw new Error("JACKBOT_FABRIC_STORE_DUPLICATE_CONNECTION");
-  const bindings = value.bindings.map(item => {
+
+  let bindings = value.bindings.map(item => {
     const connection = byId.get(item.connectionId);
     if (!connection) throw new Error("JACKBOT_FABRIC_STORE_BINDING_CONNECTION_MISSING");
-    return normalizeBinding(item, connection);
+    const upgraded = { ...item };
+    if (item.connectionId === "github-main" && item.targetRef === "jackbot:scm-activity") {
+      if (item.sourceRef === legacySteelRef ||
+          !(item.eventTypes ?? []).includes("scm.commit.created") ||
+          !(item.requiredScopes ?? []).includes("github.commits.read") ||
+          !(item.requiredScopes ?? []).includes("github.pull-requests.read")) migrationRequired = true;
+      upgraded.sourceRef = item.sourceRef === legacySteelRef ? canonicalSteelRef : item.sourceRef;
+      upgraded.eventTypes = [...new Set([...(item.eventTypes ?? []), "scm.commit.created"])];
+      upgraded.requiredScopes = [...new Set([...(item.requiredScopes ?? []), "github.commits.read", "github.pull-requests.read"])];
+    }
+    if (item.connectionId === "gitlab-arhidekt" && item.targetRef === "jackbot:scm-activity") {
+      if (!(item.eventTypes ?? []).includes("scm.pipeline.completed") ||
+          !(item.eventTypes ?? []).includes("scm.pipeline.failed") ||
+          !(item.requiredScopes ?? []).includes("gitlab.project.read") ||
+          !(item.requiredScopes ?? []).includes("gitlab.branches.read") ||
+          !(item.requiredScopes ?? []).includes("gitlab.merge-requests.read") ||
+          !(item.requiredScopes ?? []).includes("gitlab.pipelines.read")) migrationRequired = true;
+      upgraded.eventTypes = [...new Set([
+        ...(item.eventTypes ?? []),
+        "scm.pipeline.completed", "scm.pipeline.failed",
+      ])];
+      upgraded.requiredScopes = [...new Set([
+        ...(item.requiredScopes ?? []),
+        "gitlab.project.read", "gitlab.branches.read",
+        "gitlab.merge-requests.read", "gitlab.pipelines.read",
+      ])];
+    }
+    return normalizeBinding(upgraded, connection);
   });
+
+  const gitlabConnection = byId.get("gitlab-arhidekt");
+  if (gitlabConnection?.provider === "gitlab") {
+    for (const target of GITLAB_PROJECT_TARGETS) {
+      const index = bindings.findIndex(item =>
+        item.connectionId === gitlabConnection.connectionId &&
+        item.sourceRef === target.targetRef &&
+        item.targetRef === "jackbot:scm-activity"
+      );
+      if (index >= 0) {
+        const existing = bindings[index];
+        bindings[index] = normalizeBinding({
+          ...existing,
+          eventTypes: [...new Set([
+            ...existing.eventTypes,
+            "scm.branch.updated", "scm.merge_request.updated",
+            "scm.pipeline.completed", "scm.pipeline.failed",
+          ])],
+          requiredScopes: [...new Set([
+            ...existing.requiredScopes,
+            "gitlab.project.read", "gitlab.branches.read",
+            "gitlab.merge-requests.read", "gitlab.pipelines.read",
+          ])],
+        }, gitlabConnection);
+      } else {
+        migrationRequired = true;
+        bindings.push(normalizeBinding(createGitLabBinding(target), gitlabConnection));
+      }
+    }
+  }
+
+  const bindingIds = new Set();
+  for (const binding of bindings) {
+    if (bindingIds.has(binding.bindingId)) throw new Error("JACKBOT_FABRIC_STORE_DUPLICATE_BINDING");
+    bindingIds.add(binding.bindingId);
+  }
+
   const deliveries = value.deliveries.map(item => {
     if (!isRecord(item) || typeof item.bindingId !== "string" || typeof item.eventId !== "string" ||
         typeof item.correlationId !== "string" || !DIGEST.test(item.payloadDigest) ||
@@ -303,9 +433,17 @@ function validatePersistedSnapshot(value) {
         !validTime(item.observedAt)) throw new Error("JACKBOT_FABRIC_STORE_DELIVERY_INVALID");
     return deepFreeze({ ...item });
   });
-  return deepFreeze({
-    schemaVersion: SCHEMA_VERSION, revision: value.revision, updatedAt: value.updatedAt,
-    connections, bindings, deliveries,
+  const snapshot = deepFreeze({
+    schemaVersion: SCHEMA_VERSION,
+    revision: value.revision,
+    updatedAt: value.updatedAt,
+    connections,
+    bindings,
+    deliveries,
+  });
+  return Object.freeze({
+    snapshot,
+    migrated: migrationRequired,
   });
 }
 
@@ -384,7 +522,9 @@ export function createJackbotIntegrationFabric({
     if (readiness !== "DISABLED" && readiness !== "ERROR") {
       readiness = !current || !current.readReady
         ? "WAITING_FOR_CONNECTION_VERIFICATION"
-        : "WAITING_FOR_RUNTIME_POLL_WORKER";
+        : binding.state === "READY_FOR_HOST_ACTIVATION"
+          ? "READY_FOR_HOST_ACTIVATION"
+          : "WAITING_FOR_RUNTIME_POLL_WORKER";
     }
     return deepFreeze({ ...binding, readiness, active: false });
   }
@@ -395,7 +535,23 @@ export function createJackbotIntegrationFabric({
     const entries = await store.readAll();
     const latest = [...entries].reverse().find(entry => entry.key === STORE_KEY);
     if (latest) {
-      state = validatePersistedSnapshot(latest.value);
+      const restored = validatePersistedSnapshot(latest.value);
+      if (restored.migrated) {
+        const migratedSnapshot = deepFreeze({
+          ...restored.snapshot,
+          revision: restored.snapshot.revision + 1,
+          updatedAt: timestamp(now),
+        });
+        const stored = await store.put({
+          idempotencyKey: "jackbot-fabric-migration-v2-" + restored.snapshot.revision,
+          key: STORE_KEY,
+          value: migratedSnapshot,
+        });
+        if (!stored || stored.ok !== true) throw new Error("JACKBOT_FABRIC_MIGRATION_PERSIST_FAILED");
+        state = migratedSnapshot;
+      } else {
+        state = restored.snapshot;
+      }
     } else {
       const seed = initialSnapshot(now);
       const first = {
@@ -408,7 +564,9 @@ export function createJackbotIntegrationFabric({
         value: first,
       });
       if (!stored || stored.ok !== true) throw new Error("JACKBOT_FABRIC_INITIALIZE_FAILED");
-      state = validatePersistedSnapshot(first);
+      // initialSnapshot already normalizes the complete current schema. A fresh
+      // v2 journal is not a migration and must consume exactly one revision.
+      state = deepFreeze(first);
     }
     opened = true;
     return snapshot();
@@ -474,6 +632,31 @@ export function createJackbotIntegrationFabric({
     }
     await persist({ ...state, bindings: [...state.bindings, binding] });
     return Object.freeze({ status: "OK", reason: "JACKBOT_BINDING_CREATED", bindingId: binding.bindingId });
+  }
+
+  async function activateBinding(bindingId) {
+    requireOpen();
+    if (typeof bindingId !== "string" || !SAFE_ID.test(bindingId)) {
+      return Object.freeze({ status: "DENY", reason: "JACKBOT_BINDING_ID_INVALID" });
+    }
+    const binding = state.bindings.find(item => item.bindingId === bindingId);
+    if (!binding) return Object.freeze({ status: "NOT_FOUND", reason: "JACKBOT_BINDING_NOT_FOUND" });
+    if (binding.state === "DISABLED" || binding.state === "ERROR") {
+      return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_BINDING_NOT_ACTIVATABLE" });
+    }
+    const connection = state.connections.find(item => item.connectionId === binding.connectionId);
+    if (!connection || !effectiveConnection(connection).readReady) {
+      return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_CONNECTION_NOT_VERIFIED" });
+    }
+    if (binding.state === "READY_FOR_HOST_ACTIVATION") {
+      return Object.freeze({ status: "OK", reason: "JACKBOT_BINDING_ALREADY_READY", bindingId });
+    }
+    const updated = normalizeBinding({ ...binding, state: "READY_FOR_HOST_ACTIVATION" }, connection);
+    await persist({
+      ...state,
+      bindings: state.bindings.map(item => item.bindingId === bindingId ? updated : item),
+    });
+    return Object.freeze({ status: "OK", reason: "JACKBOT_BINDING_READY_FOR_HOST_ACTIVATION", bindingId });
   }
 
   async function recordProbe({ connectionId, evidence } = {}) {
@@ -602,6 +785,7 @@ export function createJackbotIntegrationFabric({
     snapshot,
     registerConnection,
     createBinding,
+    activateBinding,
     recordProbe,
     probe,
     recordDelivery,

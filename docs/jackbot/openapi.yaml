@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  title: JACKBOT Read-only Information API
+  version: 1.0.0
+  description: Authenticated, read-only retrieval of normalized ecosystem status, events, findings and versioned reports.
+servers:
+  - url: https://{host}
+    variables:
+      host:
+        default: jackbot.example.invalid
+security:
+  - bearerAuth: []
+paths:
+  /api/jackbot/health:
+    get:
+      operationId: jackbotHealth
+      responses:
+        '200':
+          description: Read API availability and observed time.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+  /api/jackbot/status:
+    get:
+      operationId: jackbotGetSystemStatus
+      responses:
+        '200': { description: Authenticated system status. }
+        '401': { description: Authentication or read scope missing. }
+        '429': { description: Rate limit exceeded. }
+  /api/jackbot/sources:
+    get:
+      operationId: jackbotGetSources
+      responses:
+        '200': { description: Redacted provider and source inventory. }
+  /api/jackbot/events:
+    get:
+      operationId: jackbotListEvents
+      parameters:
+        - { in: query, name: provider, schema: { type: string } }
+        - { in: query, name: sourceId, schema: { type: string, maxLength: 255 } }
+        - { in: query, name: eventType, schema: { type: string } }
+        - { in: query, name: since, schema: { type: string, format: date-time } }
+        - { in: query, name: until, schema: { type: string, format: date-time } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: Paginated normalized event metadata. }
+  /api/jackbot/changes:
+    get:
+      operationId: jackbotGetRepositoryChanges
+      parameters:
+        - { in: query, name: sourceId, schema: { type: string, maxLength: 255 } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: Paginated source changes. }
+  /api/jackbot/reports:
+    get:
+      operationId: jackbotListReports
+      parameters:
+        - { in: query, name: reportType, schema: { type: string } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: Paginated immutable reports. }
+  /api/jackbot/reports/latest:
+    get:
+      operationId: jackbotGetLatestReport
+      parameters:
+        - { in: query, name: reportType, schema: { type: string } }
+      responses:
+        '200': { description: Latest stored report. }
+        '404': { description: No matching report exists. }
+  /api/jackbot/reports/{reportId}:
+    get:
+      operationId: jackbotGetReport
+      parameters:
+        - in: path
+          name: reportId
+          required: true
+          schema: { type: string, pattern: '^report-[0-9]{14}-[a-f0-9]{24}$' }
+      responses:
+        '200': { description: A versioned report. }
+        '404': { description: Report not found. }
+  /api/jackbot/analysis/latest:
+    get:
+      operationId: jackbotGetLatestAnalysis
+      responses:
+        '200': { description: Latest analysis snapshot. }
+        '404': { description: No analysis exists. }
+  /api/jackbot/findings:
+    get:
+      operationId: jackbotGetFindings
+      responses:
+        '200': { description: Evidence-classified findings. }
+  /api/jackbot/blockers:
+    get:
+      operationId: jackbotGetBlockers
+      responses:
+        '200': { description: High and critical findings. }
+  /api/jackbot/metrics:
+    get:
+      operationId: jackbotGetMetrics
+      responses:
+        '200': { description: Redacted bounded metrics. }
+  /api/jackbot/security/findings:
+    get:
+      operationId: jackbotGetSecurityFindings
+      description: Requires both jackbot:read and jackbot:security:read scopes.
+      responses:
+        '200': { description: Security and authorization findings. }
+        '403': { description: Extra security scope required. }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Opaque-or-host-verified-token
+  parameters:
+    Limit:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Cursor:
+      in: query
+      name: cursor
+      schema: { type: string, maxLength: 128 }
+  schemas:
+    Envelope:
+      type: object
+      required: [schemaVersion, correlationId, data]
+      properties:
+        schemaVersion: { const: jackbot-information-api/v1 }
+        correlationId: { type: string }
+        data: { type: object, additionalProperties: true }

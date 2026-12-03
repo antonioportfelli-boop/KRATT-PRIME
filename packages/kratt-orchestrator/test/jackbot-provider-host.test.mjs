@@ -1,0 +1,411 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import {
+  createInMemoryJackbotFabricStore,
+} from "../src/jackbot-integration-fabric.mjs";
+import { createInMemoryJackbotFabricStore as createMemoryStore } from "../src/jackbot-integration-fabric.mjs";
+import { createJackbotPostgresProviderHost } from "../src/jackbot-provider-host.mjs";
+
+const STAMP = "2026-12-03T17:00:00.000Z";
+const SECRET_FREE_TOKEN = "mock-provider-token-not-real";
+const sha = value => createHash("sha256").update(value, "utf8").digest("hex");
+
+function fixture({ denyRead = false, eventStore = null, intelligenceService = null } = {}) {
+  const fabricStore = createInMemoryJackbotFabricStore();
+  const runtimeStore = createMemoryStore();
+  const calls = {
+    intents: [], leases: [], finishes: [], retries: [], authorizations: [],
+    accounts: [], tokens: [], fetch: [], reads: [], steel: [], receiptChecks: [],
+  };
+  const persistedEvents = [];
+  const resolvedIntelligenceService = intelligenceService ?? (eventStore ? null : {
+    async open() {},
+    async recordEvent(event) {
+      persistedEvents.push(event);
+      return { status: "OK", duplicate: false, eventId: event.eventId };
+    },
+  });
+  const results = new Map();
+  let nextOutbox = 0;
+  const outboxStore = {
+    async reserveAuthorizedIntent(input) {
+      calls.intents.push(input);
+      const id = "outbox-" + (++nextOutbox);
+      return { ok: true, outbox_id: id };
+    },
+    async claimOutboxById(input) {
+      calls.leases.push(input);
+      const reserved = calls.intents[calls.leases.length - 1];
+      const idempotencyKey = reserved.idempotencyKey;
+      return {
+        outbox_id: input.outboxId,
+        idempotency_key: idempotencyKey,
+        correlation_id: reserved.correlationId,
+        provider: reserved.task.constraints.provider,
+        payload: reserved.providerPayload,
+        attempts: 1,
+        lease_token: "lease-token-" + calls.leases.length,
+      };
+    },
+    async verifyOutboxIntent(input) {
+      return input.outboxId.startsWith("outbox-") &&
+        input.workerId === "jackbot-provider-worker" &&
+        input.provider === input.executionProvider;
+    },
+    async finishOutbox(input) {
+      calls.finishes.push(input);
+      return { ok: true, durable_receipt: "sha256:" + "a".repeat(64) };
+    },
+    async retryOutbox(input) {
+      calls.retries.push(input);
+      return { ok: true, terminal: false };
+    },
+  };
+
+  // The read adapter's outbox verifier is passed exactly the provider/task binding;
+  // this stub models the real PostgreSQL store's fenced intent verifier.
+  outboxStore.verifyOutboxIntent = async input => {
+    const leaseIndex = calls.leases.findIndex(item => item.outboxId === input.outboxId);
+    if (leaseIndex < 0) return false;
+    const lease = calls.leases[leaseIndex];
+    const intent = calls.intents[leaseIndex];
+    const key = intent.idempotencyKey;
+    return input.leaseToken === leaseTokenFor(leaseIndex + 1) &&
+      input.workerId === "jackbot-provider-worker" &&
+      input.provider === intent.task.constraints.provider &&
+      input.principalRef === "jackbot-service-principal" &&
+      input.taskId === intent.task.task_id &&
+      input.operationId === intent.task.action &&
+      input.requestDigest === key.slice(key.lastIndexOf(":") + 1).replace(/^/, "sha256:");
+  };
+  function leaseTokenFor(index) { return "lease-token-" + index; }
+
+  const providerDependencies = {
+    verifyOutboxIntent: async () => true,
+    authorizeRead: async input => {
+      calls.authorizations.push(input);
+      if (denyRead) return { allowed: false };
+      return {
+        allowed: true,
+        principalRef: input.principalRef,
+        provider: input.provider,
+        operationId: input.operationId,
+        target: input.target,
+        requestId: input.requestId,
+        requestDigest: input.requestDigest,
+      };
+    },
+    credentialResolver: {
+      resolveAccount: async ({ provider }) => {
+        calls.accounts.push(provider);
+        return { accountRef: provider + "-account", credentialRef: "vault:" + provider };
+      },
+      resolveAccessToken: async ({ provider }) => {
+        calls.tokens.push(provider);
+        return SECRET_FREE_TOKEN;
+      },
+    },
+    rateLimiter: { consume: async () => true },
+    evidenceStore: {
+      appendReadEvidence: async record => ({
+        ok: true,
+        evidenceRef: "evidence:" + record.provider + ":" + record.taskId,
+      }),
+    },
+    resultStore: {
+      putReadResult: async record => {
+        const resultRef = "result:" + record.provider + ":" + record.taskId;
+        results.set(resultRef, record.data);
+        calls.reads.push({ provider: record.provider, operationId: record.operationId, target: record.target });
+        return { ok: true, resultRef };
+      },
+      getReadResult: async ({ resultRef }) => ({
+        ok: results.has(resultRef),
+        data: results.get(resultRef) ?? null,
+      }),
+    },
+    integrationStore: {
+      get: async () => ({ state: "CONNECTED_UNVERIFIED" }),
+      recordReadVerification: async () => true,
+    },
+    fetchImpl: async (url, init) => {
+      const address = new URL(url);
+      calls.fetch.push({ url: address.toString(), method: init.method, redirect: init.redirect });
+      assert.equal(init.method, "GET");
+      assert.equal(init.redirect, "error");
+      let data;
+      if (address.pathname.endsWith("/user")) {
+        data = address.hostname === "api.github.com"
+          ? { id: 1, login: "antonioportfelli-boop" }
+          : { id: 1, username: "ARHIDEKT" };
+      } else if (/\/repos\/[^/]+\/[^/]+\/branches$/.test(address.pathname)) {
+        const name = address.pathname.includes("FRAME.9") ? "main" : "main";
+        data = [{
+          name,
+          commit: {
+            sha: "b".repeat(40),
+            commit: { committer: { date: STAMP } },
+          },
+        }];
+      } else if (address.pathname.endsWith("/pulls")) {
+        data = [{ number: 7, updated_at: STAMP, state: "open" }];
+      } else if (address.pathname.endsWith("/actions/runs")) {
+        data = { workflow_runs: [{ id: 70, status: "completed", updated_at: STAMP }] };
+      } else if (address.pathname.endsWith("/commits")) {
+        data = [{ sha: "d".repeat(40), commit: { author: { date: STAMP }, committer: { date: STAMP } } }];
+      } else if (address.pathname.endsWith("/repository/branches")) {
+        data = [{
+          name: "main",
+          commit: { id: "c".repeat(40), committed_date: STAMP },
+        }];
+      } else if (address.pathname.endsWith("/merge_requests")) {
+        data = [{ iid: 8, updated_at: STAMP, state: "opened" }];
+      } else if (address.pathname.endsWith("/pipelines")) {
+        data = [{ id: 3147977413, updated_at: STAMP, status: "failed" }];
+      } else if (address.pathname.includes("/projects/")) {
+        data = { id: 85678631, path_with_namespace: "ARHIDEKT/my-side-project" };
+      } else if (address.pathname.includes("/repos/")) {
+        data = { full_name: address.pathname.split("/").slice(-2).join("/") };
+      } else {
+        throw new Error("UNEXPECTED_PROVIDER_ENDPOINT:" + address.pathname);
+      }
+      return new Response(JSON.stringify(data), {
+        status: 200,
+        headers: { "content-type": address.hostname === "api.github.com" ? "application/vnd.github+json" : "application/json" },
+      });
+    },
+    now: () => Date.parse(STAMP),
+  };
+
+  const deliveryTransport = {
+    deliverySink: {
+      publish: async message => {
+        calls.steel.push(message);
+        return {
+          status: "ACCEPTED",
+          evidenceRef: "steel-ack:" + sha(message.idempotencyKey).slice(0, 32),
+          issuedAt: STAMP,
+          signature: "a".repeat(64),
+        };
+      },
+    },
+    verifyDeliveryEvidence: async (receipt, context) => {
+      calls.receiptChecks.push({ receipt, context });
+      return receipt.status === "ACCEPTED" &&
+        receipt.signature === "a".repeat(64) &&
+        receipt.issuedAt === STAMP &&
+        receipt.evidenceRef.startsWith("steel-ack:") &&
+        context.idempotencyKey === "jackbot:" + context.bindingId + ":" + context.event.eventId &&
+        context.event.payloadDigest.startsWith("sha256:");
+    },
+  };
+
+  const host = createJackbotPostgresProviderHost({
+    outboxStore,
+    fabricStore,
+    runtimeStore,
+    principalRef: "jackbot-service-principal",
+    workerId: "jackbot-provider-worker",
+    providerDependencies,
+    eventStore,
+    intelligenceService: resolvedIntelligenceService,
+    createVerificationEvidence: probe => ({
+      verifierId: "trusted-jackbot-host",
+      evidenceRef: probe.evidenceRef,
+      providerId: probe.providerId,
+      adapterId: probe.adapterId,
+      httpMethod: probe.httpMethod,
+    }),
+    verifyAdapterEvidence: evidence =>
+      evidence?.verifierId === "trusted-jackbot-host" &&
+      evidence?.httpMethod === "GET" &&
+      typeof evidence.evidenceRef === "string",
+    verifyReadEvidence: record =>
+      record.evidenceRef.startsWith("evidence:") &&
+      record.resultRef.startsWith("result:") &&
+      record.responseDigest.startsWith("sha256:") &&
+      record.requestDigest.startsWith("sha256:"),
+    verifyProviderIdentity: record =>
+      record.provider === "github"
+        ? record.identity?.login === "antonioportfelli-boop"
+        : record.provider === "gitlab"
+          ? record.identity?.username === "ARHIDEKT"
+          : false,
+    steelDeliveryTransport: deliveryTransport,
+    now: () => new Date(STAMP),
+    intervalMs: 60_000,
+  });
+  return { host, calls, fabricStore, runtimeStore, outboxStore, eventStore, persistedEvents };
+}
+
+test("PostgreSQL provider host composes request-bound GET reads, fabric verification and signed STEEL ACK", async () => {
+  const { host, calls, persistedEvents } = fixture();
+  await host.open();
+  const summary = await host.runOnce();
+
+  assert.equal(summary.status, "OK", JSON.stringify({
+    summary,
+    retries: calls.retries,
+    counts: {
+      intents: calls.intents.length,
+      leases: calls.leases.length,
+      finishes: calls.finishes.length,
+      authorizations: calls.authorizations.length,
+      accounts: calls.accounts.length,
+      fetch: calls.fetch.map(item => item.url),
+    },
+  }));
+  assert.equal(summary.probed, 2);
+  assert.equal(summary.activated, 14);
+  assert.equal(summary.polled, 14);
+  assert.equal(summary.events, 45);
+  assert.equal(summary.delivered, 45);
+  assert.equal(calls.intents.length > 0, true);
+  assert.equal(calls.leases.length, calls.intents.length);
+  assert.equal(calls.finishes.length, calls.intents.length);
+  assert.equal(calls.retries.length, 0);
+  assert.equal(calls.authorizations.length, calls.intents.length);
+  assert.equal(calls.fetch.every(item => item.method === "GET" && item.redirect === "error"), true);
+  assert.equal(calls.steel.length, 45);
+  assert.equal(calls.receiptChecks.length, 45);
+  assert.equal(persistedEvents.length, 45);
+  assert.equal(persistedEvents.every(event => event.provider === "github" || event.provider === "gitlab"), true);
+  const gitlabProjectReads = calls.fetch.map(item => new URL(item.url))
+    .filter(url => url.hostname === "gitlab.com" && url.pathname.includes("/projects/"));
+  assert.equal(gitlabProjectReads.length > 0, true);
+  assert.equal(gitlabProjectReads.every(url => /^\/api\/v4\/projects\/\d+(?:\/|$)/.test(url.pathname)), true);
+  assert.equal(gitlabProjectReads.some(url => url.pathname.includes("%2F")), false);
+  assert.equal(calls.steel.every(item => item.event.payload === undefined), true);
+  assert.equal(host.fabric.snapshot().summary.verifiedReadConnections, 2);
+  assert.equal(host.fabric.snapshot().summary.readyBindings, 14);
+  assert.equal(host.snapshot().externalWrites, false);
+  assert.equal(host.snapshot().state, "STOPPED");
+  assert.equal(calls.intents.every(item => item.approval === null), true);
+  assert.equal(calls.intents.every(item => item.task.requested_authority.includes("integration.read")), true);
+});
+
+test("provider READ denial fails closed and emits no STEEL event", async () => {
+  const { host, calls } = fixture({ denyRead: true });
+  await host.open();
+  const summary = await host.runOnce();
+  assert.equal(summary.status, "DEGRADED");
+  assert.equal(summary.delivered, 0);
+  assert.equal(calls.steel.length, 0);
+  assert.equal(calls.fetch.length, 0);
+  assert.equal(calls.authorizations.length > 0, true);
+  assert.equal(calls.retries.length > 0, true);
+});
+
+test("host requires distinct durable state stores and read-result evidence resolver", () => {
+  assert.throws(() => createJackbotPostgresProviderHost({}), /JACKBOT_HOST_PRINCIPAL_REQUIRED/);
+});
+
+
+test("provider identity mismatch blocks fabric promotion and all downstream delivery", async () => {
+  const { host, calls } = fixture();
+  // The trusted identity verifier is the only authority that binds a credential
+  // to the expected provider account/namespace. Simulate an account mismatch.
+  const broken = createJackbotPostgresProviderHost({
+    outboxStore: {
+      ...host.outboxStore,
+      async reserveAuthorizedIntent(input) {
+        return host.outboxStore.reserveAuthorizedIntent(input);
+      },
+      async claimOutboxById(input) {
+        return host.outboxStore.claimOutboxById(input);
+      },
+      async verifyOutboxIntent(input) {
+        return host.outboxStore.verifyOutboxIntent(input);
+      },
+      async finishOutbox(input) {
+        return host.outboxStore.finishOutbox(input);
+      },
+      async retryOutbox(input) {
+        return host.outboxStore.retryOutbox(input);
+      },
+    },
+    fabricStore: createInMemoryJackbotFabricStore(),
+    runtimeStore: createMemoryStore(),
+    principalRef: "jackbot-service-principal",
+    providerDependencies: {
+      verifyOutboxIntent: async () => true,
+      authorizeRead: async input => ({
+        allowed: true, principalRef: input.principalRef, provider: input.provider,
+        operationId: input.operationId, target: input.target,
+        requestId: input.requestId, requestDigest: input.requestDigest,
+      }),
+      credentialResolver: {
+        resolveAccount: async ({ provider }) => ({ accountRef: provider+"-account", credentialRef: "vault:"+provider }),
+        resolveAccessToken: async () => SECRET_FREE_TOKEN,
+      },
+      rateLimiter: { consume: async () => true },
+      evidenceStore: { appendReadEvidence: async record => ({ ok: true, evidenceRef: "evidence:"+record.provider+":"+record.taskId }) },
+      resultStore: {
+        putReadResult: async record => ({ ok: true, resultRef: "result:"+record.provider+":"+record.taskId }),
+        getReadResult: async () => ({ ok: true, data: { login: "somebody-else", username: "other" } }),
+      },
+      integrationStore: { get: async () => ({ state: "CONNECTED_UNVERIFIED" }), recordReadVerification: async () => true },
+      fetchImpl: async () => new Response(JSON.stringify({ login: "somebody-else", username: "other" }), {
+        status: 200, headers: { "content-type": "application/vnd.github+json" },
+      }),
+      now: () => Date.parse(STAMP),
+    },
+    createVerificationEvidence: probe => ({ verifierId: "trusted-jackbot-host", evidenceRef: probe.evidenceRef }),
+    verifyAdapterEvidence: () => true,
+    verifyReadEvidence: () => true,
+    verifyProviderIdentity: () => false,
+    steelDeliveryTransport: {
+      deliverySink: { publish: async message => { calls.steel.push(message); return { status: "ACCEPTED", evidenceRef: "steel-ack:denied", issuedAt: STAMP, signature: "a".repeat(64) }; } },
+      verifyDeliveryEvidence: async () => true,
+    },
+    now: () => new Date(STAMP),
+  });
+  await broken.open();
+  const summary = await broken.runOnce();
+  assert.equal(summary.status, "DEGRADED");
+  assert.equal(summary.delivered, 0);
+  assert.equal(broken.fabric.snapshot().summary.verifiedReadConnections, 0);
+});
+
+
+test("event-store-only host cannot ACK without graph ingestion", async () => {
+  const persisted = [];
+  let opened = false;
+  const eventStore = {
+    async open() { opened = true; },
+    async append(event) { persisted.push(event); return { status: "OK", duplicate: false }; },
+  };
+  const { host, calls } = fixture({ eventStore });
+  await host.open();
+  const summary = await host.runOnce();
+
+  assert.equal(opened, true);
+  assert.equal(summary.status, "DEGRADED");
+  assert.equal(summary.delivered, 0);
+  assert.equal(calls.steel.length, 0);
+  assert.equal(persisted.length, 0, "polling is blocked before event delivery when graph ingestion is unavailable");
+});
+
+
+test("provider host routes metadata events through the intelligence service before signed ACK", async () => {
+  const persisted = [];
+  let opened = false;
+  const intelligenceService = {
+    async open() { opened = true; },
+    async recordEvent(event) {
+      persisted.push(event);
+      return { status: "OK", duplicate: false, eventId: event.eventId };
+    },
+  };
+  const { host, calls } = fixture({ intelligenceService });
+  await host.open();
+  const summary = await host.runOnce();
+  assert.equal(opened, true);
+  assert.equal(summary.status, "OK");
+  assert.equal(persisted.length, 45);
+  assert.equal(persisted.every(event => event.schemaVersion === "jackbot-event/v1"), true);
+  assert.equal(persisted.some(event => event.eventType === "scm.commit.created"), true);
+  assert.equal(persisted.some(event => event.eventType === "scm.pipeline.failed"), true);
+  assert.equal(calls.steel.length, persisted.length);
+});

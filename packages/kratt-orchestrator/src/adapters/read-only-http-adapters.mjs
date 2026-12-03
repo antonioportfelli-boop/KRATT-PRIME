@@ -79,11 +79,25 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/branches?per_page=30" : null;
         },
       }),
+      "github.commits.read": Object.freeze({
+        targetType: "repository", requiredScopes: ["repo.commits.read"],
+        path: target => {
+          const parts = parseGitHubRepository(target);
+          return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/commits?per_page=30" : null;
+        },
+      }),
       "github.workflow-runs.read": Object.freeze({
         targetType: "repository", requiredScopes: ["repo.actions.read"],
         path: target => {
           const parts = parseGitHubRepository(target);
           return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/actions/runs?per_page=30" : null;
+        },
+      }),
+      "github.pull-requests.read": Object.freeze({
+        targetType: "repository", requiredScopes: ["repo.pull_requests.read"],
+        path: target => {
+          const parts = parseGitHubRepository(target);
+          return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/pulls?state=all&per_page=30" : null;
         },
       }),
     }),
@@ -118,6 +132,13 @@ const PROVIDER_DEFINITIONS = Object.freeze({
         path: target => {
           const project = parseGitLabProject(target);
           return project ? "/projects/" + project + "/merge_requests?state=opened&per_page=30" : null;
+        },
+      }),
+      "gitlab.pipelines.read": Object.freeze({
+        targetType: "gitlab-project", requiredScopes: ["project.pipelines.read"],
+        path: target => {
+          const project = parseGitLabProject(target);
+          return project ? "/projects/" + project + "/pipelines?per_page=30" : null;
         },
       }),
     }),
@@ -209,6 +230,18 @@ async function readBoundedBody(response, maxBytes) {
     reader.releaseLock?.();
   }
   return Buffer.concat(chunks, total).toString("utf8");
+}
+
+function redactProviderData(value, depth = 0) {
+  if (depth > 16) return null;
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.slice(0, 1000).map(item => redactProviderData(item, depth + 1));
+  const output = {};
+  for (const [key, child] of Object.entries(value).slice(0, 1000)) {
+    if (/(secret|token|password|private.?key|authorization|credential|cookie)/i.test(key)) continue;
+    output[key] = redactProviderData(child, depth + 1);
+  }
+  return output;
 }
 
 function validExecution(execution, provider, idempotencyKey) {
@@ -451,7 +484,7 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
           responseDigest,
           evidenceRef: evidence.evidenceRef,
           observedAt,
-          data,
+          data: redactProviderData(data),
         });
       } catch {
         throw new ProviderAdapterError("READ_RESULT_PERSISTENCE_FAILED", { retryable: true });

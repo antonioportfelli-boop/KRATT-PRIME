@@ -286,3 +286,69 @@ test("oversized responses are rejected before body parsing or evidence persisten
   assert.equal(calls.evidence.length, 0);
   assert.equal(calls.results.length, 0);
 });
+
+
+test("GitHub pull request reads use a fixed repository endpoint and GET only",async()=>{
+ const {adapters,calls}=fixture({
+  fetchImpl:async(url,init)=>{
+   calls.fetch.push({url:String(url),init});
+   return new Response(JSON.stringify([{number:7,updated_at:createdAt,state:"open"}]),{
+    status:200,headers:{"content-type":"application/vnd.github+json"},
+   });
+  },
+ });
+ const task=makeTask("github","github.pull-requests.read","repository","owner/repo","task-pr-read");
+ const result=await adapters.github.read(makeInput(task));
+ assert.equal(result.status,"completed");
+ assert.equal(calls.fetch[0].url,"https://api.github.com/repos/owner/repo/pulls?state=all&per_page=30");
+ assert.equal(calls.fetch[0].init.method,"GET");
+ assert.deepEqual(adapters.github.capabilities().write,[]);
+});
+
+
+test("GitHub commit and GitLab pipeline adapters use fixed read-only endpoints", async () => {
+  const github = fixture();
+  const githubTask = makeTask("github", "github.commits.read", "repository", "owner/repo", "task-commit-read");
+  const githubResult = await github.adapters.github.read(makeInput(githubTask));
+  assert.equal(githubResult.status, "completed");
+  assert.equal(github.calls.fetch[0].url, "https://api.github.com/repos/owner/repo/commits?per_page=30");
+  assert.equal(github.calls.fetch[0].init.method, "GET");
+
+  const gitlab = fixture();
+  const gitlabTask = makeTask("gitlab", "gitlab.pipelines.read", "gitlab-project", "ARHIDEKT/my-side-project", "task-pipeline-read");
+  const gitlabResult = await gitlab.adapters.gitlab.read(makeInput(gitlabTask));
+  assert.equal(gitlabResult.status, "completed");
+  assert.equal(gitlab.calls.fetch[0].url, "https://gitlab.com/api/v4/projects/ARHIDEKT%2Fmy-side-project/pipelines?per_page=30");
+  assert.equal(gitlab.calls.fetch[0].init.method, "GET");
+});
+
+
+test("provider result persistence redacts nested token and credential fields", async () => {
+  const payload = {
+    id: 85678631,
+    path_with_namespace: "ARHIDEKT/my-side-project",
+    runners_token: "must-not-persist",
+    nested: {
+      apiToken: "must-not-persist",
+      providerToken: "must-not-persist",
+      client_secret: "must-not-persist",
+      password: "must-not-persist",
+      safeLabel: "retained",
+    },
+  };
+  const { adapters, calls } = fixture({
+    fetchImpl: async () => new Response(JSON.stringify(payload), {
+      status: 200, headers: { "content-type": "application/json" },
+    }),
+  });
+  const task = makeTask("gitlab", "gitlab.project.read", "gitlab-project", "ARHIDEKT/my-side-project", "task-redact-01");
+  const result = await adapters.gitlab.read(makeInput(task));
+  assert.equal(result.status, "completed");
+  assert.equal(calls.results[0].data.runners_token, undefined);
+  assert.equal(calls.results[0].data.nested.apiToken, undefined);
+  assert.equal(calls.results[0].data.nested.providerToken, undefined);
+  assert.equal(calls.results[0].data.nested.client_secret, undefined);
+  assert.equal(calls.results[0].data.nested.password, undefined);
+  assert.equal(calls.results[0].data.nested.safeLabel, "retained");
+  assert.equal(JSON.stringify(calls.results).includes("must-not-persist"), false);
+});

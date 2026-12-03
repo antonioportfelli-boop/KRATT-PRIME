@@ -27,7 +27,12 @@ test("JACKBOT fabric seeds verified resource identities as unverified runtime co
 
   assert.equal(snapshot.mode, "READ_ONLY_REGISTRY");
   assert.equal(snapshot.connections.length, 2);
-  assert.equal(snapshot.bindings.length, 4);
+  assert.equal(snapshot.bindings.length, 14);
+  const gitlab = snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt");
+  assert.equal(gitlab.targets.length, 11);
+  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 11);
+  assert.equal(new Set(gitlab.targets.map(item => item.targetRef)).size, 11);
+  assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, 14);
   assert.equal(snapshot.connections.find(item => item.connectionId === "github-main").state, "DISCOVERED");
   assert.equal(snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt").state, "DISCOVERED");
   assert.equal(snapshot.summary.verifiedReadConnections, 0);
@@ -36,6 +41,9 @@ test("JACKBOT fabric seeds verified resource identities as unverified runtime co
   assert.equal(snapshot.externalWrites, false);
   assert.equal(snapshot.connections.flatMap(item => item.targets).some(item =>
     item.targetRef.includes("KRATT-PRIME")), true);
+  const steelTarget = snapshot.connections.find(item => item.connectionId === "github-main").targets.find(item => item.targetRef.includes("STEEL-3XTRINITY"));
+  assert.equal(steelTarget.targetRef, "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-");
+  assert.equal(steelTarget.visibility, "public");
   assert.equal(JSON.stringify(snapshot).includes("token"), false);
 });
 
@@ -225,4 +233,126 @@ test("fabric persists through the production PrimeStore append-only journal", as
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+
+test("binding activation is denied until independent read-only connection evidence is verified", async () => {
+  const fabric = createJackbotIntegrationFabric({
+    store: createInMemoryJackbotFabricStore(),
+    now: () => stamp,
+    verifyConnectionEvidence: async evidence => evidence.evidenceRef === "evidence:github-probe-1",
+  });
+  await fabric.open();
+  const blocked = await fabric.activateBinding("github-kratt-to-jackbot");
+  assert.equal(blocked.status, "BLOCKED");
+  assert.equal(blocked.reason, "JACKBOT_CONNECTION_NOT_VERIFIED");
+
+  const probed = await fabric.recordProbe({
+    connectionId: "github-main",
+    evidence: githubEvidence,
+  });
+  assert.equal(probed.status, "OK");
+  const activated = await fabric.activateBinding("github-kratt-to-jackbot");
+  assert.equal(activated.status, "OK");
+  const binding = fabric.snapshot().bindings.find(item => item.bindingId === "github-kratt-to-jackbot");
+  assert.equal(binding.readiness, "READY_FOR_HOST_ACTIVATION");
+  assert.equal(binding.active, false);
+});
+
+
+test("fabric upgrades legacy STEEL identity and provider scopes on journal restore", async () => {
+  const legacy = "github:antonioportfelli-boop/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-";
+  const canonical = "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-";
+  const base = {
+    connectionId: "github-main", provider: "github", accountRef: "github-account:antonioportfelli-boop",
+    displayName: "GitHub — antonioportfelli-boop", apiOrigin: "https://api.github.com",
+    state: "DISCOVERED", readCapabilities: ["github.identity.read", "github.repository.read", "github.branches.read", "github.pull-requests.read", "github.workflow-runs.read"],
+    writeCapabilities: [], credentialRef: null, evidence: null, disabledReason: null,
+  };
+  const gitlab = {
+    connectionId: "gitlab-arhidekt", provider: "gitlab", accountRef: "gitlab-namespace:ARHIDEKT",
+    displayName: "GitLab — ARHIDEKT", apiOrigin: "https://gitlab.com", state: "DISCOVERED",
+    readCapabilities: ["gitlab.identity.read", "gitlab.project.read", "gitlab.branches.read", "gitlab.merge-requests.read"],
+    writeCapabilities: [], credentialRef: null, evidence: null, disabledReason: null,
+    targets: [{ targetRef: "gitlab:85678631/ARHIDEKT/my-side-project", kind: "gitlab-project", defaultBranch: "main", visibility: "private" }],
+  };
+  const ghTargets = [
+    "github:antonioportfelli-boop/KRATT-PRIME",
+    "github:antonioportfelli-boop/FRAME.9",
+    legacy,
+  ].map(targetRef => ({ targetRef, kind: "repository", defaultBranch: "main", visibility: targetRef === legacy ? "private" : "public" }));
+  const common = {
+    targetRef: "jackbot:scm-activity", transport: "POLL",
+    cursorStrategy: "provider_updated_at+immutable_id", correlationKey: "provider+target+event_id",
+    dedupeKey: "provider+target+event_id+event_type", schemaVersion: "kratt-scm-event/v1",
+    deliveryMode: "AT_LEAST_ONCE", pollIntervalMs: 60_000, state: "WAITING_FOR_CONNECTION_VERIFICATION",
+  };
+  const githubBindings = ghTargets.map((target, i) => ({
+    ...common, bindingId: ["github-kratt-to-jackbot", "github-frame9-to-jackbot", "github-steel-to-jackbot"][i],
+    connectionId: "github-main", sourceRef: target.targetRef,
+    eventTypes: ["scm.branch.updated", "scm.pull_request.updated", "scm.workflow_run.completed"],
+    requiredScopes: ["github.repository.read", "github.branches.read", "github.pull-requests.read", "github.workflow-runs.read"],
+  }));
+  const oldGitlabBinding = {
+    ...common, bindingId: "gitlab-arhidekt-to-jackbot", connectionId: "gitlab-arhidekt",
+    sourceRef: gitlab.targets[0].targetRef, eventTypes: ["scm.branch.updated", "scm.merge_request.updated"],
+    requiredScopes: ["gitlab.project.read", "gitlab.branches.read", "gitlab.merge-requests.read"],
+  };
+  const legacyDelivery = {
+    deliveryId: "gitlab-arhidekt-to-jackbot:event-legacy:1",
+    bindingId: "gitlab-arhidekt-to-jackbot",
+    eventId: "event-legacy",
+    correlationId: "corr-legacy",
+    payloadDigest: "sha256:" + "a".repeat(64),
+    attempt: 1,
+    outcome: "RETRYABLE_FAILURE",
+    observedAt: stamp,
+    evidenceRef: null,
+  };
+  const state = {
+    schemaVersion: "kratt-jackbot-fabric/v1", revision: 7, updatedAt: stamp,
+    connections: [{ ...base, targets: ghTargets }, gitlab],
+    bindings: [...githubBindings, oldGitlabBinding], deliveries: [legacyDelivery],
+  };
+  const entries = [{ key: "jackbot-fabric-state", value: state }];
+  const store = {
+    async open() {},
+    async readAll() { return entries; },
+    async put({ idempotencyKey, key, value }) { entries.push({ id: idempotencyKey, key, value }); return { ok: true }; },
+  };
+  const fabric = createJackbotIntegrationFabric({ store, now: () => stamp });
+  const snapshot = await fabric.open();
+  const github = snapshot.connections.find(item => item.connectionId === "github-main");
+  const gl = snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt");
+  assert.ok(github.readCapabilities.includes("github.commits.read"));
+  assert.equal(github.targets.some(item => item.targetRef === legacy), false);
+  assert.equal(github.targets.some(item => item.targetRef === canonical && item.visibility === "public"), true);
+  const steel = snapshot.bindings.find(item => item.bindingId === "github-steel-to-jackbot");
+  assert.equal(steel.sourceRef, canonical);
+  assert.ok(steel.eventTypes.includes("scm.commit.created"));
+  assert.ok(steel.requiredScopes.includes("github.commits.read"));
+  const gitlabBinding = snapshot.bindings.find(item => item.bindingId === "gitlab-arhidekt-to-jackbot");
+  assert.ok(gitlabBinding.eventTypes.includes("scm.pipeline.failed"));
+  assert.ok(gitlabBinding.requiredScopes.includes("gitlab.pipelines.read"));
+  assert.ok(gl.readCapabilities.includes("gitlab.pipelines.read"));
+  assert.equal(github.writeCapabilities.length, 0);
+  assert.equal(snapshot.externalWrites, false);
+
+  assert.equal(snapshot.schemaVersion, "kratt-jackbot-fabric/v2");
+  assert.equal(snapshot.revision, 8);
+  assert.equal(snapshot.deliveries.length, 1);
+  assert.deepEqual(snapshot.deliveries[0], legacyDelivery);
+  assert.equal(gl.targets.length, 11);
+  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 11);
+  assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, snapshot.bindings.length);
+  assert.equal(entries.length, 2, "the upgraded snapshot is appended exactly once");
+
+  const restarted = createJackbotIntegrationFabric({ store, now: () => stamp });
+  const restoredAgain = await restarted.open();
+  assert.equal(restoredAgain.revision, 8);
+  assert.equal(restoredAgain.schemaVersion, "kratt-jackbot-fabric/v2");
+  assert.equal(restoredAgain.bindings.length, snapshot.bindings.length);
+  assert.equal(restoredAgain.deliveries.length, 1);
+  assert.equal(entries.length, 2, "reopening a migrated journal must not append another migration row");
+
 });
