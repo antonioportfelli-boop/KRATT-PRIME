@@ -93,3 +93,19 @@ The ChatGPT-facing API/MCP path was not connected or externally reachable at bas
 - Externally verified through connected account APIs: repository metadata and PR/CI metadata retrieved by this audit; GitLab owned-project/pipeline metadata retrieved by this audit.
 - Not externally verified as a running JACKBOT service: PostgreSQL host, real provider credential resolver, durable provider poll cycle, remote information API, ChatGPT connector, STEEL receiver deployment.
 - Deployed: not established by this audit.
+
+
+## Live reconciliation refresh — 2026-12-03 20:40 UTC
+
+> This section supersedes the older PR head, GitHub inventory count, and GitLab inventory snapshot recorded in the original baseline above.
+
+- KRATT PRIME `main` remains `8058588b2155b706de014f7f44d65cde433cec89`.
+- PR #88 remains OPEN / DRAFT / UNMERGED at `07fd7da3e9bcc83adb16a56ab6e2330b8b08fae6` (14 commits, 17 changed files). Its original exact-head CI had four successful workflows; this PR is independently maintained and is not the active continuation.
+- PR #89 remains OPEN / DRAFT / UNMERGED at the pre-documentation implementation checkpoint `fe348cde43ffbbd341f89b7d70695ca9e544b342` (28 commits, 43 changed files). It remains the continuation line; no changes were applied to PR #88.
+- Exact-head PR #89 workflows at `fe348cde43ffbbd341f89b7d70695ca9e544b342`: CI run 47198627102 PASS; KRATT PRIME CI run 47198627105 PASS; hardening run 47198627151 PASS; performance run 47198626931 PASS.
+- The connected GitHub account inventory returned 26 repositories. Only KRATT PRIME, FRAME.9, and canonical organization STEEL are currently registered as core targets; see `PROVIDER-INVENTORY.md`.
+- The connected GitLab account currently returns 11 owned projects. All 11 have been inspected for project identity, default branch, branch count, latest default-branch commit, open merge requests, and recent pipeline summaries; see `PROVIDER-INVENTORY.md`.
+- The canonical organization STEEL repository is Vite/TanStack Start with a configured Nitro Vite plugin, existing `server/middleware`, app-data server modules and migrations. The receiver is not installed; the project was not modified.
+- Netlify site `kratt-fabric` (site ID `1082c1a5-9e71-43ca-a70d-cf4c1c30c942`) returned a latest READY production deployment created 2026-11-29T05:51:25.438Z. This is Netlify account metadata, not proof that JACKBOT polls Netlify.
+- Current external connector reads do not prove JACKBOT provider credentials, host identity, real service-side authorization, PostgreSQL provisioning, ChatGPT connector configuration or background ingestion.
+- No main-branch write, merge, production deployment, role change or secret operation was performed.

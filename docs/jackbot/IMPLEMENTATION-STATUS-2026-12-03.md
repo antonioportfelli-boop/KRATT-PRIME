@@ -28,3 +28,33 @@ This change extends the existing PR #89 feature branch. It is an additive first 
 ## Acceptance boundary
 
 This slice is operational code plus test contracts. It becomes an externally verified service only after a trusted host injects and verifies the required providers/stores, end-to-end retrieval succeeds at an exact commit, and the relevant CI and external tests pass. It does not authorize actions or enable provider writes.
+
+
+## Live implementation refresh — 2026-12-03 20:40 UTC
+
+Current source reconciliation:
+- `main`: `8058588b2155b706de014f7f44d65cde433cec89`.
+- PR #89 exact implementation head: `fe348cde43ffbbd341f89b7d70695ca9e544b342` (28 commits, 43 changed files), OPEN / DRAFT / UNMERGED.
+- Exact-head workflows all PASS: CI 47198627102; KRATT PRIME CI 47198627105; hardening 47198627151; performance benchmark 47198626931.
+- PR #88 remains the separate, older Draft line; it was not modified.
+
+Changes added to PR #89 after the previous status snapshot:
+- Fabric schema v2 with version-aware, append-only migration, legacy STEEL source canonicalization and preserved historical delivery records.
+- Idempotent registration of all 11 owned GitLab projects, retaining numeric project ID and full namespace/path.
+- GitLab resource resolver passes the numeric project ID to `/api/v4/projects/:id` endpoints and retains namespace/path for source identity.
+- Provider polling now fails closed unless the intelligence-service graph ingestor is present; normalized event persistence/graph ingestion must return OK before the signed STEEL delivery sink is called.
+- Regression tests cover fabric migration/restart, duplicate-free project bindings, numeric GitLab IDs, and event-store-only host refusal to ACK.
+
+Classification:
+- IMPLEMENTED: fabric v2 migration, 11-project GitLab registry/bindings, GitLab ID resolver, stricter graph-before-ACK wiring.
+- TESTED: unit/integration contract suite, hardening suite, app typecheck/build and performance workflow all PASS at the exact head above.
+- EXTERNALLY VERIFIED: connected GitHub/GitLab/Netlify account metadata reads described in `PROVIDER-INVENTORY.md`; these are not JACKBOT host reads.
+- DEPLOYED: no new JACKBOT deployment; no STEEL receiver deployment or ChatGPT connector deployment.
+
+Still missing for full acceptance:
+- Local-server injection of the provider host/intelligence service (the current local server does not wire them).
+- JACKBOT-specific GitHub/GitLab/Netlify identity and request-bound runtime credentials.
+- Real remote PostgreSQL event/graph/report storage, encryption, backup and retention.
+- Full project-level GitLab pipeline-job inventory and complete GitHub workflow/check/security-alert coverage.
+- STEEL inbox receiver/inbox migration in the actual app, authenticated information API deployment and MCP JSON-RPC/ChatGPT connector setup.
+- Dashboard, scheduled reports, and independently verified end-to-end runtime retrieval.
