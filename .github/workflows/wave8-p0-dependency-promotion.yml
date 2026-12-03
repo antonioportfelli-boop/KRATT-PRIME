@@ -1,0 +1,165 @@
+name: Wave 8 P0 dependency promotion
+
+on:
+  push:
+    branches:
+      - feature/wave8-p0-dependency-promotion-2026-12-03
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wave8-p0-dependency-promotion
+  cancel-in-progress: false
+
+jobs:
+  remediate-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the isolated feature branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the exact committed baseline
+        run: npm ci
+
+      - name: Resolve patched Vite and source-map-js through npm
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-dev "vite@^8.2.5"
+          npm update --package-lock-only --ignore-scripts source-map-js
+
+      - name: Install the proposed lockfile cleanly
+        run: npm ci
+
+      - name: Require clean audit, patched versions and preserved workspace identity
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > npm-audit-after.json
+          audit_status=$?
+          set -e
+
+          NPM_AUDIT_EXIT_CODE="$audit_status" node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          const audit = JSON.parse(fs.readFileSync("npm-audit-after.json", "utf8"));
+          const root = lock.packages?.[""];
+          const vite = lock.packages?.["node_modules/vite"]?.version;
+          const sourceMap = lock.packages?.["node_modules/source-map-js"]?.version;
+          const counts = audit.metadata?.vulnerabilities;
+
+          const atLeast = (version, required) => {
+            if (typeof version !== "string") return false;
+            const a = version.split(".").map(Number);
+            const b = required.split(".").map(Number);
+            for (let i = 0; i < 3; i += 1) {
+              if (!Number.isFinite(a[i]) || !Number.isFinite(b[i])) return false;
+              if (a[i] !== b[i]) return a[i] > b[i];
+            }
+            return true;
+          };
+
+          const requiredScripts = [
+            "test",
+            "typecheck",
+            "build",
+            "start:wave8",
+            "wave8:check",
+            "wave8:migrate",
+            "wave8:webhook",
+            "wave9:verify",
+            "wave10:verify",
+            "aura:dev",
+            "aura:typecheck",
+            "aura:build",
+            "kratt:test",
+            "kratt:console"
+          ];
+
+          const result = {
+            workspaceName: manifest.name,
+            lockName: lock.name,
+            lockRootName: root?.name,
+            viteManifestRange: manifest.devDependencies?.vite,
+            viteLockedVersion: vite,
+            sourceMapLockedVersion: sourceMap,
+            auditCounts: counts,
+            npmAuditExitCode: Number(process.env.NPM_AUDIT_EXIT_CODE)
+          };
+          console.log(JSON.stringify(result, null, 2));
+
+          if (manifest.name !== "@3xtrinity/kratt-prime-workspace") {
+            throw new Error("WORKSPACE_IDENTITY_CHANGED");
+          }
+          if (lock.name !== manifest.name || root?.name !== manifest.name) {
+            throw new Error("PACKAGE_LOCK_WORKSPACE_IDENTITY_MISMATCH");
+          }
+          if (typeof manifest.devDependencies?.vite !== "string" ||
+              root?.devDependencies?.vite !== manifest.devDependencies.vite) {
+            throw new Error("VITE_MANIFEST_LOCK_RANGE_MISMATCH");
+          }
+          if (!atLeast(vite, "8.2.5")) {
+            throw new Error("VITE_PATCH_LEVEL_NOT_REACHED");
+          }
+          if (!atLeast(sourceMap, "1.2.2")) {
+            throw new Error("SOURCE_MAP_PATCH_LEVEL_NOT_REACHED");
+          }
+          if (!counts || counts.total !== 0) {
+            throw new Error("NPM_AUDIT_NOT_CLEAN");
+          }
+          if (Number(process.env.NPM_AUDIT_EXIT_CODE) !== 0) {
+            throw new Error("NPM_AUDIT_COMMAND_FAILED");
+          }
+          for (const script of requiredScripts) {
+            if (typeof manifest.scripts?.[script] !== "string") {
+              throw new Error(`WORKSPACE_SCRIPT_MISSING:${script}`);
+            }
+          }
+          NODE
+
+      - name: Run KRATT core and orchestrator tests
+        run: npm test
+
+      - name: Typecheck and production build validation
+        run: npm run typecheck && npm run build
+
+      - name: Upload the validated dependency proposal and audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave8-p0-dependency-promotion-${{ github.sha }}
+          path: |
+            package.json
+            package-lock.json
+            npm-audit-after.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Commit validated dependency files to this feature branch only
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$BRANCH_NAME" = "feature/wave8-p0-dependency-promotion-2026-12-03"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+            exit 0
+          fi
+          git commit -m "fix(deps): remediate Vite and source-map advisories"
+          git push origin "HEAD:$BRANCH_NAME"
