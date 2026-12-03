@@ -242,23 +242,27 @@ test("non-JSON provider responses are rejected before evidence is persisted", as
 });
 
 test("provider timeouts abort the request and remain retryable", async () => {
-  const { adapters, calls } = fixture({
+  const calls = { fetch: 0 };
+  const { adapters, calls: persisted } = fixture({
     timeoutMs: 50,
-    fetchImpl: async (_url, init) => await new Promise((_resolve, reject) => {
-      init.signal.addEventListener("abort", () => {
-        const error = new Error("aborted");
-        error.name = "AbortError";
-        reject(error);
-      }, { once: true });
-    }),
+    fetchImpl: async (_url, init) => {
+      calls.fetch += 1;
+      return await new Promise((_resolve, reject) => {
+        init.signal.addEventListener("abort", () => {
+          const error = new Error("aborted");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      });
+    },
   });
   const task = makeTask("github", "github.repository.read", "repository", "owner/repo", "task-timeout");
   await assert.rejects(adapters.github.read(makeInput(task)), (error) =>
     error?.code === "PROVIDER_TIMEOUT" && error?.retryable === true
   );
-  assert.equal(calls.fetch.length, 1);
-  assert.equal(calls.evidence.length, 0);
-  assert.equal(calls.results.length, 0);
+  assert.equal(calls.fetch, 1);
+  assert.equal(persisted.evidence.length, 0);
+  assert.equal(persisted.results.length, 0);
 });
 
 test("oversized responses are rejected before body parsing or evidence persistence", async () => {
