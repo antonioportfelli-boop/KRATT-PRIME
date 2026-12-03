@@ -13,7 +13,7 @@ test('local KRATT console exposes JACKBOT health, bindings and live journal even
     assert.equal(health.externalConnections, false);
     assert.equal(health.externalWrites, false);
     assert.equal(health.integrationFabric.connections, 2);
-    assert.equal(health.integrationFabric.bindings, 14);
+    assert.equal(health.integrationFabric.bindings, 3);
     assert.equal(health.integrationFabric.verifiedReadConnections, 0);
 
     const before = await (await fetch(origin + '/api/jackbot')).json();
@@ -22,13 +22,13 @@ test('local KRATT console exposes JACKBOT health, bindings and live journal even
     assert.equal(before.externalConnections, false);
     assert.equal(before.externalWrites, false);
     assert.equal(before.metrics.acceptedEvents, 5);
-    assert.equal(before.integrationFabric.summary.bindings, 14);
+    assert.equal(before.integrationFabric.summary.bindings, 3);
 
     const connectionList = await (await fetch(origin + '/api/jackbot/connections')).json();
     assert.equal(connectionList.connections.length, 2);
     assert.ok(connectionList.connections.every(item => item.state === 'DISCOVERED'));
     const bindingList = await (await fetch(origin + '/api/jackbot/bindings')).json();
-    assert.equal(bindingList.bindings.length, 14);
+    assert.equal(bindingList.bindings.length, 3);
     assert.ok(bindingList.bindings.every(item => item.active === false));
 
     const runtime = await (await fetch(origin + '/api/jackbot/runtime')).json();

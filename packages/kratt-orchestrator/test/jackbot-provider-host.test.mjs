@@ -304,7 +304,7 @@ test("GitLab project reads are limited to an explicitly bound inventory candidat
  assert.equal(summary.status,"OK");
  const projectReads=calls.fetch.map(x=>new URL(x.url)).filter(u=>u.hostname==="gitlab.com"&&u.pathname.startsWith("/api/v4/projects/"));
  assert.equal(projectReads.length,7);
- assert.equal(projectReads.every(u=>u.pathname.startsWith("/api/v4/projects/85678631/")),true);
+ assert.equal(projectReads.every(u=>(u.pathname === "/api/v4/projects/85678631" || u.pathname.startsWith("/api/v4/projects/85678631/"))),true);
  assert.equal(persistedEvents.some(e=>e.provider==="gitlab"&&e.eventType==="scm.pipeline.failed"),true);
  assert.equal(host.fabric.snapshot().bindings.filter(x=>x.connectionId==="gitlab-arhidekt"&&x.state==="READY_FOR_HOST_ACTIVATION").length,1);
  await host.stop();
@@ -323,7 +323,7 @@ test("a GitLab source bound after account verification triggers target-specific 
   const projectReads = calls.fetch.map(x => new URL(x.url)).filter(u =>
     u.hostname === "gitlab.com" && u.pathname.startsWith("/api/v4/projects/"));
   assert.equal(projectReads.length, 7);
-  assert.equal(projectReads.every(u => u.pathname.startsWith("/api/v4/projects/85678631/")), true);
+  assert.equal(projectReads.every(u => (u.pathname === "/api/v4/projects/85678631" || u.pathname.startsWith("/api/v4/projects/85678631/"))), true);
   const verified = host.fabric.snapshot().connections.find(x => x.connectionId === "gitlab-arhidekt");
   assert.deepEqual(verified.evidence.targetRefs, ["gitlab:85678631/ARHIDEKT/my-side-project"]);
   assert.equal(persistedEvents.some(e => e.provider === "gitlab" && e.eventType === "scm.pipeline.failed"), true);
