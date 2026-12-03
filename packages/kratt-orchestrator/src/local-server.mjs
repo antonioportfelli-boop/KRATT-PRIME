@@ -308,6 +308,7 @@ export function createLocalServer({
     jackbotProviderHost,
     jackbotInformationApi,
     async listen() {
+      if (server.listening) return server.address();
       try {
         await jackbotFabric.open();
         if (activeJackbotRuntime) {

@@ -215,3 +215,26 @@ test("listen failure rolls back an injected runtime exactly once", async () => {
   }
   assert.deepEqual(calls, ["open", "stop"]);
 });
+
+
+test("repeated listen calls return the existing address without reopening or stopping runtime", async () => {
+  const calls = [];
+  const runtime = {
+    fabric: { async open() {}, snapshot() { return { status: "READY", summary: { connections: 0, verifiedReadConnections: 0, bindings: 0, readyBindings: 0 }, connections: [], bindings: [] }; } },
+    async open() { calls.push("open"); },
+    snapshot() { return { state: "READY", configured: true, externalWrites: false }; },
+    async runOnce() { return { status: "OK" }; },
+    async start() { return { state: "RUNNING" }; },
+    async stop() { calls.push("stop"); return { state: "STOPPED" }; },
+  };
+  const app = createLocalServer({ port: 0, host: "127.0.0.1", jackbotProviderHost: runtime });
+  try {
+    const first = await app.listen();
+    const second = await app.listen();
+    assert.deepEqual(second, first);
+    assert.deepEqual(calls, ["open"]);
+  } finally {
+    await app.close();
+  }
+  assert.deepEqual(calls, ["open", "stop"]);
+});
