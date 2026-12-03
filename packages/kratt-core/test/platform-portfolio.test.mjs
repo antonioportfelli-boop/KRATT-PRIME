@@ -50,8 +50,10 @@ test("rejects duplicate system repository ownership", () => {
 });
 test("rejects unknown component owner and unsafe component path", () => {
   const input = structuredClone(PLATFORM_PORTFOLIO);
-  input.components[0].ownerSystem = "missing-system";
-  input.components[0].path = "../outside";
+  const component = input.components.find(item => item.id === "goliath-kernel");
+  assert.ok(component, "expected the KRATT kernel component fixture");
+  component.ownerSystem = "missing-system";
+  component.path = "../outside";
   const errors = validatePlatformPortfolio(input).errors;
   assert.ok(errors.includes("COMPONENT_OWNER_UNKNOWN:goliath-kernel"));
   assert.ok(errors.includes("COMPONENT_PATH_INVALID:goliath-kernel"));
