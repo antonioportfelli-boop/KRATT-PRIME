@@ -94,6 +94,8 @@ test("stale outbox lease emits fencing telemetry and never reports completion", 
   assert.equal(result.results[0].status, "LEASE_LOST");
   assert.equal(events.some(event => event.name === "lease.fenced" &&
     event.reason === "OUTBOX_LEASE_LOST" && event.correlationId === "corr-outbox-1"), true);
+  assert.equal(events.some(event => event.name === "worker.lease_failed" &&
+    event.reason === "OUTBOX_LEASE_LOST" && event.correlationId === "corr-outbox-1"), true);
   assert.equal(events.some(event => event.name === "dispatch.completed"), false);
 });
 
@@ -210,4 +212,27 @@ test("outbox worker never emits completion telemetry without a committed durable
   assert.equal(result.results[0].status, "RECORDED");
   assert.equal(result.results[0].telemetry, "DURABLE_RECEIPT_MISSING");
   assert.equal(events.some(event => event.name === "dispatch.completed"), false);
+});
+
+
+test("provider timeouts emit a distinct bounded timeout event", async () => {
+  const events = [];
+  const telemetry = createSecurityTelemetry({ sink: event => events.push(event) });
+  const fixture = createFixture({
+    telemetry,
+    adapter: {
+      async dispatch() {
+        const error = new Error("provider request timed out");
+        error.code = "PROVIDER_TIMEOUT";
+        throw error;
+      },
+    },
+  });
+  const result = await fixture.worker.runOnce();
+  assert.equal(result.results[0].status, "RETRY_SCHEDULED");
+  assert.equal(events.some(event =>
+    event.name === "provider.timeout" &&
+    event.reason === "PROVIDER_TIMEOUT" &&
+    event.correlationId === "corr-outbox-1"), true);
+  assert.equal(JSON.stringify(events).includes("provider request timed out"), false);
 });
