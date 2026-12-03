@@ -34,3 +34,11 @@ The successor restores missing 5x runtime modules and contract tests without for
 ## Merge safety
 
 PR #12 remains historical until a successor PR is created and its exact-head checks pass. No merge, automatic merge, main write, force-push, production deployment, role change or secret operation is performed by this remediation. After a verified successor is available, the stale PR #12 can be closed as superseded while retaining its history.
+
+
+## Additional recovery corrections — 2026-12-03
+
+The reviewed successor was further hardened before merge consideration:
+- GOLIATH validates proposed resonance score and vortex impact for finite numeric results before mutating stored state. Regression tests cover pressure overflow, configuration changes that would overflow an existing score, and vortex-impact overflow.
+- PrimeStore retains its current path-level writer lock and hash-chain validation; before a new append it inserts a newline separator when the existing final record is valid but lacks its newline. Regression tests cover restart recovery and concurrent writer instances.
+- These additions were tested at the updated successor head; they do not enable XDP/eBPF compilation, attachment or network changes.
