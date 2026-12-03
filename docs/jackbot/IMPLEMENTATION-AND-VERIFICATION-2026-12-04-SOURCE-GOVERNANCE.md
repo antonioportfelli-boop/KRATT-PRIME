@@ -57,3 +57,8 @@ Restored `VERIFIED_READ_ONLY` records are no longer trusted solely because a per
 ### Revalidation binding-shape correction
 
 Persisted fabric evidence is intentionally stored in a minimal form without duplicating provider identity fields. During restore validation, the fabric reconstitutes `connectionId`, `provider` and `accountRef` from the enclosing connection record before invoking the host-owned verifier; the target and capability context remains separately bound in the verifier input.
+
+
+### Revalidation call-site correction
+
+The restore path now reconstructs the identity fields from the owning connection immediately before invoking the verifier. The regular live-probe path already supplies these fields; both paths now use the same full evidence identity contract.
