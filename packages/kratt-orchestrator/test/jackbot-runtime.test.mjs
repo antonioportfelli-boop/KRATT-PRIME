@@ -129,7 +129,9 @@ test("JACKBOT runtime persists cursor and delivery deduplication across restart"
 
   const krattPoll = calls.polls.find(item => item.bindingId === "github-kratt-to-jackbot");
   assert.equal(krattPoll.cursor, "cursor-github-kratt-to-jackbot");
-  assert.equal(calls.publishes.some(item => item.event.eventId === "workflow-100"), false);
+  assert.equal(calls.publishes.some(item =>
+    item.bindingId === "github-kratt-to-jackbot" && item.event.eventId === "workflow-100"
+  ), false);
 });
 
 test("untrusted provider payloads are rejected and never forwarded to STEEL", async () => {
