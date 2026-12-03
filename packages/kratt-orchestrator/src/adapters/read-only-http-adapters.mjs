@@ -400,6 +400,10 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
       if (response.status === 401 || response.status === 403) return failure("PROVIDER_AUTHORIZATION_FAILED");
       if (response.status === 404) return failure("PROVIDER_RESOURCE_NOT_FOUND");
       if (!response.ok) return failure("PROVIDER_REQUEST_REJECTED");
+      const contentType = response.headers?.get?.("content-type") ?? "";
+      if (!/^application\/(?:json|vnd\.github\+json)(?:\s*;|$)/i.test(contentType)) {
+        return failure("PROVIDER_CONTENT_TYPE_INVALID");
+      }
 
       let data;
       try {
@@ -480,6 +484,8 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         resultRef: stored.resultRef,
         evidenceRef: evidence.evidenceRef,
         responseDigest,
+        requestDigest: taskDigest,
+        observedAt,
       });
     }
 
@@ -536,6 +542,24 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
 
   return Object.freeze(Object.fromEntries(
     Object.entries(PROVIDER_DEFINITIONS).map(([provider, definition]) => [provider, makeAdapter(provider, definition)])
+  ));
+}
+
+/**
+ * Stable adapter metadata used by the provider capability registry.
+ * These are code-level capabilities, not evidence of live authentication.
+ */
+export function getReadOnlyHttpProviderSpecs() {
+  return Object.freeze(Object.entries(PROVIDER_DEFINITIONS).map(([providerId, definition]) =>
+    Object.freeze({
+      providerId,
+      adapterId: providerId + "-http",
+      transportId: "https-rest",
+      httpMethod: "GET",
+      endpoint: definition.baseUrl,
+      capabilities: Object.freeze(Object.keys(definition.operations).sort()),
+      writeEnabled: false,
+    })
   ));
 }
 
