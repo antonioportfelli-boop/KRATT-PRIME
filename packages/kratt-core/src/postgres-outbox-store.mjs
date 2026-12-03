@@ -138,12 +138,12 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
    const event={schema_version:SCHEMA,event_id:"outcome:"+digest(item.idempotency_key),event_type:outcome.status==="COMPLETED"?"dispatch.completed":"dispatch.failed",
     created_at:at,correlation_id:item.correlation_id??taskId,actor_id:actorId,task_id:taskId,provider:item.provider,idempotency_key:item.idempotency_key,
     result:{status:outcome.status.toLowerCase(),...(failureCode?{code:failureCode}:{})}};
-   await appendAudit(c,event);
+   const audit=await appendAudit(c,event);
    const iu=await c.query("UPDATE kratt_dispatch_intents SET status=$1,updated_at=$2 WHERE idempotency_key=$3 AND status='INTENT_COMMITTED' RETURNING idempotency_key",[outcome.status,at,item.idempotency_key]);
    if(iu.rowCount!==1)throw new Error("INTENT_STATE_CONFLICT");
    const ou=await c.query("UPDATE kratt_dispatch_outbox SET status='DONE',lease_owner=NULL,lease_token=NULL,lease_until=NULL,updated_at=$1 WHERE outbox_id=$2 AND status='LEASED' AND lease_token=$3 RETURNING outbox_id",[at,outboxId,leaseToken]);
    if(ou.rowCount!==1)throw new Error("OUTBOX_LEASE_CONFLICT");
-   return{ok:true};
+   return{ok:true,durable_receipt:"sha256:"+audit.hash};
   });
  }
  async function retryOutbox({outboxId,leaseToken,errorCode,maxAttempts=8}={}){
