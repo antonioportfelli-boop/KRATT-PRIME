@@ -1,0 +1,39 @@
+# JACKBOT source-governance correction — 2026-12-04
+
+## Starting checkpoint
+- Repository: `antonioportfelli-boop/KRATT-PRIME`
+- Branch / PR: `feature/kratt-5x-runtime-v3-reconciled-2026-12-03` / #91 (OPEN, DRAFT, UNMERGED at edit start)
+- Starting feature HEAD: `9f618bbe1d8b026df7ef01673fecf00c6be0ab94`
+- Base `main`: `65de35bab758e52c2afb3884204b964e30320162`
+- Seven PR workflows at the starting HEAD: all `completed / success`.
+
+## Defect and root cause
+The GitLab account inventory contained 11 owned projects. The fabric treated all 11 as default GitLab source targets, generated a polling binding for every target, and the provider-host identity probe iterated every target on the connection. Account ownership was therefore treated as canonical-source promotion and caused project-level API reads without an explicit source decision.
+
+## Implemented correction
+- Retained all 11 GitLab project IDs and full namespace paths in the provider inventory.
+- Removed automatic creation of GitLab SCM polling bindings from a fresh fabric.
+- Account identity verification is independent of project verification and can succeed with an empty project target list.
+- Provider probes read project endpoints only for source refs that have an explicit, non-disabled binding.
+- Legacy generated GitLab bindings are preserved in append-only fabric history but migrated to `DISABLED`; migration no longer creates per-project bindings.
+- GitHub's three existing explicitly configured repository bindings remain unchanged.
+- Provider WRITE capability remains empty.
+
+## Regression coverage added or updated
+- Fresh inventory contains 11 GitLab project candidates and zero automatic GitLab bindings.
+- Identity-only GitLab verification succeeds with no selected project.
+- Legacy generated GitLab bindings migrate to disabled without losing delivery history.
+- Default host execution performs no GitLab project endpoint reads.
+- Explicitly binding one GitLab project causes reads only for its numeric project ID and namespace path.
+- GitLab pipeline state classification continues to distinguish success/failure from nonterminal states.
+
+## Verification status
+Changes and regression tests are committed to the feature branch. GitHub Actions exact-HEAD validation is the required verification source after the push. No local test execution is claimed by this report.
+
+## Known remaining P1 work
+- Provider pagination is not complete: adapters request bounded first pages (30 rows) and do not follow provider pagination links/cursors. This requires per-page request evidence, rate limiting and stable continuation semantics.
+- Real service-principal authorization, external PostgreSQL provisioning, a STEEL network receiver, TLS endpoint and externally reachable authenticated MCP transport are not established by this code change.
+- GitLab's 11 projects remain candidates until each is explicitly classified by a separate binding decision. Inventory does not prove canonical 3XTRINITY ownership.
+
+## Governance
+READ-only provider operations only. No provider writes, merge, main-branch mutation, release, production deployment, production migration, secret operation or role change.

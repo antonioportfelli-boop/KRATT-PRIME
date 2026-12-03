@@ -426,6 +426,12 @@ export function createJackbotPostgresProviderHost({
       targetType: "provider-account",
       resourceId: "self",
     };
+    const selectedSourceRefs = [...new Set(fabric.snapshot().bindings
+      .filter(binding => binding.connectionId === connection.connectionId &&
+        binding.state !== "DISABLED" && binding.state !== "ERROR")
+      .map(binding => binding.sourceRef))].sort();
+    const selectedTargets = connection.targets.filter(target => selectedSourceRefs.includes(target.targetRef));
+    if (selectedTargets.length !== selectedSourceRefs.length) throw new Error("JACKBOT_BOUND_SOURCE_NOT_REGISTERED");
     if (adapter.state !== "VERIFIED_READ_ONLY") {
       const connected = await dispatchRead({ ...identityRequest, connect: true });
       if (connected?.result?.status !== "OK") throw new Error("PROVIDER_IDENTITY_CONNECTION_FAILED");
@@ -439,7 +445,7 @@ export function createJackbotPostgresProviderHost({
       identityVerified = await verifyProviderIdentity(Object.freeze({
         provider: connection.provider,
         accountRef: connection.accountRef,
-        targetRefs: Object.freeze(connection.targets.map(target => target.targetRef)),
+        targetRefs: Object.freeze(selectedSourceRefs),
         identity: identity.data,
         evidenceRef: identity.result?.output?.evidenceRef ?? null,
         resultRef: identity.result?.output?.resultRef ?? null,
@@ -452,10 +458,11 @@ export function createJackbotPostgresProviderHost({
 
     const operations = OPERATION_PLANS[connection.provider];
     if (!operations) throw new Error("JACKBOT_PROVIDER_UNSUPPORTED");
-    const sourceRefs = [];
-    const verifiedCapabilities = [];
-    const evidenceRefs = [];
-    for (const target of connection.targets) {
+    if (!connection.readCapabilities.includes(identityRequest.action)) throw new Error("JACKBOT_READ_CAPABILITY_NOT_DECLARED");
+    const sourceRefs = [...selectedSourceRefs];
+    const verifiedCapabilities = [identityRequest.action];
+    const evidenceRefs = [identity.result.output.evidenceRef];
+    for (const target of selectedTargets) {
       const resourceId = targetId(target.targetRef, connection.provider);
       sourceRefs.push(target.targetRef);
       for (const operation of operations) {

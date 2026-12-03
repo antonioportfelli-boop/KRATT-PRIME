@@ -27,24 +27,36 @@ test("JACKBOT fabric seeds verified resource identities as unverified runtime co
 
   assert.equal(snapshot.mode, "READ_ONLY_REGISTRY");
   assert.equal(snapshot.connections.length, 2);
-  assert.equal(snapshot.bindings.length, 14);
+  assert.equal(snapshot.bindings.length, 3);
   const gitlab = snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt");
   assert.equal(gitlab.targets.length, 11);
-  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 11);
+  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 0);
   assert.equal(new Set(gitlab.targets.map(item => item.targetRef)).size, 11);
-  assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, 14);
+  assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, 3);
   assert.equal(snapshot.connections.find(item => item.connectionId === "github-main").state, "DISCOVERED");
   assert.equal(snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt").state, "DISCOVERED");
   assert.equal(snapshot.summary.verifiedReadConnections, 0);
   assert.ok(snapshot.bindings.every(item => item.readiness === "WAITING_FOR_CONNECTION_VERIFICATION"));
   assert.equal(snapshot.externalConnections, false);
   assert.equal(snapshot.externalWrites, false);
+  assert.equal(gitlab.targets.length, 11, "owned projects remain inventory candidates");
   assert.equal(snapshot.connections.flatMap(item => item.targets).some(item =>
     item.targetRef.includes("KRATT-PRIME")), true);
   const steelTarget = snapshot.connections.find(item => item.connectionId === "github-main").targets.find(item => item.targetRef.includes("STEEL-3XTRINITY"));
   assert.equal(steelTarget.targetRef, "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-");
   assert.equal(steelTarget.visibility, "public");
   assert.equal(JSON.stringify(snapshot).includes("token"), false);
+});
+
+test("GitLab account identity can be verified without promoting a candidate project", async () => {
+ const evidence={...githubEvidence,connectionId:"gitlab-arhidekt",provider:"gitlab",accountRef:"gitlab-namespace:ARHIDEKT",targetRefs:[],capabilities:["gitlab.identity.read"],evidenceRef:"evidence:gitlab-account-only"};
+ const fabric=createJackbotIntegrationFabric({store:createInMemoryJackbotFabricStore(),now:()=>stamp,
+  verifyConnectionEvidence:async(_e,b)=>b.targetRefs.length===0&&b.writeCapabilities.length===0});
+ await fabric.open();
+ const result=await fabric.recordProbe({connectionId:"gitlab-arhidekt",evidence});
+ assert.equal(result.status,"OK");
+ assert.equal(fabric.snapshot().connections.find(x=>x.connectionId==="gitlab-arhidekt").readReady,true);
+ assert.equal(fabric.snapshot().bindings.filter(x=>x.connectionId==="gitlab-arhidekt").length,0);
 });
 
 test("JACKBOT fabric survives a new instance when backed by an append-only host store", async () => {
@@ -332,8 +344,7 @@ test("fabric upgrades legacy STEEL identity and provider scopes on journal resto
   assert.ok(steel.eventTypes.includes("scm.commit.created"));
   assert.ok(steel.requiredScopes.includes("github.commits.read"));
   const gitlabBinding = snapshot.bindings.find(item => item.bindingId === "gitlab-arhidekt-to-jackbot");
-  assert.ok(gitlabBinding.eventTypes.includes("scm.pipeline.failed"));
-  assert.ok(gitlabBinding.requiredScopes.includes("gitlab.pipelines.read"));
+  assert.equal(gitlabBinding.state, "DISABLED", "legacy generated binding is retained but disabled");
   assert.ok(gl.readCapabilities.includes("gitlab.pipelines.read"));
   assert.equal(github.writeCapabilities.length, 0);
   assert.equal(snapshot.externalWrites, false);
@@ -343,7 +354,8 @@ test("fabric upgrades legacy STEEL identity and provider scopes on journal resto
   assert.equal(snapshot.deliveries.length, 1);
   assert.deepEqual(snapshot.deliveries[0], legacyDelivery);
   assert.equal(gl.targets.length, 11);
-  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 11);
+  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 1);
+  assert.equal(snapshot.bindings.length, 4);
   assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, snapshot.bindings.length);
   assert.equal(entries.length, 2, "the upgraded snapshot is appended exactly once");
 
