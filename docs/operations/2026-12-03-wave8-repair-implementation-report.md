@@ -13,9 +13,9 @@
 | WP-02 AURA/KRATT root identity | KRATT PRIME | IMPLEMENTED_NOT_VERIFIED | PR #79, exact-head CI success |
 | WP-03 dependency remediation | KRATT PRIME | IMPLEMENTED_NOT_VERIFIED | PR #80 gate corrected; PR #79 CI preview artifact has 0 audit findings, but patched lockfile is not yet committed |
 | WP-04 credential hygiene | GitLab My Side Project | BLOCKED — owner action pending | Redacted review record and bounded current-main scans; credential validity, all refs and runner settings unverified |
-| WP-05 provider capability registry | KRATT PRIME | IMPLEMENTED_NOT_VERIFIED | Existing PR #78 source/tests; review of GET-only REST vs POST MCP state |
+| WP-05 provider capability registry | KRATT PRIME | COMPLETE (feature branch) | PR #78 exact-head tests; canonical ten-state lifecycle and evidence-neutral source inventory |
 | WP-06 request-bound execution | KRATT PRIME | SOURCE IMPLEMENTATION PRESENT; LIVE COMPOSITION NOT VERIFIED | Existing adapters and tests; no host credential composition or live GitHub read through KRATT runtime |
-| WP-07 legacy MCP bypass | KRATT PRIME | IMPLEMENTED_NOT_VERIFIED | PR #78 hardening commit and regression tests; exact-head CI currently queued/in progress |
+| WP-07 legacy MCP bypass | KRATT PRIME | COMPLETE (feature branch) | PR #78 exact-head CI green; MCP POST adapters have no orchestrator read or write grants |
 | WP-08 real PostgreSQL 16 | KRATT PRIME | BLOCKED | No isolated live PostgreSQL 16 environment executed |
 | WP-09 live provider probes | KRATT PRIME | BLOCKED | No host-side KRATT credential/authorization composition; connected ChatGPT reads are not KRATT runtime proof |
 
@@ -26,7 +26,7 @@ No protected main branch was modified. No merge, production deploy, production D
 **Repository:** `antonioportfelli-boop/KRATT-PRIME`  
 **Base:** `main` at `8d49c5c3bc79bb3c77539c15430aa0ec565c5006`  
 **Branch:** `feature/wave8-p0-source-reconciliation-identity-2026-12-03`  
-**Current inspected HEAD:** `3c602e09361b57798fe321ae4a39344d3e15b058`  
+**Current inspected HEAD:** `eda8c487c77f216f59addc659cd4988b953d2363`  
 **PR:** [#79 — Draft source registry and KRATT/AURA identity repair](https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/79)
 
 ### Implemented source files
@@ -59,7 +59,7 @@ Neither repository is declared the unique canonical source. Owner decision remai
 
 ### Exact-head CI
 
-All five observed GitHub Actions workflows completed successfully on PR #79 HEAD `3c602e09361b57798fe321ae4a39344d3e15b058`:
+All five observed GitHub Actions workflows completed successfully on PR #79 HEAD `eda8c487c77f216f59addc659cd4988b953d2363`:
 - KRATT PRIME CI — SUCCESS
 - KRATT hardening checks — SUCCESS
 - KRATT performance integration benchmark — SUCCESS
@@ -104,21 +104,23 @@ Not established: runner token validity, group/project variables, runner manager 
 
 **Existing PR:** [#78 — Wave 7 governed integration foundation](https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/78)  
 **Branch:** `feature/wave7-post-merge-stabilization-2026-12-03`  
-**Latest inspected head:** `a0c85d7db9dd81eb38634de91aef40b26c204d00`  
-**Status:** OPEN / DRAFT; latest CI was queued/in progress at report creation.
+**Latest inspected head:** `43179c238d8d37149b2ceba6b69d939bda11e63d`  
+**Status:** OPEN / DRAFT; four latest-head workflows completed successfully.
 
 The fixed HTTPS provider adapters already validate canonical task envelope, principal binding, provider binding, fixed target/path, request fingerprint/idempotency, durable outbox intent and worker lease, server-owned account/credential resolution, request-bound authorization, rate limiting, bounded GET response, response digest, evidence/result persistence and verification state. This is source-level implementation, not live provider composition.
 
-A focused WP-07 hardening change was written into PR #78:
-- `packages/kratt-orchestrator/src/adapters/remote-mcp-bridge.mjs`
-- `packages/kratt-orchestrator/test/remote-mcp-bridge.test.mjs`
+Focused WP-05 and WP-07 hardening changes were written into PR #78:
+- `packages/kratt-orchestrator/src/adapters/provider-capability-registry.mjs` — uses canonical lifecycle states and never promotes stale catalogue metadata into current connection status.
+- `packages/kratt-orchestrator/test/provider-capability-registry.test.mjs` — verifies all ten lifecycle states and stale/unbound catalogue behavior.
+- `packages/kratt-orchestrator/src/adapters/remote-mcp-bridge.mjs` — registers MCP POST adapters with read/write permissions false and no executable orchestrator handler.
+- `packages/kratt-orchestrator/test/remote-mcp-bridge.test.mjs` — simulates trusted test promotion then confirms direct executeRead remains denied.
 - `docs/security/2026-12-03-wave7-mcp-transport-execution-barrier.md`
 
 GitLab/TinyFish MCP POST descriptors remain visible for discovery but now register both read and write permissions as false and no executable orchestrator handler. Bridge connect/read return `BLOCKED / GET_ONLY_NETWORK_POLICY`. The new test simulates trusted lifecycle promotion to `VERIFIED_READ_ONLY` and proves direct orchestrator `executeRead` still denies with `READ_CAPABILITY_NOT_GRANTED`, with zero token, authorization, evidence or network calls.
 
 Before this hardening, the bridge declared `permissions.read = true` despite a blocked POST transport. Existing client initialization did block POST before token/fetch, but the orchestrator descriptor had unnecessary authority. The change closes that route at the central adapter permission layer. It does not enable POST, any provider writes or external network access.
 
-At the time of this report, exact-head PR #78 CI was still running on the latest documented head. Do not classify WP-07 as verified until the exact head passes.
+Exact-head PR #78 CI passed on `43179c238d8d37149b2ceba6b69d939bda11e63d`: CI run `47050992806`, KRATT PRIME CI `47050992849`, hardening `47050992785` and performance integration benchmark `47050992899` all completed successfully. The KRATT core contract tests, root app typecheck/build, security-contracts and 4x4 benchmark smoke matrix also passed. PR #78 as a whole remains Draft because real PostgreSQL 16 and live host/provider composition are separate incomplete work packages.
 
 ## 6. Cross-repository snapshot
 
@@ -145,11 +147,11 @@ No service/project-management state was edited in this report pass. No Netlify d
 
 | Check | Result | Boundary |
 |---|---|---|
-| PR #79 exact-head GitHub CI | PASS | Five workflows on `3c602e09361b57798fe321ae4a39344d3e15b058` |
+| PR #79 exact-head GitHub CI | PASS | Five workflows on `eda8c487c77f216f59addc659cd4988b953d2363` |
 | PR #79 platform portfolio tests | PASS | Included in exact-head KRATT CI |
 | PR #79 dependency preview | PASS | npm-generated proposal artifact, audit reported zero findings |
 | PR #80 exact-head CI | PASS | CI, KRATT PRIME CI, dependency preview, hardening observed successful |
-| PR #78 legacy MCP WP-07 regression | PENDING | Latest exact head `a0c85d7db9dd81eb38634de91aef40b26c204d00`; workflows queued/in progress |
+| PR #78 WP-05 lifecycle and WP-07 MCP denial regression | PASS | Latest exact head `43179c238d8d37149b2ceba6b69d939bda11e63d`; CI, core tests, hardening, build and benchmark succeeded |
 | Local `npm ci` / `npm test` / `typecheck` / `build` | NOT_RUN | Working container could not resolve github.com to clone/install |
 | Local `npm audit` | NOT_RUN | Same network resolution limitation |
 | PostgreSQL 16 real runtime | BLOCKED | No isolated server/environment run |
@@ -164,7 +166,7 @@ No active engineering timer or trustworthy active-hours ledger was available dur
 - `v_engineering`: NOT_MEASURABLE — active engineering hours were not recorded.
 - `v_delivery`: NOT_REPORTED — the session start/end boundaries do not establish continuous calendar duration for verified scope.
 - Verified scope units: counted only by acceptance criteria that have exact-head evidence; no commit count, file count or PR count is used as a proxy.
-- WP-01/WP-02 have implementation and CI evidence but remain subject to review/merge; WP-03 and WP-07 are not complete; no live PostgreSQL/provider scope is claimed.
+- WP-01 remains owner-decision blocked; WP-02 root identity changes are implemented with CI evidence; WP-03 lockfile promotion remains pending; WP-05 and WP-07 are complete on feature branches; no live PostgreSQL/provider scope is claimed.
 
 Introduce a future time ledger using actual start/stop events and explicit acceptance units before publishing a numerical velocity. No value has been fabricated.
 
@@ -173,7 +175,7 @@ Introduce a future time ledger using actual start/stop events and explicit accep
 1. **P0 — KRATT fork canonical owner decision:** compare the 44 divergent common-path files by semantic contract and assign module ownership; keep both histories.
 2. **P0 — Dependency lockfile promotion:** move the exact npm-generated candidate lockfile into a reviewed commit and re-run clean install/audit on the resulting SHA.
 3. **P0 — GitLab runner credential:** owner must identify the credential and decide validity/rotation; full refs, settings, artifacts and history still require authorized inspection.
-4. **P1 — WP-07 exact-head CI:** verify the new orchestrator-level MCP denial test on PR #78 latest HEAD.
+4. **P1 — WP-08 PostgreSQL 16:** add isolated real-database migration, lease, idempotency, cancellation, concurrency and crash-recovery verification.
 5. **P1 — WP-08 PostgreSQL 16:** create an isolated disposable database and execute migration, lease, idempotency, cancellation, concurrency and crash-recovery tests.
 6. **P1 — WP-09 live GitHub probe:** compose host-held credentials, request-bound authorization and durable evidence; perform a real authenticated GET through KRATT before marking any connector VERIFIED_READ_ONLY.
 7. **P2 — KRATT FABRIC Supabase isolation:** only after tenant/RLS negative tests can be safely executed in an isolated environment.
