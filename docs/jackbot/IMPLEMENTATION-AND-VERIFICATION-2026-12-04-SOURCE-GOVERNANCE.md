@@ -47,3 +47,8 @@ A binding now requires its own source target to appear in the currently verified
 ## Persisted readiness revalidation — 2026-12-04
 
 Effective binding readiness now checks the exact source reference against the current connection evidence. Even a persisted or caller-supplied `READY_FOR_HOST_ACTIVATION` state is exposed as `WAITING_FOR_SOURCE_VERIFICATION` when the binding's target is absent from verified evidence. This prevents a stale READY flag from bypassing the source-level evidence gate.
+
+
+## Persisted evidence revalidation — 2026-12-04
+
+Restored `VERIFIED_READ_ONLY` records are no longer trusted solely because a persisted lifecycle field says so. On fabric open, each currently verified connection's evidence is structurally checked, expiry-checked and passed to the host-owned verifier against the exact provider/account/target/capability binding. If verification is unavailable, returns false, throws, or the evidence is malformed/expired, the connection is durably downgraded to `CONNECTED_UNVERIFIED` before runtime polling can begin. A successful verifier can retain the verified state. This specifically covers process-local verifiers whose in-memory trust cache does not survive a restart.

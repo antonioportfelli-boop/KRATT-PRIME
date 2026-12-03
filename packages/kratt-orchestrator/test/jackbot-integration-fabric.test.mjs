@@ -201,6 +201,43 @@ test("connection promotion requires independent verifier evidence, not caller bo
   assert.equal(stale.readReady, false);
 });
 
+
+test("persisted VERIFIED_READ_ONLY state is revalidated by the trusted verifier on restore", async () => {
+  const store = createInMemoryJackbotFabricStore();
+  const first = createJackbotIntegrationFabric({
+    store,
+    now: () => stamp,
+    verifyConnectionEvidence: async evidence => evidence.evidenceRef === "evidence:github-probe-1",
+  });
+  await first.open();
+  assert.equal((await first.recordProbe({ connectionId: "github-main", evidence: githubEvidence })).status, "OK");
+  assert.equal(first.snapshot().connections.find(item => item.connectionId === "github-main").readReady, true);
+
+  const trustedRestart = createJackbotIntegrationFabric({
+    store,
+    now: () => stamp,
+    verifyConnectionEvidence: async evidence => evidence.evidenceRef === "evidence:github-probe-1",
+  });
+  const verified = await trustedRestart.open();
+  assert.equal(verified.connections.find(item => item.connectionId === "github-main").readReady, true);
+  assert.equal(verified.revision, 2, "successful revalidation must not append unnecessary state");
+
+  const untrustedRestart = createJackbotIntegrationFabric({
+    store,
+    now: () => stamp,
+    verifyConnectionEvidence: async () => false,
+  });
+  const downgraded = await untrustedRestart.open();
+  const connection = downgraded.connections.find(item => item.connectionId === "github-main");
+  assert.equal(connection.state, "CONNECTED_UNVERIFIED");
+  assert.equal(connection.health, "CONNECTED_UNVERIFIED");
+  assert.equal(connection.readReady, false);
+  assert.equal(downgraded.summary.verifiedReadConnections, 0);
+  assert.equal(downgraded.revision, 3, "failed evidence revalidation must be durably recorded");
+  assert.equal(downgraded.bindings.find(item => item.bindingId === "github-kratt-to-jackbot").readiness,
+    "WAITING_FOR_CONNECTION_VERIFICATION");
+});
+
 test("probe is unavailable until the host injects a governed provider probe", async () => {
   const fabric = createJackbotIntegrationFabric({
     store: createInMemoryJackbotFabricStore(),
