@@ -109,3 +109,10 @@ The ChatGPT-facing API/MCP path was not connected or externally reachable at bas
 - Netlify site `kratt-fabric` (site ID `1082c1a5-9e71-43ca-a70d-cf4c1c30c942`) returned a latest READY production deployment created 2026-11-29T05:51:25.438Z. This is Netlify account metadata, not proof that JACKBOT polls Netlify.
 - Current external connector reads do not prove JACKBOT provider credentials, host identity, real service-side authorization, PostgreSQL provisioning, ChatGPT connector configuration or background ingestion.
 - No main-branch write, merge, production deployment, role change or secret operation was performed.
+
+
+## Provider-host console injection refresh — 2026-12-03
+
+The local console now has an explicit optional `jackbotProviderHost` injection contract. When supplied by a trusted host, the console adopts that provider host's own fabric, exposes the same host runtime snapshot, routes run/start/stop to the same provider-host object, opens it through the server lifecycle and stops it on shutdown. Supplying both the legacy `jackbotRuntime` and `jackbotProviderHost` is rejected as ambiguous.
+
+This is a tested host-injection seam, not an active provider connection. The default CLI startup still creates only the local fabric/observer and does not create provider credentials, authorizer, identity verifiers, PostgreSQL stores, STEEL transport configuration or a JACKBOT service principal. No external JACKBOT poll is enabled by this commit.

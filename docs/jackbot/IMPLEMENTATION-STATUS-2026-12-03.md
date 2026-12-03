@@ -58,3 +58,12 @@ Still missing for full acceptance:
 - Full project-level GitLab pipeline-job inventory and complete GitHub workflow/check/security-alert coverage.
 - STEEL inbox receiver/inbox migration in the actual app, authenticated information API deployment and MCP JSON-RPC/ChatGPT connector setup.
 - Dashboard, scheduled reports, and independently verified end-to-end runtime retrieval.
+
+
+## Provider-host console injection — verified test contract
+
+- Added optional `jackbotProviderHost` injection to `createLocalServer`.
+- The local console uses the injected host's fabric and the same provider-host object for runtime snapshot, run-once, start, stop, listen/open and shutdown/stop.
+- Ambiguous simultaneous `jackbotRuntime` and `jackbotProviderHost` injection is rejected.
+- Added local HTTP/lifecycle contract tests. This is MOCK_TESTED / CI_TESTED host composition, not EXTERNAL_API_TESTED service operation.
+- The default CLI remains local-only and does not instantiate the provider host. Runtime provider credentials, provider identity/evidence verification, request-bound authorization, external persistent stores, STEEL endpoint and authenticated information API remain unconfigured.
