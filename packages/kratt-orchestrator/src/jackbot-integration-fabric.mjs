@@ -361,7 +361,7 @@ function validatePersistedSnapshot(value) {
     const connection = byId.get(item.connectionId);
     if (!connection) throw new Error("JACKBOT_FABRIC_STORE_BINDING_CONNECTION_MISSING");
     const upgraded = { ...item };
-    if (item.connectionId === "github-main") {
+    if (item.connectionId === "github-main" && item.targetRef === "jackbot:scm-activity") {
       if (item.sourceRef === legacySteelRef ||
           !(item.eventTypes ?? []).includes("scm.commit.created") ||
           !(item.requiredScopes ?? []).includes("github.commits.read") ||
@@ -370,7 +370,7 @@ function validatePersistedSnapshot(value) {
       upgraded.eventTypes = [...new Set([...(item.eventTypes ?? []), "scm.commit.created"])];
       upgraded.requiredScopes = [...new Set([...(item.requiredScopes ?? []), "github.commits.read", "github.pull-requests.read"])];
     }
-    if (item.connectionId === "gitlab-arhidekt") {
+    if (item.connectionId === "gitlab-arhidekt" && item.targetRef === "jackbot:scm-activity") {
       if (!(item.eventTypes ?? []).includes("scm.pipeline.completed") ||
           !(item.eventTypes ?? []).includes("scm.pipeline.failed") ||
           !(item.requiredScopes ?? []).includes("gitlab.project.read") ||
