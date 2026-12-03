@@ -45,6 +45,17 @@ npm run kratt:console
 
 The server defaults to `127.0.0.1:4174`. Its local health response reports `local-development`, `externalConnections: false` and `externalWrites: false`. It is a local preview, not a hosted service or verified provider connection.
 
+JACKBOT exposes read-only integration inventory endpoints in the same loopback console:
+
+- `GET /api/jackbot` — event-loop status plus integration-fabric summary.
+- `GET /api/jackbot/fabric` — providers, resource identities, bindings and delivery metadata.
+- `GET /api/jackbot/connections` — GitHub/GitLab connection descriptors and evidence freshness.
+- `GET /api/jackbot/bindings` — event schemas, cursors, correlation keys and deduplication contracts.
+
+The seeded GitHub/GitLab resources are configured identities, not runtime-authenticated sessions. All begin `DISCOVERED`; external bindings remain inactive until a host-owned authenticated READ probe is independently verified and a poll worker is explicitly composed. The current local server does not expose HTTP mutation routes for connections or bindings.
+
+When started directly, the local server persists JACKBOT's integration fabric with the append-only PrimeStore journal at `~/.kratt-prime/jackbot-fabric.journal`. Override this path with `KRATT_JACKBOT_FABRIC_STORE_PATH`. PrimeStore provides hash-chain integrity, not encryption or cloud replication; only opaque credential references and non-secret metadata may be stored.
+
 Static UI-only preview (without the local API):
 
 ```bash
