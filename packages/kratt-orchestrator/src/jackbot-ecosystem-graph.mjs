@@ -10,7 +10,7 @@ const RELATIONS = new Set([
 ]);
 const CONFIDENCE = new Set(['VERIFIED', 'STRONGLY_SUPPORTED', 'INFERRED', 'UNKNOWN']);
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,254}$/;
-const SECRET_KEY = /(^|[_-])(secret|access.?token|refresh.?token|password|private.?key|authorization|client.?secret|credential)$/i;
+const SECRET_KEY = /(secret|token|password|private.?key|authorization|credential)/i;
 
 function record(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;

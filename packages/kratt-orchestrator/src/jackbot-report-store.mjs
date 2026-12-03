@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 const STORE_KEY = 'jackbot-report-v1';
-const SECRET_KEY = /(^|[_-])(secret|access.?token|refresh.?token|password|private.?key|authorization|client.?secret|credential)$/i;
+const SECRET_KEY = /(secret|token|password|private.?key|authorization|credential)/i;
 
 function record(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;

@@ -237,7 +237,7 @@ const DEFAULT_BINDINGS = Object.freeze([
   {
     bindingId: "github-steel-to-jackbot",
     connectionId: "github-main",
-    sourceRef: "github:antonioportfelli-boop/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-",
+    sourceRef: "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-",
     targetRef: "jackbot:scm-activity",
     eventTypes: ["scm.branch.updated", "scm.pull_request.updated", "scm.workflow_run.completed"],
     transport: "POLL",

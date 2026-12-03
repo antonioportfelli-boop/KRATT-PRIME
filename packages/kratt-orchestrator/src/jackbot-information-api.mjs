@@ -26,7 +26,7 @@ function safeView(value, depth = 0) {
   if (!value || typeof value !== 'object') return null;
   const output = {};
   for (const [key, child] of Object.entries(value)) {
-    if (/(^|[_-])(secret|access.?token|refresh.?token|password|private.?key|authorization|client.?secret|credential)$/i.test(key)) continue;
+    if (/(secret|token|password|private.?key|authorization|credential)/i.test(key)) continue;
     output[key] = safeView(child, depth + 1);
   }
   return output;
