@@ -64,6 +64,7 @@ export function createLocalServer({
   verifyConnectionEvidence = null,
   jackbotFabric: injectedJackbotFabric = null,
   jackbotRuntime = null,
+  orchestrator: injectedOrchestrator = null,
 } = {}) {
   if (jackbotRuntime !== null &&
       (typeof jackbotRuntime.open !== "function" ||
@@ -77,7 +78,14 @@ export function createLocalServer({
     throw new TypeError("LOCAL_SERVER_MUST_BIND_LOOPBACK");
   }
 
-  const orchestrator = createOrchestrator();
+  const orchestrator = injectedOrchestrator ?? createOrchestrator();
+  if (!orchestrator ||
+      typeof orchestrator.registerAdapter !== "function" ||
+      typeof orchestrator.subscribeEvents !== "function" ||
+      typeof orchestrator.snapshot !== "function" ||
+      typeof orchestrator.verifyJournal !== "function") {
+    throw new TypeError("LOCAL_SERVER_ORCHESTRATOR_CONTRACT_INVALID");
+  }
   const adapters = [
     ["telegram", "Telegram", "messaging", ["message.read", "channel.read"], true, false],
     ["rss-primary", "RSS / Atom", "feed", ["feed.read", "source.capture"], true, false],

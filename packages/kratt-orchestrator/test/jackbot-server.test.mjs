@@ -1,3 +1,4 @@
+import { createOrchestrator } from "../src/orchestrator.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createLocalServer } from "../src/local-server.mjs";
@@ -46,6 +47,33 @@ test("local KRATT console exposes JACKBOT health, bindings and live journal even
     assert.equal(after.metrics.acceptedEvents, 6);
     assert.equal(after.lastSequence, 6);
     assert.equal(after.recentEvents.at(-1).type, "LOCAL_INTAKE_RECORDED");
+  } finally {
+    await app.close();
+  }
+});
+
+
+test("local server can share the provider host orchestrator so JACKBOT observes governed READ events", async () => {
+  const shared = createOrchestrator();
+  const app = createLocalServer({
+    port: 0,
+    host: "127.0.0.1",
+    orchestrator: shared,
+  });
+  const address = await app.listen();
+  const origin = "http://127.0.0.1:" + address.port;
+  try {
+    const intake = await fetch(origin + "/api/intake", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: "shared host journal", sourceType: "manual_url" }),
+    });
+    assert.equal(intake.status, 201);
+    const events = await (await fetch(origin + "/api/events")).json();
+    const jackbot = await (await fetch(origin + "/api/jackbot")).json();
+    assert.equal(events.events.at(-1).type, "LOCAL_INTAKE_RECORDED");
+    assert.equal(jackbot.recentEvents.at(-1).type, "LOCAL_INTAKE_RECORDED");
+    assert.equal(shared.snapshot().journal.at(-1).type, "LOCAL_INTAKE_RECORDED");
   } finally {
     await app.close();
   }
