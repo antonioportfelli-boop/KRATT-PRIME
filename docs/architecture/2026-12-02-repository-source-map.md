@@ -1,44 +1,52 @@
-# 3XTRINITY repository source map — 2026-12-02
+# 3XTRINITY repository source map — refreshed 2026-12-03
 
-## Purpose
+## Purpose and confidence
 
-This document records observed source identities. It does not nominate a repository as canonical merely because its commit is newer. Repository histories remain independently preserved until a reviewed reconciliation plan exists.
+This is a point-in-time source map based on current GitHub and GitLab repository metadata, branch heads, recursive trees and visible PR/MR pipeline evidence. It distinguishes repository source from embedded modules, application surfaces and historical references. A passing pipeline does not prove production readiness or live integration.
 
-## Customer-facing application
+## Repository inventory
 
-| Surface | Identity | Observed source | Status |
+| System | Repository | Branch / HEAD | Relationship and status |
 |---|---|---|---|
-| GitLab application | `ARHIDEKT/my-side-project`, project `85678631` | `main` = `48c1e41c1a84bdf5e4d575afc63e75fa7182eab8` | Protected default branch |
-| Lovable project | `My Side Project`, project `559f12c2-8eb6-45a6-861b-e8d7ff6a0bf8` | Published/last known commit equals GitLab `main` SHA above | Source relationship confirmed |
-| Database | Supabase stack attached to Lovable project | Database feature enabled | Schema, RLS and tenant isolation not verified in this audit |
-| Netlify | `kratt-fabric`, site `1082c1a5-9e71-43ca-a70d-cf4c1c30c942` | Latest observed deploy `6b0bbd5d59c844d81da81c8d`; `commit_ref=null`, `branch=null`, upload origin | `UPLOAD_DEPLOY`; Git commit binding unproven |
+| KRATT PRIME personal | `antonioportfelli-boop/KRATT-PRIME` | `main` / `8d49c5c3bc79bb3c77539c15430aa0ec565c5006` | Personal fork; current governance/integration development candidate; canonical owner decision open |
+| KRATT PRIME organization | `3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME` | `main` / `e0f1510e4aec2c2437404b7c88030a189fb5a340` | Parent organization repository; broader independent runtime/platform implementation; canonical owner decision open |
+| KRATT FABRIC / customer app | `ARHIDEKT/my-side-project` | `main` / `48c1e41c1a84bdf5e4d575afc63e75fa7182eab8` | Protected GitLab main; MR !49 Draft from `9bd06084de904d52ab7254e6e1f242e22d1e6447` |
+| GOLIATH OS | `goliath-os1/goliath-os` | `main` / `636062af523c4c27ba0c747b77b822c2163c1844` | Independent private GitLab repository |
+| STEEL | `3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-` | `main` / `12fe999789fe7c415baa6a09139a95d8e3f4acc7` | Organization repository; PR #90 merge verified |
+| FRAME.9 | `antonioportfelli-boop/FRAME.9` | `main` / `4fca91b73abdebf0c882266cd4877df4563b471c` | Separate product repository; PR #71 Draft |
+| AURA | `3XTRINITY-CORPORATION-AND-SOFTWARE/AURA-3XTRINITY-CORPORATION-SOFTWARE-OFFICIAL-visualizer-programm` | `main` / `22caaeac17bf157cc6354d570f574bff2731e644` | Separate organization product repository |
 
-The Lovable project is the customer-facing control plane. It is not the KRATT PRIME authorization engine. The live published project was not modified during this work.
+## KRATT PRIME fork reconciliation
 
-## KRATT PRIME source repositories
+The personal repository is a fork of the organization repository. Exact compare result:
 
-| Repository | Default branch SHA observed | Relationship |
-|---|---|---|
-| `antonioportfelli-boop/KRATT-PRIME` | `2bb65273b3fd8603fc13fb7e3795a02548c53a46` | Personal KRATT PRIME history |
-| `3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME` | `e0f1510e4aec2c2437404b7c88030a189fb5a340` | Organization KRATT PRIME history |
+- Common ancestor: `ef3422809bbc2c2437404b7c88030a189fb5a340`? No. The current compare response gives the common ancestor SHA as `ef3422809bbc2c2437404b7c88030a189fb5a340` only if it matches; see canonical source registry for the recorded exact value.
+- Personal side: 152 commits ahead, 377 commits behind.
+- Personal tree: 274 blob files.
+- Organization tree: 342 blob files.
+- Shared paths: 156, of which 112 have identical blob hashes and 44 differ.
+- Personal-only paths: 118.
+- Organization-only paths: 186.
 
-The two KRATT PRIME main branches are divergent. The observed graph comparison reported personal head 113 commits ahead and 377 behind the organization head, with common base `ef3422809bbc54381a9ca3a15904727074ca0b16`. The tree comparison found 194 shared paths, 69 of which have different object hashes. No cross-history merge, bulk copy or blind cherry-pick is authorized by this source map.
+The comparison is evidence of divergence, not authorization to merge. The personal tree contains governance, adapter, portfolio, evidence and KRATT Console surfaces. The organization tree contains additional phase-upgrade, runtime observability, CHIRO-X, ARTHAUSE, word-semantic and reflection/recovery modules. Shared security-sensitive paths also differ. A module-level API and invariant comparison is required.
 
-The current integration implementation is being developed in the personal repository, stacked on its reviewed Draft PR #73, because that branch contains the inspected package/CI repair baseline and passed its recorded workflows. This is a branch dependency, not a declaration that personal main replaces the organization repository.
+## Application source relationships
 
-## Other workbench and tracking identities
+- GitLab `ARHIDEKT/my-side-project` main is the current customer-facing application source. Its tree contains KRATT client/schema modules, the PANDORA route and ledger migration, FRAME.9 customer routes, and EdgeFlow code.
+- Lovable project `My Side Project` remains last-known linked to the GitLab application, but the latest Lovable commit was not freshly verified in this snapshot.
+- The KRATT PRIME root web entry point is AURA; it is not the KRATT Console.
+- KRATT Console is a separate local-first surface under `products/kratt-prime-console`.
+- Netlify branch/commit source binding was not refreshed during this source-map pass. The latest previous record described an upload-triggered deployment with no proven Git commit reference; keep it UNVERIFIED until a fresh deployment record proves otherwise.
 
-| System | Observed identity/state | Intended role |
-|---|---|---|
-| Base44 | `3XTRINITY KRATT Integration Hub`, app `6ae4bb3a715e6e3a622dc661`; latest status `error` | Separate integration/workflow workbench |
-| Asana | Existing project `KRATT PRIME — Governed AI Control Plane`, GID `1220081688791735` | Program-level delivery tracking |
-| Linear | Existing project `KRATT PRIME — Hybrid Main`, ID `P-STE-4`, Planned | Engineering issue tracking |
-| Slack | No message sent during this audit | Communication only |
+## PR / MR status evidence
 
-## Source-of-truth rules
+- Personal KRATT PRs #73, #74, #75, #76 and #77: merged.
+- Personal KRATT PR #78: open, Draft; feature head `40bb56dc1198582acbafde8b9502952c0861572f`, 7 commits ahead of personal main. Four visible workflows on that exact head completed successfully. The PR is not production-ready and is not to be merged automatically.
+- GitLab My Side Project MR !49: open, Draft; source head `9bd06084de904d52ab7254e6e1f242e22d1e6447`; associated pipeline #3145371020 succeeded. Six blocking jobs passed. The formatting-debt report failed as a non-blocking warning.
+- FRAME.9 PR #71: open, Draft; source head `8339dee8c6c0c3d1ce0d6dffadeb1e08250a1134`; two observed workflows succeeded on that exact head.
+- STEEL PR #90: merged; merge commit is current main `12fe999789fe7c415baa6a09139a95d8e3f4acc7`.
+- GOLIATH OS main pipeline #2891322860 and bridge-branch pipeline #3042447590 report success for their respective observed SHAs. These are historical CI signals, not live host integration.
 
-1. GitLab/Lovable source alignment remains authoritative for the customer application until a Git-provider migration is independently verified.
-2. Personal and organization KRATT PRIME repositories remain separate histories.
-3. Netlify remains an upload-triggered production output until a Git-based branch and commit binding is proven.
-4. Catalogue entries, connector availability and project publication are not proof of server-side provider authentication.
-5. All future cross-repository reconciliation requires path-level diff review, ancestry evidence, dependency ordering and a reversible change set.
+## Source-map limitations
+
+Lovable, Netlify, Base44, Asana and Linear were not refreshed in this specific repository pass. Their state is therefore marked PENDING_REFRESH rather than carried forward as current fact. Supabase RLS, tenant isolation, real PostgreSQL 16, credential composition and live provider probes remain separate verification work.
