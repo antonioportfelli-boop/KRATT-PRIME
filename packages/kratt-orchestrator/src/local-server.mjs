@@ -64,6 +64,7 @@ export function createLocalServer({
   verifyConnectionEvidence = null,
   jackbotFabric: injectedJackbotFabric = null,
   jackbotRuntime = null,
+  jackbotInformationApi = null,
   orchestrator: injectedOrchestrator = null,
 } = {}) {
   if (jackbotRuntime !== null &&
@@ -73,6 +74,9 @@ export function createLocalServer({
        typeof jackbotRuntime.start !== "function" ||
        typeof jackbotRuntime.stop !== "function")) {
     throw new TypeError("LOCAL_SERVER_JACKBOT_RUNTIME_CONTRACT_INVALID");
+  }
+  if (jackbotInformationApi !== null && typeof jackbotInformationApi.handle !== "function") {
+    throw new TypeError("LOCAL_SERVER_JACKBOT_INFORMATION_API_CONTRACT_INVALID");
   }
   if (host !== "127.0.0.1" && host !== "::1" && host !== "localhost") {
     throw new TypeError("LOCAL_SERVER_MUST_BIND_LOOPBACK");
@@ -119,6 +123,17 @@ export function createLocalServer({
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    const informationRoute = /^\/api\/jackbot\/(?:health|status|sources|events|changes|reports(?:\/[^/]+)?|analysis\/latest|findings|blockers|metrics|security\/findings)$/.test(url.pathname);
+    if (informationRoute) {
+      if (!jackbotInformationApi) return send(response, 503, { error: "JACKBOT_INFORMATION_API_NOT_CONFIGURED" });
+      const result = await jackbotInformationApi.handle({
+        method: request.method,
+        pathname: url.pathname,
+        searchParams: url.searchParams,
+        headers: request.headers,
+      });
+      return send(response, result.status, result.body);
+    }
     if (request.method === "GET" && url.pathname === "/api/health") {
       const fabric = jackbotFabric.snapshot();
       return send(response, 200, {
@@ -251,6 +266,7 @@ export function createLocalServer({
     jackbot,
     jackbotFabric,
     jackbotRuntime,
+    jackbotInformationApi,
     async listen() {
       await jackbotFabric.open();
       if (jackbotRuntime) await jackbotRuntime.open();

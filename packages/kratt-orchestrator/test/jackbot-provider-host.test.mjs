@@ -11,7 +11,7 @@ const STAMP = "2026-12-03T17:00:00.000Z";
 const SECRET_FREE_TOKEN = "mock-provider-token-not-real";
 const sha = value => createHash("sha256").update(value, "utf8").digest("hex");
 
-function fixture({ denyRead = false } = {}) {
+function fixture({ denyRead = false, eventStore = null } = {}) {
   const fabricStore = createInMemoryJackbotFabricStore();
   const runtimeStore = createMemoryStore();
   const calls = {
@@ -196,6 +196,7 @@ function fixture({ denyRead = false } = {}) {
     principalRef: "jackbot-service-principal",
     workerId: "jackbot-provider-worker",
     providerDependencies,
+    eventStore,
     createVerificationEvidence: probe => ({
       verifierId: "trusted-jackbot-host",
       evidenceRef: probe.evidenceRef,
@@ -222,7 +223,7 @@ function fixture({ denyRead = false } = {}) {
     now: () => new Date(STAMP),
     intervalMs: 60_000,
   });
-  return { host, calls, fabricStore, runtimeStore, outboxStore };
+  return { host, calls, fabricStore, runtimeStore, outboxStore, eventStore };
 }
 
 test("PostgreSQL provider host composes request-bound GET reads, fabric verification and signed STEEL ACK", async () => {
@@ -345,4 +346,26 @@ test("provider identity mismatch blocks fabric promotion and all downstream deli
   assert.equal(summary.status, "DEGRADED");
   assert.equal(summary.delivered, 0);
   assert.equal(broken.fabric.snapshot().summary.verifiedReadConnections, 0);
+});
+
+
+test("provider host persists normalized metadata events before durable delivery ACK", async () => {
+  const persisted = [];
+  let opened = false;
+  const eventStore = {
+    async open() { opened = true; },
+    async append(event) { persisted.push(event); return { status: "OK", duplicate: false }; },
+  };
+  const { host, calls } = fixture({ eventStore });
+  await host.open();
+  const summary = await host.runOnce();
+
+  assert.equal(opened, true);
+  assert.equal(summary.status, "OK");
+  assert.equal(persisted.length, 11);
+  assert.equal(persisted.every(event => event.schemaVersion === "jackbot-event/v1"), true);
+  assert.equal(persisted.every(event => event.classification === "PRIVATE_METADATA"), true);
+  assert.equal(persisted.every(event => event.payloadDigest.startsWith("sha256:") && event.evidenceRef.startsWith("evidence:")), true);
+  assert.equal(persisted.every(event => event.sourceUrl.startsWith("https://")), true);
+  assert.equal(calls.steel.length, persisted.length);
 });

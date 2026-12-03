@@ -191,6 +191,7 @@ export function createJackbotPostgresProviderHost({
   verifyReadEvidence,
   verifyProviderIdentity,
   readResultResolver = null,
+  eventStore = null,
   steelDeliveryTransport = null,
   steelEndpoint = null,
   steelSharedSecret = null,
@@ -220,6 +221,9 @@ export function createJackbotPostgresProviderHost({
       ? input => providerDependencies.resultStore.getReadResult(input)
       : null);
   if (typeof resultResolver !== "function") throw new TypeError("JACKBOT_HOST_READ_RESULT_RESOLVER_REQUIRED");
+  if (eventStore !== null && (typeof eventStore.open !== "function" || typeof eventStore.append !== "function")) {
+    throw new TypeError("JACKBOT_HOST_EVENT_STORE_CONTRACT_REQUIRED");
+  }
 
   const outbox = outboxStore ?? createPostgresOutboxStore(pool, { clock: () => new Date(isoNow(now)) });
   for (const method of ["reserveAuthorizedIntent", "verifyOutboxIntent", "claimOutboxById", "finishOutbox", "retryOutbox"]) {
@@ -547,19 +551,56 @@ export function createJackbotPostgresProviderHost({
     });
   }
 
+  const providerDeliverySink = deliveryTransport.deliverySink;
+  const deliverySink = eventStore ? Object.freeze({
+    async publish(message) {
+      const sourceMatch = typeof message?.sourceRef === "string"
+        ? message.sourceRef.match(/^(github|gitlab):(.+)$/)
+        : null;
+      if (!sourceMatch) throw new TypeError("JACKBOT_EVENT_SOURCE_REF_INVALID");
+      const observedAt = isoNow(now);
+      const provider = sourceMatch[1];
+      const sourceId = sourceMatch[2];
+      await eventStore.append({
+        schemaVersion: "jackbot-event/v1",
+        eventId: message.event.eventId,
+        provider,
+        sourceId,
+        repositoryId: sourceId,
+        eventType: message.event.eventType,
+        occurredAt: message.event.occurredAt,
+        observedAt,
+        receivedAt: observedAt,
+        correlationId: message.event.correlationId,
+        actorRef: null,
+        resourceRef: "event:" + message.event.eventId,
+        payloadDigest: message.event.payloadDigest,
+        evidenceRef: message.event.evidenceRef,
+        sourceUrl: (provider === "github" ? "https://github.com/" : "https://gitlab.com/") + sourceId,
+        classification: "PRIVATE_METADATA",
+      });
+      return providerDeliverySink.publish(message);
+    },
+  }) : providerDeliverySink;
+
   const runtime = createJackbotRuntime({
     fabric,
     store: runtimeStore,
     pollBinding,
-    deliverySink: deliveryTransport.deliverySink,
+    deliverySink,
     verifyDeliveryEvidence: deliveryTransport.verifyDeliveryEvidence,
     now,
     intervalMs,
     maxEventsPerPoll,
   });
 
+  async function open() {
+    if (eventStore) await eventStore.open();
+    return runtime.open();
+  }
+
   return Object.freeze({
-    open: runtime.open,
+    open,
     snapshot: runtime.snapshot,
     runOnce: runtime.runOnce,
     start: runtime.start,

@@ -36,6 +36,9 @@ test("JACKBOT fabric seeds verified resource identities as unverified runtime co
   assert.equal(snapshot.externalWrites, false);
   assert.equal(snapshot.connections.flatMap(item => item.targets).some(item =>
     item.targetRef.includes("KRATT-PRIME")), true);
+  const steelTarget = snapshot.connections.find(item => item.connectionId === "github-main").targets.find(item => item.targetRef.includes("STEEL-3XTRINITY"));
+  assert.equal(steelTarget.targetRef, "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-");
+  assert.equal(steelTarget.visibility, "public");
   assert.equal(JSON.stringify(snapshot).includes("token"), false);
 });
 

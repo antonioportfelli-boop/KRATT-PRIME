@@ -178,7 +178,7 @@ const DEFAULT_CONNECTIONS = Object.freeze([
     targets: [
       { targetRef: "github:antonioportfelli-boop/KRATT-PRIME", kind: "repository", defaultBranch: "main", visibility: "public" },
       { targetRef: "github:antonioportfelli-boop/FRAME.9", kind: "repository", defaultBranch: "main", visibility: "public" },
-      { targetRef: "github:antonioportfelli-boop/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-", kind: "repository", defaultBranch: "main", visibility: "private" },
+      { targetRef: "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-", kind: "repository", defaultBranch: "main", visibility: "public" },
     ],
   },
   {
