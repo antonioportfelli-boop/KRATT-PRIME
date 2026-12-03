@@ -217,6 +217,7 @@ export function collectLinuxDiagnostics(options = {}) {
     schemaVersion: LINUX_OPERATIONS_VERSION,
     state: "COLLECTED_READ_ONLY",
     platform,
+    collectedAt: new Date().toISOString(),
     osRelease: readOsRelease(options.readFileSync),
     packageManagers: Object.freeze(packageManagers),
     editors: Object.freeze(editors),
