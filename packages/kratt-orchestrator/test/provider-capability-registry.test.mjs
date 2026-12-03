@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { INTEGRATION_STATES } from "../../kratt-core/src/integration-registry.mjs";
 import {
   listProviderCapabilityRecords,
   resolveProviderCapability,
@@ -74,19 +75,48 @@ test("supported GET capability resolution never asserts live authentication", ()
     capabilityId: "github.repository.read",
   });
   assert.equal(result.allowed, true);
-  assert.equal(result.connectionStatus, "CONFIGURED_UNVERIFIED");
+  assert.equal(result.state, "DISCOVERED");
+  assert.equal(result.connectionStatus, "DISCOVERED");
   assert.equal(result.liveVerified, false);
   assert.equal(getProviderCapabilityRegistrySourceRevision(), "8d49c5c3bc79bb3c77539c15430aa0ec565c5006");
 });
 
-test("Lovable remains explicitly unconnected until an actual runtime adapter exists", () => {
-  const lovable = listProviderCapabilityRecords().find((item) => item.providerId === "lovable");
-  assert.equal(lovable.connectionStatus, "NOT_CONNECTED");
+test("source-only status never promotes stale catalogue evidence to a live lifecycle state", () => {
+  const providers = listProviderCapabilityRecords();
+  const byId = id => providers.find(item => item.providerId === id);
+
+  for (const provider of providers) {
+    assert.ok(INTEGRATION_STATES.includes(provider.state), provider.providerId + " state must use canonical lifecycle");
+    assert.equal(provider.connectionStatus, provider.state);
+  }
+
+  const lovable = byId("lovable");
+  assert.equal(lovable.catalogState, "CONNECTED_UNVERIFIED");
+  assert.equal(lovable.state, "UNKNOWN");
   assert.equal(lovable.adapters.length, 0);
   assert.equal(lovable.capabilities.length, 0);
-  const tinyfish = listProviderCapabilityRecords().find((item) => item.providerId === "tinyfish");
-  assert.equal(tinyfish.connectionStatus, "DEGRADED");
-  const gitlab = listProviderCapabilityRecords().find((item) => item.providerId === "gitlab");
-  assert.equal(gitlab.connectionStatus, "CONFIGURED_UNVERIFIED");
-  assert.equal(gitlab.adapters.some((item) => item.transportId === "https-rest"), true);
+
+  const tinyfish = byId("tinyfish");
+  assert.equal(tinyfish.state, "BLOCKED");
+  const gitlab = byId("gitlab");
+  assert.equal(gitlab.catalogState, "CONNECTED_UNVERIFIED");
+  assert.equal(gitlab.state, "DISCOVERED");
+  assert.equal(gitlab.adapters.some(item => item.transportId === "https-rest"), true);
+  assert.equal(byId("base44").catalogState, "ERROR");
+  assert.equal(byId("base44").state, "UNKNOWN");
+});
+
+test("the shared lifecycle defines every governed integration state", () => {
+  assert.deepEqual(INTEGRATION_STATES, [
+    "DISCOVERED",
+    "AUTHENTICATED",
+    "CONNECTED_UNVERIFIED",
+    "VERIFIED_READ_ONLY",
+    "WRITE_PENDING_APPROVAL",
+    "WRITE_ENABLED",
+    "DISABLED",
+    "BLOCKED",
+    "ERROR",
+    "UNKNOWN",
+  ]);
 });
