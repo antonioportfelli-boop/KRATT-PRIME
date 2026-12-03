@@ -209,7 +209,7 @@ test("adapter promotion failure cannot expose a read capability", async () => {
   assert.equal(calls.fetch.length, 1);
 });
 
-test("unknown providers and unregistered capabilities fail closed", async () => {
+test("capability registry is consulted before executeRead and unregistered capabilities fail closed", async () => {
   const { bridge, calls } = setup();
   assert.equal((await bridge.read({ providerId: "tinyfish", capability: "tinyfish.search.read" })).status, "NOT_FOUND");
   const connected = await bridge.connect("netlify", input(task("netlify", "netlify.identity.read", "provider-account", "self", "netlify-probe"), "netlify-probe"));
@@ -220,6 +220,6 @@ test("unknown providers and unregistered capabilities fail closed", async () => 
     input: input(task("netlify", "netlify.site.write", "netlify-site", "kratt-fabric", "netlify-write"), "netlify-write"),
   });
   assert.equal(result.status, "DENY");
-  assert.equal(result.reason, "READ_CAPABILITY_NOT_GRANTED");
+  assert.equal(result.reason, "CAPABILITY_UNKNOWN");
   assert.equal(calls.fetch.length, 1);
 });

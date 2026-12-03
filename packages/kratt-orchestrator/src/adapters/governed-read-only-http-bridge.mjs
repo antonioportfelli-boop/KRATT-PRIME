@@ -2,6 +2,7 @@ import {
   createReadOnlyHttpProviderAdapters,
   getReadOnlyHttpProviderSpecs,
 } from "./read-only-http-adapters.mjs";
+import { resolveProviderCapability } from "./provider-capability-registry.mjs";
 
 const safeCode = (value) =>
   typeof value === "string" && /^[A-Z0-9_:-]{1,96}$/.test(value)
@@ -173,6 +174,15 @@ export function registerGovernedReadOnlyHttpAdapters({
   async function read({ providerId, capability, input, correlationId } = {}) {
     const spec = specs.find((item) => item.providerId === providerId);
     if (!spec) return Object.freeze({ status: "NOT_FOUND", reason: "HTTP_PROVIDER_UNKNOWN" });
+    const resolution = resolveProviderCapability({
+      providerId,
+      adapterId: spec.adapterId,
+      capabilityId: capability,
+      permissionLevel: "READ",
+    });
+    if (!resolution.allowed) {
+      return Object.freeze({ status: "DENY", reason: resolution.code });
+    }
     return orchestrator.executeRead({
       adapterId: spec.adapterId,
       capability,
