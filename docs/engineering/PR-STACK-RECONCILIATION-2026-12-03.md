@@ -31,9 +31,14 @@ The successor restores missing 5x runtime modules and contract tests without for
 - isolated Linux diagnostics failures,
 - explicit Node 22 tests for the 5x runtime.
 
-## Merge safety
+## Merge safety and final successor state
 
-PR #12 remains historical until a successor PR is created and its exact-head checks pass. No merge, automatic merge, main write, force-push, production deployment, role change or secret operation is performed by this remediation. After a verified successor is available, the stale PR #12 can be closed as superseded while retaining its history.
+- PR #12 was closed on 2026-12-03T22:05:04Z by the repository owner's GitHub account as superseded; `merged=false`. Its branch and commit history remain intact.
+- Successor PR #91 is OPEN / DRAFT / UNMERGED, targets `main`, is reported `mergeable=true`, and at the time of this refresh has exact head `bbdcaa673d5e73fcedbcfc609117e48afd60a590`.
+- PR #91 exact-head checks pass: Node 22 CI, KRATT PRIME CI, 5x Runtime v3, Linux Operations, GOLIATH Rust, hardening, and performance. Core contract suite: 553 passed / 0 failed. 5x Runtime suite: 416 passed / 0 failed. Rust: 11 passed / 0 failed.
+- GOLIATH numeric hardening and PrimeStore verified journal-tail recovery were added to this successor after the initial reconciliation; regression tests pass at the refreshed head.
+- A separate duplicate recovery PR #90 was created during parallel reconciliation and is closed as superseded by this more complete PR #91. It was not merged.
+- No merge, automatic merge, main write, force-push, production deployment, role change or secret operation was performed by this remediation.
 
 
 ## Additional recovery corrections — 2026-12-03
