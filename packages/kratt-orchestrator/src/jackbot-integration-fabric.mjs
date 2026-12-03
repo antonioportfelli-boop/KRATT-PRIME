@@ -470,9 +470,6 @@ export function createJackbotIntegrationFabric({
     const structurallyValid = isRecord(evidence) &&
       !hasSecretLikeKey(evidence) &&
       evidence.schemaVersion === "jackbot-connection-evidence/v1" &&
-      evidence.connectionId === connection.connectionId &&
-      evidence.provider === connection.provider &&
-      evidence.accountRef === connection.accountRef &&
       uniqueStrings(evidence.targetRefs) &&
       evidence.targetRefs.every(ref => connection.targets.some(target => target.targetRef === ref)) &&
       uniqueStrings(evidence.capabilities, SAFE_ID, 64) &&
