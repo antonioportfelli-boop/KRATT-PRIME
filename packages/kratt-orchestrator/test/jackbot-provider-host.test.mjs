@@ -128,7 +128,9 @@ function fixture({ denyRead = false } = {}) {
       assert.equal(init.redirect, "error");
       let data;
       if (address.pathname.endsWith("/user")) {
-        data = { id: 1, login: "jackbot-host" };
+        data = address.hostname === "api.github.com"
+          ? { id: 1, login: "antonioportfelli-boop" }
+          : { id: 1, username: "ARHIDEKT" };
       } else if (/\/repos\/[^/]+\/[^/]+\/branches$/.test(address.pathname)) {
         const name = address.pathname.includes("FRAME.9") ? "main" : "main";
         data = [{
