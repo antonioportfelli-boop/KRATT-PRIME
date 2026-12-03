@@ -71,3 +71,32 @@ The account connector was able to retrieve project metadata, branches, commits, 
 The PR #89 feature branch adds all eleven GitLab projects and one source-specific read binding per project. The adapter resolves the numeric project ID for GitLab API endpoints while preserving namespace/path for canonical identity and source URLs. All provider writes remain empty.
 
 The current branch remains a controlled Draft PR. This inventory does not activate the sources: they remain `DISCOVERED` / `WAITING_FOR_CONNECTION_VERIFICATION` until the JACKBOT host independently verifies provider identity, scopes and evidence.
+
+
+## Issues, releases and pipeline job-level spot checks
+
+The connected GitLab account returned no releases for all 11 owned projects in the first page of each release listing. Open-issue totals returned by the project API:
+
+| Project ID | Open issues |
+|---:|---:|
+| 86875467 | 26 |
+| 86546326 | 1 |
+| 86121543 | 0 |
+| 85678631 | 1 |
+| 82516839 | 0 |
+| 82516725 | 0 |
+| 82516401 | 0 |
+| 82142682 | 0 |
+| 81627837 | 3 |
+| 81619867 | 0 |
+| 80718519 | 0 |
+| **Total** | **31** |
+
+Pipeline job inspection on representative failed/manual runs:
+
+- Project 85678631, pipeline 3147977413: `quality_baseline` failed (blocking); `format_debt_report` failed but is `allow_failure`; `build_smoke` skipped; `frame9_postgres16_rls`, `contracts_unit`, `kratt_unit`, `repo_governance` passed.
+- Project 82516401, pipeline 2695385976: `test` failed; `install` and `docker-build` passed; `deploy-staging` skipped.
+- Project 81627837, pipeline 2895034040: `test`, `repository_control_plane`, `docker-build`, and `install` passed; `deploy-staging` is manual, explaining the overall manual pipeline state.
+- Project 80718519, pipeline 2415610963: the `test` job failed on the feature branch. This is historical feature-branch evidence and not a current `master` pipeline.
+
+These are connector-account snapshots of current visible data; issue/release and pipeline-job reads have not yet been performed by JACKBOT's own provider runtime.
