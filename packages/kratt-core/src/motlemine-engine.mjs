@@ -105,7 +105,7 @@ export function createMotlemineEngine({verifyEvidence,minIndependentSources=2,ma
    const assessments=claim.assessments.filter(a=>trustedEvidence.has(a.evidence_id));
    const supportIds=assessments.filter(a=>a.stance==="SUPPORTS").map(a=>a.evidence_id);
    const refuteIds=assessments.filter(a=>a.stance==="REFUTES").map(a=>a.evidence_id);
-   const sourceKey=e=>e.source.source_type+":"+e.source.source_id;
+   const sourceKey=e=>JSON.stringify([e.source.source_type,e.source.source_id]);
    const supportSources=new Set(supportIds.map(eid=>sourceKey(trustedEvidence.get(eid))));
    const refuteSources=new Set(refuteIds.map(eid=>sourceKey(trustedEvidence.get(eid))));
    const overlap=new Set([...supportSources].filter(source=>refuteSources.has(source)));
