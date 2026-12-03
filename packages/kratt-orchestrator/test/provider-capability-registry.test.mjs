@@ -96,10 +96,14 @@ test("source-only status never promotes stale catalogue evidence to a live lifec
   assert.equal(lovable.adapters.length, 0);
   assert.equal(lovable.capabilities.length, 0);
 
+  const github = byId("github");
+  assert.equal(github.catalogState, "CONNECTED_UNVERIFIED");
+  assert.equal(github.state, "DISCOVERED");
+
   const tinyfish = byId("tinyfish");
   assert.equal(tinyfish.state, "BLOCKED");
   const gitlab = byId("gitlab");
-  assert.equal(gitlab.catalogState, "CONNECTED_UNVERIFIED");
+  assert.equal(gitlab.catalogState, "DISCOVERED");
   assert.equal(gitlab.state, "DISCOVERED");
   assert.equal(gitlab.adapters.some(item => item.transportId === "https-rest"), true);
   assert.equal(byId("base44").catalogState, "ERROR");
