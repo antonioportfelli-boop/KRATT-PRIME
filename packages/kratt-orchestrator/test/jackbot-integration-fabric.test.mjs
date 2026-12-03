@@ -1,0 +1,188 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createInMemoryJackbotFabricStore,
+  createJackbotIntegrationFabric,
+} from "../src/jackbot-integration-fabric.mjs";
+
+const stamp = "2026-12-03T15:00:00.000Z";
+const githubEvidence = {
+  schemaVersion: "jackbot-connection-evidence/v1",
+  connectionId: "github-main",
+  provider: "github",
+  accountRef: "github-account:antonioportfelli-boop",
+  targetRefs: ["github:antonioportfelli-boop/KRATT-PRIME"],
+  capabilities: ["github.identity.read", "github.repository.read"],
+  observedAt: stamp,
+  expiresAt: "2026-12-03T15:10:00.000Z",
+  evidenceRef: "evidence:github-probe-1",
+  adapterVersion: "1.0.0",
+  transport: "HTTPS_GET",
+};
+
+test("JACKBOT fabric seeds verified resource identities as unverified runtime connections", async () => {
+  const store = createInMemoryJackbotFabricStore();
+  const fabric = createJackbotIntegrationFabric({ store, now: () => stamp });
+  const snapshot = await fabric.open();
+
+  assert.equal(snapshot.mode, "READ_ONLY_REGISTRY");
+  assert.equal(snapshot.connections.length, 2);
+  assert.equal(snapshot.bindings.length, 4);
+  assert.equal(snapshot.connections.find(item => item.connectionId === "github-main").state, "DISCOVERED");
+  assert.equal(snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt").state, "DISCOVERED");
+  assert.equal(snapshot.summary.verifiedReadConnections, 0);
+  assert.ok(snapshot.bindings.every(item => item.readiness === "WAITING_FOR_CONNECTION_VERIFICATION"));
+  assert.equal(snapshot.externalConnections, false);
+  assert.equal(snapshot.externalWrites, false);
+  assert.equal(snapshot.connections.flatMap(item => item.targets).some(item =>
+    item.targetRef.includes("KRATT-PRIME")), true);
+  assert.equal(JSON.stringify(snapshot).includes("token"), false);
+});
+
+test("JACKBOT fabric survives a new instance when backed by an append-only host store", async () => {
+  const store = createInMemoryJackbotFabricStore();
+  const first = createJackbotIntegrationFabric({ store, now: () => stamp });
+  await first.open();
+  const result = await first.createBinding({
+    bindingId: "github-kratt-to-jackbot-v2",
+    connectionId: "github-main",
+    sourceRef: "github:antonioportfelli-boop/KRATT-PRIME",
+    targetRef: "jackbot:integration-events",
+    eventTypes: ["scm.commit.created"],
+    transport: "POLL",
+    cursorStrategy: "provider_updated_at+immutable_id",
+    correlationKey: "provider+target+event_id",
+    dedupeKey: "provider+target+event_id+event_type",
+    schemaVersion: "kratt-scm-event/v1",
+    deliveryMode: "AT_LEAST_ONCE",
+    pollIntervalMs: 30_000,
+    requiredScopes: ["github.repository.read"],
+  });
+  assert.equal(result.status, "OK");
+
+  const second = createJackbotIntegrationFabric({ store, now: () => stamp });
+  const restored = await second.open();
+  assert.equal(restored.revision, 2);
+  assert.equal(restored.bindings.some(item => item.bindingId === "github-kratt-to-jackbot-v2"), true);
+});
+
+test("JACKBOT cannot store token material or grant write capabilities in connector records", async () => {
+  const fabric = createJackbotIntegrationFabric({
+    store: createInMemoryJackbotFabricStore(),
+    now: () => stamp,
+  });
+  await fabric.open();
+  const secretAttempt = await fabric.registerConnection({
+    connectionId: "new-github",
+    provider: "github",
+    accountRef: "github-account:test",
+    displayName: "Test",
+    apiOrigin: "https://api.github.com",
+    state: "DISCOVERED",
+    readCapabilities: ["github.repository.read"],
+    writeCapabilities: [],
+    targets: [{ targetRef: "github:test/project", kind: "repository", defaultBranch: "main", visibility: "private" }],
+    accessToken: "not-allowed",
+  });
+  assert.equal(secretAttempt.status, "DENY");
+
+  const writeAttempt = await fabric.registerConnection({
+    connectionId: "new-github",
+    provider: "github",
+    accountRef: "github-account:test",
+    displayName: "Test",
+    apiOrigin: "https://api.github.com",
+    state: "DISCOVERED",
+    readCapabilities: ["github.repository.read"],
+    writeCapabilities: ["github.repository.write"],
+    targets: [{ targetRef: "github:test/project", kind: "repository", defaultBranch: "main", visibility: "private" }],
+  });
+  assert.equal(writeAttempt.status, "DENY");
+});
+
+test("connection promotion requires independent verifier evidence, not caller booleans", async () => {
+  let clock = stamp;
+  const fabric = createJackbotIntegrationFabric({
+    store: createInMemoryJackbotFabricStore(),
+    now: () => clock,
+    verifyConnectionEvidence: async (evidence, binding) =>
+      evidence.evidenceRef === "evidence:github-probe-1" &&
+      binding.connectionId === evidence.connectionId &&
+      binding.writeCapabilities.length === 0,
+  });
+  await fabric.open();
+
+  const forged = await fabric.recordProbe({
+    connectionId: "github-main",
+    evidence: { ...githubEvidence, verified: true },
+  });
+  assert.equal(forged.status, "DENY");
+
+  const accepted = await fabric.recordProbe({
+    connectionId: "github-main",
+    evidence: githubEvidence,
+  });
+  assert.equal(accepted.status, "OK");
+
+  const current = fabric.snapshot();
+  const connection = current.connections.find(item => item.connectionId === "github-main");
+  assert.equal(connection.state, "VERIFIED_READ_ONLY");
+  assert.equal(connection.readReady, true);
+  assert.equal(connection.writeReady, false);
+
+  clock = "2026-12-03T15:11:00.000Z";
+  const stale = fabric.snapshot().connections.find(item => item.connectionId === "github-main");
+  assert.equal(stale.health, "STALE");
+  assert.equal(stale.readReady, false);
+});
+
+test("probe is unavailable until the host injects a governed provider probe", async () => {
+  const fabric = createJackbotIntegrationFabric({
+    store: createInMemoryJackbotFabricStore(),
+    now: () => stamp,
+  });
+  await fabric.open();
+  const result = await fabric.probe("github-main");
+  assert.equal(result.status, "UNAVAILABLE");
+  assert.equal(result.reason, "HOST_PROVIDER_PROBE_NOT_CONFIGURED");
+});
+
+test("ACK outcomes require durable evidence and delivery attempts are idempotent", async () => {
+  const fabric = createJackbotIntegrationFabric({
+    store: createInMemoryJackbotFabricStore(),
+    now: () => stamp,
+  });
+  await fabric.open();
+
+  const missingEvidence = await fabric.recordDelivery({
+    bindingId: "github-kratt-to-jackbot",
+    eventId: "workflow-123",
+    correlationId: "corr-123",
+    payloadDigest: "sha256:" + "a".repeat(64),
+    attempt: 1,
+    outcome: "ACKED",
+  });
+  assert.equal(missingEvidence.status, "DENY");
+
+  const recorded = await fabric.recordDelivery({
+    bindingId: "github-kratt-to-jackbot",
+    eventId: "workflow-123",
+    correlationId: "corr-123",
+    payloadDigest: "sha256:" + "a".repeat(64),
+    attempt: 1,
+    outcome: "ACKED",
+    evidenceRef: "evidence:delivery-123",
+  });
+  assert.equal(recorded.status, "OK");
+
+  const replay = await fabric.recordDelivery({
+    bindingId: "github-kratt-to-jackbot",
+    eventId: "workflow-123",
+    correlationId: "corr-123",
+    payloadDigest: "sha256:" + "a".repeat(64),
+    attempt: 1,
+    outcome: "ACKED",
+    evidenceRef: "evidence:delivery-123",
+  });
+  assert.equal(replay.duplicate, true);
+});
