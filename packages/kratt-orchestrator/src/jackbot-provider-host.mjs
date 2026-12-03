@@ -115,7 +115,7 @@ function tupleAfter(left, right) {
 
 function readCursor(cursor) {
   if (cursor == null || cursor === "") return { version: 1, watermarks: {} };
-  if (typeof cursor !== "string" || cursor.length > 512 || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+  if (typeof cursor !== "string" || cursor.length > 2048 || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
     throw new TypeError("JACKBOT_PROVIDER_CURSOR_INVALID");
   }
   let value;
@@ -137,7 +137,7 @@ function readCursor(cursor) {
 
 function writeCursor(value) {
   const encoded = Buffer.from(canonical(value), "utf8").toString("base64url");
-  if (encoded.length > 512) throw new TypeError("JACKBOT_PROVIDER_CURSOR_TOO_LARGE");
+  if (encoded.length > 2048) throw new TypeError("JACKBOT_PROVIDER_CURSOR_TOO_LARGE");
   return encoded;
 }
 
