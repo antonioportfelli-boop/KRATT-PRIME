@@ -1,9 +1,16 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { PrimeStore } from "../../kratt-core/src/prime-store.mjs";
+import { segmentKnowledge } from "../../kratt-core/src/knowledge-segmentation.mjs";
 import { createOrchestrator } from "./orchestrator.mjs";
 import { createJackbotLoop } from "./jackbot-loop.mjs";
-import { segmentKnowledge } from "../../kratt-core/src/knowledge-segmentation.mjs";
+import {
+  createInMemoryJackbotFabricStore,
+  createJackbotIntegrationFabric,
+} from "./jackbot-integration-fabric.mjs";
 
 const UI_ROOT = fileURLToPath(new URL("../../../products/kratt-prime-console/", import.meta.url));
 const MIME = {
@@ -41,7 +48,21 @@ async function readJson(request, limit = 8192) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-export function createLocalServer({ port = 4174, host = "127.0.0.1" } = {}) {
+/**
+ * Loopback-only local KRATT console.
+ *
+ * Runtime provider credentials/probes are injected by a trusted host. The local
+ * default only loads the declarative integration fabric and never creates
+ * external connections or writes. Direct CLI startup persists the fabric using
+ * PrimeStore; tests and previews may inject an isolated store.
+ */
+export function createLocalServer({
+  port = 4174,
+  host = "127.0.0.1",
+  jackbotFabricStore = createInMemoryJackbotFabricStore(),
+  probeConnection = null,
+  verifyConnectionEvidence = null,
+} = {}) {
   if (host !== "127.0.0.1" && host !== "::1" && host !== "localhost") {
     throw new TypeError("LOCAL_SERVER_MUST_BIND_LOOPBACK");
   }
@@ -68,9 +89,16 @@ export function createLocalServer({ port = 4174, host = "127.0.0.1" } = {}) {
   const jackbotStart = jackbot.start();
   if (jackbotStart.status !== "OK") throw new Error("JACKBOT_START_FAILED");
 
+  const jackbotFabric = createJackbotIntegrationFabric({
+    store: jackbotFabricStore,
+    probeConnection,
+    verifyConnectionEvidence,
+  });
+
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     if (request.method === "GET" && url.pathname === "/api/health") {
+      const fabric = jackbotFabric.snapshot();
       return send(response, 200, {
         status: "ok",
         mode: "local-development",
@@ -78,10 +106,33 @@ export function createLocalServer({ port = 4174, host = "127.0.0.1" } = {}) {
         externalConnections: false,
         externalWrites: false,
         jackbot: jackbot.snapshot().status,
+        integrationFabric: {
+          status: fabric.status,
+          connections: fabric.summary.connections,
+          verifiedReadConnections: fabric.summary.verifiedReadConnections,
+          bindings: fabric.summary.bindings,
+          readyBindings: fabric.summary.readyBindings,
+        },
       });
     }
     if (request.method === "GET" && url.pathname === "/api/jackbot") {
-      return send(response, 200, jackbot.snapshot());
+      return send(response, 200, {
+        ...jackbot.snapshot(),
+        integrationFabric: jackbotFabric.snapshot(),
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/api/jackbot/fabric") {
+      return send(response, 200, jackbotFabric.snapshot());
+    }
+    if (request.method === "GET" && url.pathname === "/api/jackbot/connections") {
+      return send(response, 200, {
+        connections: jackbotFabric.snapshot().connections,
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/api/jackbot/bindings") {
+      return send(response, 200, {
+        bindings: jackbotFabric.snapshot().bindings,
+      });
     }
     if (request.method === "GET" && url.pathname === "/api/state") {
       return send(response, 200, orchestrator.snapshot());
@@ -155,7 +206,9 @@ export function createLocalServer({ port = 4174, host = "127.0.0.1" } = {}) {
     server,
     orchestrator,
     jackbot,
-    listen() {
+    jackbotFabric,
+    async listen() {
+      await jackbotFabric.open();
       return new Promise((resolve, reject) => {
         server.once("error", reject);
         server.listen(port, host, () => {
@@ -177,12 +230,18 @@ export function createLocalServer({ port = 4174, host = "127.0.0.1" } = {}) {
 const invokedPath = process.argv[1] ? pathToFileURL(process.argv[1]).href : null;
 if (invokedPath === import.meta.url) {
   const port = Number(process.env.KRATT_PORT ?? 4174);
-  const app = createLocalServer({ port });
+  const storePath = process.env.KRATT_JACKBOT_FABRIC_STORE_PATH ??
+    join(homedir(), ".kratt-prime", "jackbot-fabric.journal");
+  const app = createLocalServer({
+    port,
+    jackbotFabricStore: new PrimeStore({ path: storePath }),
+  });
   app.listen().then(address => {
-    process.stdout.write(`KRATT PRIME local console listening on http://127.0.0.1:${address.port}\n`);
-    process.stdout.write("Local development only · no external connectors · no external writes\n");
+    process.stdout.write("KRATT PRIME local console listening on http://127.0.0.1:" + address.port + "\n");
+    process.stdout.write("JACKBOT fabric journal: " + storePath + "\n");
+    process.stdout.write("Provider probes require a trusted host connector · external writes disabled\n");
   }).catch(error => {
-    process.stderr.write(`KRATT local server failed: ${error.message}\n`);
+    process.stderr.write("KRATT local server failed: " + error.message + "\n");
     process.exitCode = 1;
   });
 }
