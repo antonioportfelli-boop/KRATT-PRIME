@@ -139,6 +139,7 @@ test("local server wires an injected JACKBOT provider host through its fabric an
     port: 0,
     host: "127.0.0.1",
     jackbotProviderHost: providerHost,
+    authorizeRuntimeControl: async () => true,
   });
   const address = await app.listen();
   const origin = `http://127.0.0.1:${address.port}`;
