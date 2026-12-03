@@ -99,7 +99,7 @@ export function createSecurityTelemetry({ sink = () => {}, now = () => new Date(
     try {
       if (!event || typeof event !== "object" || Array.isArray(event) ||
           ![Object.prototype, null].includes(Object.getPrototypeOf(event))) return false;
-      const allowedFields = new Set(["name", "correlationId", "component", "outcome", "reason", "durationMs"]);
+      const allowedFields = new Set(["name", "correlationId", "component", "outcome", "reason", "durationMs", "durableReceipt"]);
       const fields = Reflect.ownKeys(event);
       if (fields.some(key => typeof key !== "string" || !allowedFields.has(key))) return false;
       if (fields.some(key => {
@@ -109,6 +109,8 @@ export function createSecurityTelemetry({ sink = () => {}, now = () => new Date(
       if (!["name", "correlationId", "outcome", "reason"].every(key => Object.hasOwn(event, key)) ||
           !EVENT_TYPES.has(event.name) || !ID.test(event.correlationId ?? "") ||
           !OUTCOMES.has(event.outcome) || !SAFE_REASONS.test(event.reason ?? "")) return false;
+      if (["dispatch.completed", "operation.durable_completed"].includes(event.name) &&
+          (typeof event.durableReceipt !== "string" || !/^sha256:[0-9a-f]{64}$/.test(event.durableReceipt))) return false;
       let timestamp;
       try { timestamp = now(); } catch { return false; }
       if (typeof timestamp !== "string" || !Number.isFinite(Date.parse(timestamp))) return false;
@@ -117,6 +119,7 @@ export function createSecurityTelemetry({ sink = () => {}, now = () => new Date(
         eventId: randomUUID(), timestamp, name: event.name, correlationId: event.correlationId,
         component: safeComponent(event.component ?? "kratt"), outcome: event.outcome,
         reason: event.reason, durationMs: event.durationMs === undefined ? null : clampDuration(event.durationMs),
+        durableReceipt: event.durableReceipt ?? null,
       });
       if (ringSize < EVENT_CAPACITY) {
         ring[(ringStart + ringSize) % EVENT_CAPACITY] = safeEvent;
