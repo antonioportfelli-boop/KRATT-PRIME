@@ -100,3 +100,77 @@ test("sealed report structure cannot be mutated after digest creation",()=>{
  assert.equal(Object.isFrozen(r.claims[0]),true);
  assert.equal(Object.isFrozen(r.claims[0].support_evidence_ids),true);
 });
+
+test("a self-referential claim is the only member of its cycle",()=>{
+ const r=engine.analyze({analysis_id:"analysis-self-cycle",evidence:[],claims:[
+  claim("self",[],["self"]),
+  claim("dependent",[],["self"]),
+ ]});
+ const byId=new Map(r.claims.map(row=>[row.claim_id,row]));
+ assert.equal(byId.get("self").reason,"DEPENDENCY_CYCLE");
+ assert.equal(byId.get("dependent").reason,"DEPENDENCY_NOT_SUPPORTED");
+});
+test("multiple independent cycles mark only their actual members",()=>{
+ const r=engine.analyze({analysis_id:"analysis-two-cycles",evidence:[],claims:[
+  claim("a",[],["b"]),claim("b",[],["a"]),
+  claim("c",[],["d"]),claim("d",[],["c"]),
+  claim("outside",[],["a","c"]),
+ ]});
+ const byId=new Map(r.claims.map(row=>[row.claim_id,row]));
+ for(const id of ["a","b","c","d"])assert.equal(byId.get(id).reason,"DEPENDENCY_CYCLE");
+ assert.equal(byId.get("outside").reason,"DEPENDENCY_NOT_SUPPORTED");
+});
+test("multiple acyclic dependents of one cycle remain unsupported, not cyclic",()=>{
+ const r=engine.analyze({analysis_id:"analysis-cycle-fanout",evidence:[],claims:[
+  claim("cycle-a",[],["cycle-b"]),claim("cycle-b",[],["cycle-a"]),
+  claim("dependent-a",[],["cycle-a"]),claim("dependent-b",[],["cycle-b"]),
+ ]});
+ const byId=new Map(r.claims.map(row=>[row.claim_id,row]));
+ assert.equal(byId.get("dependent-a").reason,"DEPENDENCY_NOT_SUPPORTED");
+ assert.equal(byId.get("dependent-b").reason,"DEPENDENCY_NOT_SUPPORTED");
+});
+test("maximum permitted acyclic dependency chain is bounded and not classified as a cycle",()=>{
+ const claims=Array.from({length:128},(_,index)=>
+  claim("node-"+String(index).padStart(3,"0"),[],index===127?[]:["node-"+String(index+1).padStart(3,"0")]));
+ const bounded=createMotlemineEngine({verifyEvidence:()=>true,maxClaims:128});
+ const r=bounded.analyze({analysis_id:"analysis-long-chain",evidence:[],claims});
+ assert.equal(r.claims.length,128);
+ assert.equal(r.claims.every(row=>row.reason!=="DEPENDENCY_CYCLE"),true);
+ assert.equal(r.claims[0].reason,"DEPENDENCY_NOT_SUPPORTED");
+ assert.equal(r.claims[127].reason,"INDEPENDENT_SOURCE_THRESHOLD_NOT_MET");
+});
+test("claim count above configured graph bound is rejected",()=>{
+ const bounded=createMotlemineEngine({verifyEvidence:()=>true,maxClaims:2});
+ const r=bounded.analyze({analysis_id:"analysis-too-large",evidence:[],claims:[
+  claim("a",[]),claim("b",[]),claim("c",[]),
+ ]});
+ assert.deepEqual(r,{status:"INPUT_INVALID",reason:"ANALYSIS_ENVELOPE_INVALID"});
+});
+test("unknown dependency identifiers fail validation",()=>{
+ const r=engine.analyze({analysis_id:"analysis-missing-dependency",evidence:[],claims:[
+  claim("root",[],["missing"]),
+ ]});
+ assert.deepEqual(r,{status:"INPUT_INVALID",reason:"CLAIM_DEPENDENCY_NOT_FOUND"});
+});
+test("trusted verifier exceptions fail closed without promoting evidence",()=>{
+ const rejecting=createMotlemineEngine({verifyEvidence:()=>{throw new Error("private verifier detail");},minIndependentSources:1});
+ const r=rejecting.analyze({analysis_id:"analysis-verifier-error",evidence:[ev("e1","run1")],
+  claims:[claim("claim-01",[a("e1")])]});
+ assert.equal(r.claims[0].status,"INSUFFICIENT_EVIDENCE");
+ assert.deepEqual(r.verified_evidence_ids,[]);
+ assert.deepEqual(r.claims[0].rejected_or_unverified_evidence_ids,["e1"]);
+});
+test("shared supported dependencies do not create false cycles",()=>{
+ const shared=createMotlemineEngine({verifyEvidence:e=>e.source.source_type==="github",minIndependentSources:2});
+ const r=shared.analyze({analysis_id:"analysis-shared-dependency",evidence:[
+  ev("base-1","base-run-1"),ev("base-2","base-run-2"),
+  ev("left-1","left-run-1"),ev("left-2","left-run-2"),
+  ev("right-1","right-run-1"),ev("right-2","right-run-2"),
+ ],claims:[
+  claim("shared",[a("base-1"),a("base-2")]),
+  claim("left",[a("left-1"),a("left-2")],["shared"]),
+  claim("right",[a("right-1"),a("right-2")],["shared"]),
+ ]});
+ assert.equal(r.claims.every(row=>row.status==="SUPPORTED"),true);
+ assert.equal(r.claims.some(row=>row.reason==="DEPENDENCY_CYCLE"),false);
+});
