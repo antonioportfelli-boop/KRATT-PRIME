@@ -46,3 +46,46 @@ test("unknown evidence references and duplicate evidence records fail input vali
   claims:[claim("claim-01",[])]});
  assert.equal(duplicate.reason,"EVIDENCE_INVALID_OR_DUPLICATE");
 });
+
+test("an acyclic dependent of a cycle is blocked but is not mislabeled as cyclic",()=>{
+ const r=engine.analyze({analysis_id:"analysis-cycle-parent",evidence:[],claims:[
+  claim("root",[],["cycle-a"]),
+  claim("cycle-a",[],["cycle-b"]),
+  claim("cycle-b",[],["cycle-a"]),
+ ]});
+ const byId=new Map(r.claims.map(row=>[row.claim_id,row]));
+ assert.equal(byId.get("cycle-a").reason,"DEPENDENCY_CYCLE");
+ assert.equal(byId.get("cycle-b").reason,"DEPENDENCY_CYCLE");
+ assert.equal(byId.get("root").status,"BLOCKED");
+ assert.equal(byId.get("root").reason,"DEPENDENCY_NOT_SUPPORTED");
+});
+test("analysis envelope rejects unknown top-level fields",()=>{
+ const r=engine.analyze({analysis_id:"analysis-extra",evidence:[],claims:[claim("claim-01",[])],extra:true});
+ assert.equal(r.status,"INPUT_INVALID");
+ assert.equal(r.reason,"ANALYSIS_ENVELOPE_INVALID");
+});
+test("trusted evidence is deeply frozen before verifier inspection",()=>{
+ const seen=[];
+ const immutableEngine=createMotlemineEngine({verifyEvidence:e=>{
+  seen.push(Object.isFrozen(e)&&Object.isFrozen(e.source)&&Object.isFrozen(e.metadata));
+  return true;
+ },minIndependentSources:1});
+ const r=immutableEngine.analyze({analysis_id:"analysis-frozen",evidence:[ev("e1","run1")],
+  claims:[claim("claim-01",[a("e1")])]});
+ assert.deepEqual(seen,[true]);
+ assert.equal(r.claims[0].status,"SUPPORTED");
+});
+test("report digest and claim order are stable when set-like input order changes",()=>{
+ const evidence=[ev("e1","run1"),ev("e2","run2")];
+ const claims=[
+  claim("claim-b",[a("e1"),a("e2")]),
+  claim("claim-a",[a("e1"),a("e2")]),
+  claim("claim-parent",[],["claim-a","claim-b"]),
+ ];
+ const first=engine.analyze({analysis_id:"analysis-stable",evidence,claims});
+ const second=engine.analyze({analysis_id:"analysis-stable",evidence:[...evidence].reverse(),
+  claims:[...claims].reverse().map(row=>row.claim_id==="claim-parent"
+   ?{...row,depends_on:[...row.depends_on].reverse()}:row)});
+ assert.deepEqual(first.claims.map(row=>row.claim_id),["claim-a","claim-b","claim-parent"]);
+ assert.equal(first.report_digest,second.report_digest);
+});
