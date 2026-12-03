@@ -169,7 +169,7 @@ const DEFAULT_CONNECTIONS = Object.freeze([
     apiOrigin: "https://api.github.com",
     state: "DISCOVERED",
     readCapabilities: [
-      "github.identity.read", "github.repository.read", "github.branches.read", "github.workflow-runs.read",
+      "github.identity.read", "github.repository.read", "github.branches.read", "github.pull-requests.read", "github.workflow-runs.read",
     ],
     writeCapabilities: [],
     credentialRef: null,
@@ -288,7 +288,12 @@ function validatePersistedSnapshot(value) {
       !validTime(value.updatedAt) || !Array.isArray(value.connections) ||
       !Array.isArray(value.bindings) || !Array.isArray(value.deliveries) ||
       hasSecretLikeKey(value)) throw new Error("JACKBOT_FABRIC_STORE_SCHEMA_INVALID");
-  const connections = value.connections.map(normalizeConnection);
+  const connections = value.connections.map(item => normalizeConnection(
+    item.provider === "github" && Array.isArray(item.readCapabilities) &&
+      !item.readCapabilities.includes("github.pull-requests.read")
+      ? { ...item, readCapabilities: [...item.readCapabilities, "github.pull-requests.read"] }
+      : item
+  ));
   const byId = new Map(connections.map(item => [item.connectionId, item]));
   if (byId.size !== connections.length) throw new Error("JACKBOT_FABRIC_STORE_DUPLICATE_CONNECTION");
   const bindings = value.bindings.map(item => {

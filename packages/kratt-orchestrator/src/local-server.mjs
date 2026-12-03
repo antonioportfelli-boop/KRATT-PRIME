@@ -62,6 +62,7 @@ export function createLocalServer({
   jackbotFabricStore = createInMemoryJackbotFabricStore(),
   probeConnection = null,
   verifyConnectionEvidence = null,
+  jackbotFabric: injectedJackbotFabric = null,
   jackbotRuntime = null,
 } = {}) {
   if (jackbotRuntime !== null &&
@@ -98,11 +99,15 @@ export function createLocalServer({
   const jackbotStart = jackbot.start();
   if (jackbotStart.status !== "OK") throw new Error("JACKBOT_START_FAILED");
 
-  const jackbotFabric = createJackbotIntegrationFabric({
+  const jackbotFabric = injectedJackbotFabric ?? createJackbotIntegrationFabric({
     store: jackbotFabricStore,
     probeConnection,
     verifyConnectionEvidence,
   });
+  if (!jackbotFabric || typeof jackbotFabric.open !== "function" ||
+      typeof jackbotFabric.snapshot !== "function") {
+    throw new TypeError("LOCAL_SERVER_JACKBOT_FABRIC_CONTRACT_INVALID");
+  }
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
