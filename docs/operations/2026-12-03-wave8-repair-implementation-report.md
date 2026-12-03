@@ -13,7 +13,7 @@
 | WP-02 AURA/KRATT root identity | KRATT PRIME | IMPLEMENTED_NOT_VERIFIED | PR #79, exact-head CI success |
 | WP-03 dependency remediation | KRATT PRIME | IMPLEMENTED_NOT_VERIFIED | PR #80 gate corrected; PR #79 CI preview artifact has 0 audit findings, but patched lockfile is not yet committed |
 | WP-04 credential hygiene | GitLab My Side Project | BLOCKED — owner action pending | Redacted review record and bounded current-main scans; credential validity, all refs and runner settings unverified |
-| WP-05 provider capability registry | KRATT PRIME | COMPLETE (feature branch) | PR #78 exact-head tests; canonical ten-state lifecycle and evidence-neutral source inventory |
+| WP-05 provider capability registry | KRATT PRIME | IMPLEMENTED_NOT_VERIFIED | Static inventory uses the canonical ten-state lifecycle; full runtime-backed state persistence and live evidence remain unverified |
 | WP-06 request-bound execution | KRATT PRIME | SOURCE IMPLEMENTATION PRESENT; LIVE COMPOSITION NOT VERIFIED | Existing adapters and tests; no host credential composition or live GitHub read through KRATT runtime |
 | WP-07 legacy MCP bypass | KRATT PRIME | COMPLETE (feature branch) | PR #78 exact-head CI green; MCP POST adapters have no orchestrator read or write grants |
 | WP-08 real PostgreSQL 16 | KRATT PRIME | BLOCKED | No isolated live PostgreSQL 16 environment executed |
@@ -166,7 +166,7 @@ No active engineering timer or trustworthy active-hours ledger was available dur
 - `v_engineering`: NOT_MEASURABLE — active engineering hours were not recorded.
 - `v_delivery`: NOT_REPORTED — the session start/end boundaries do not establish continuous calendar duration for verified scope.
 - Verified scope units: counted only by acceptance criteria that have exact-head evidence; no commit count, file count or PR count is used as a proxy.
-- WP-01 remains owner-decision blocked; WP-02 root identity changes are implemented with CI evidence; WP-03 lockfile promotion remains pending; WP-05 and WP-07 are complete on feature branches; no live PostgreSQL/provider scope is claimed.
+- WP-01 remains owner-decision blocked; WP-02 root identity changes are implemented with CI evidence; WP-03 lockfile promotion remains pending; WP-05 is IMPLEMENTED_NOT_VERIFIED; WP-07 MCP POST execution barrier is complete on its feature branch; no live PostgreSQL/provider scope is claimed.
 
 Introduce a future time ledger using actual start/stop events and explicit acceptance units before publishing a numerical velocity. No value has been fabricated.
 
