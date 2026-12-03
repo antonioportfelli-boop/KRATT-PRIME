@@ -94,8 +94,11 @@ test("a verified GitLab account cannot activate a project until that project has
     deliveryMode: "AT_LEAST_ONCE",
     pollIntervalMs: 60_000,
     requiredScopes: ["gitlab.project.read", "gitlab.branches.read"],
+    state: "READY_FOR_HOST_ACTIVATION",
   });
   assert.equal(created.status, "OK");
+  assert.equal(fabric.snapshot().bindings.find(item => item.bindingId === "gitlab-project-explicit-source").readiness,
+    "WAITING_FOR_SOURCE_VERIFICATION");
   const denied = await fabric.activateBinding("gitlab-project-explicit-source");
   assert.equal(denied.status, "BLOCKED");
   assert.equal(denied.reason, "JACKBOT_SOURCE_NOT_VERIFIED");

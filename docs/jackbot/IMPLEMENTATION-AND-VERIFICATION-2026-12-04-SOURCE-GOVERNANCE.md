@@ -42,3 +42,8 @@ READ-only provider operations only. No provider writes, merge, main-branch mutat
 ## Additional source-evidence gate — 2026-12-04
 
 A binding now requires its own source target to appear in the currently verified connection evidence before activation. If a project binding is added after account identity was already verified, the runtime detects the missing target evidence and probes the provider again before activating the new binding. The provider-host evidence target list is deduplicated and exactly matches the selected binding sources.
+
+
+## Persisted readiness revalidation — 2026-12-04
+
+Effective binding readiness now checks the exact source reference against the current connection evidence. Even a persisted or caller-supplied `READY_FOR_HOST_ACTIVATION` state is exposed as `WAITING_FOR_SOURCE_VERIFICATION` when the binding's target is absent from verified evidence. This prevents a stale READY flag from bypassing the source-level evidence gate.

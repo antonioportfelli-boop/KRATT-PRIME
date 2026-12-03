@@ -12,6 +12,7 @@ const SECRET_KEY = /(^|[_-])(secret|access.?token|refresh.?token|password|privat
 const CONNECTION_STATES = new Set(["DISCOVERED", "AUTHENTICATED", "CONNECTED_UNVERIFIED", "VERIFIED_READ_ONLY", "DISABLED", "BLOCKED", "ERROR", "UNKNOWN"]);
 const BINDING_STATES = Object.freeze([
   "WAITING_FOR_CONNECTION_VERIFICATION",
+  "WAITING_FOR_SOURCE_VERIFICATION",
   "WAITING_FOR_RUNTIME_POLL_WORKER",
   "READY_FOR_HOST_ACTIVATION",
   "DISABLED",
@@ -461,11 +462,14 @@ export function createJackbotIntegrationFabric({
     const current = connection ? effectiveConnection(connection) : null;
     let readiness = binding.state;
     if (readiness !== "DISABLED" && readiness !== "ERROR") {
+      const sourceVerified = current?.evidence?.targetRefs?.includes(binding.sourceRef) === true;
       readiness = !current || !current.readReady
         ? "WAITING_FOR_CONNECTION_VERIFICATION"
-        : binding.state === "READY_FOR_HOST_ACTIVATION"
-          ? "READY_FOR_HOST_ACTIVATION"
-          : "WAITING_FOR_RUNTIME_POLL_WORKER";
+        : !sourceVerified
+          ? "WAITING_FOR_SOURCE_VERIFICATION"
+          : binding.state === "READY_FOR_HOST_ACTIVATION"
+            ? "READY_FOR_HOST_ACTIVATION"
+            : "WAITING_FOR_RUNTIME_POLL_WORKER";
     }
     return deepFreeze({ ...binding, readiness, active: false });
   }
