@@ -52,3 +52,8 @@ Effective binding readiness now checks the exact source reference against the cu
 ## Persisted evidence revalidation — 2026-12-04
 
 Restored `VERIFIED_READ_ONLY` records are no longer trusted solely because a persisted lifecycle field says so. On fabric open, each currently verified connection's evidence is structurally checked, expiry-checked and passed to the host-owned verifier against the exact provider/account/target/capability binding. If verification is unavailable, returns false, throws, or the evidence is malformed/expired, the connection is durably downgraded to `CONNECTED_UNVERIFIED` before runtime polling can begin. A successful verifier can retain the verified state. This specifically covers process-local verifiers whose in-memory trust cache does not survive a restart.
+
+
+### Revalidation binding-shape correction
+
+Persisted fabric evidence is intentionally stored in a minimal form without duplicating provider identity fields. During restore validation, the fabric reconstitutes `connectionId`, `provider` and `accountRef` from the enclosing connection record before invoking the host-owned verifier; the target and capability context remains separately bound in the verifier input.

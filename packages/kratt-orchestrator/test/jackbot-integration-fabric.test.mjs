@@ -207,7 +207,12 @@ test("persisted VERIFIED_READ_ONLY state is revalidated by the trusted verifier 
   const first = createJackbotIntegrationFabric({
     store,
     now: () => stamp,
-    verifyConnectionEvidence: async evidence => evidence.evidenceRef === "evidence:github-probe-1",
+    verifyConnectionEvidence: async (evidence, binding) =>
+      evidence.evidenceRef === "evidence:github-probe-1" &&
+      evidence.connectionId === "github-main" &&
+      evidence.provider === "github" &&
+      evidence.accountRef === "github-account:antonioportfelli-boop" &&
+      binding.targetRefs.includes("github:antonioportfelli-boop/KRATT-PRIME"),
   });
   await first.open();
   assert.equal((await first.recordProbe({ connectionId: "github-main", evidence: githubEvidence })).status, "OK");
@@ -216,7 +221,12 @@ test("persisted VERIFIED_READ_ONLY state is revalidated by the trusted verifier 
   const trustedRestart = createJackbotIntegrationFabric({
     store,
     now: () => stamp,
-    verifyConnectionEvidence: async evidence => evidence.evidenceRef === "evidence:github-probe-1",
+    verifyConnectionEvidence: async (evidence, binding) =>
+      evidence.evidenceRef === "evidence:github-probe-1" &&
+      evidence.connectionId === "github-main" &&
+      evidence.provider === "github" &&
+      evidence.accountRef === "github-account:antonioportfelli-boop" &&
+      binding.targetRefs.includes("github:antonioportfelli-boop/KRATT-PRIME"),
   });
   const verified = await trustedRestart.open();
   assert.equal(verified.connections.find(item => item.connectionId === "github-main").readReady, true);

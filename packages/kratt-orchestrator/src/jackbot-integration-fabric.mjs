@@ -701,7 +701,12 @@ export function createJackbotIntegrationFabric({
     let verified = false;
     try {
       verified = await verifyConnectionEvidence(
-        deepFreeze(clone(evidence)),
+        deepFreeze({
+          ...clone(evidence),
+          connectionId: connection.connectionId,
+          provider: connection.provider,
+          accountRef: connection.accountRef,
+        }),
         deepFreeze({
           connectionId: connection.connectionId,
           provider: connection.provider,
