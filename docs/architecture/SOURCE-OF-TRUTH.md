@@ -29,7 +29,7 @@ GitHub identifies the personal KRATT PRIME repository as a fork of the organizat
 
 Cross-fork commit comparison, observed 2026-12-03:
 
-- Common ancestor: `ef3422809bbc54381a9ca3a15904727074ca0b16`? No. The verified common ancestor is `ef3422809bbc54381a9ca3a15904727074ca0b16` only if matching current comparison output; confirm the exact full SHA in the canonical registry before using.
+- Common ancestor: `ef3422809bbc54381a9ca3a15904727074ca0b16`.
 - Personal main is 152 commits ahead and 377 commits behind organization main.
 - Recursive tree comparison: personal 274 blob files; organization 342.
 - Shared paths: 156; identical blobs: 112; divergent blobs: 44.
