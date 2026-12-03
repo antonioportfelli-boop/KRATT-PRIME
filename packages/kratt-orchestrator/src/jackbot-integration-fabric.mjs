@@ -215,7 +215,7 @@ const DEFAULT_BINDINGS = Object.freeze([
     schemaVersion: "kratt-scm-event/v1",
     deliveryMode: "AT_LEAST_ONCE",
     pollIntervalMs: 60_000,
-    requiredScopes: ["github.repository.read", "github.branches.read", "github.workflow-runs.read"],
+    requiredScopes: ["github.repository.read", "github.branches.read", "github.pull-requests.read", "github.workflow-runs.read"],
     state: "WAITING_FOR_CONNECTION_VERIFICATION",
   },
   {
@@ -231,7 +231,7 @@ const DEFAULT_BINDINGS = Object.freeze([
     schemaVersion: "kratt-scm-event/v1",
     deliveryMode: "AT_LEAST_ONCE",
     pollIntervalMs: 60_000,
-    requiredScopes: ["github.repository.read", "github.branches.read", "github.workflow-runs.read"],
+    requiredScopes: ["github.repository.read", "github.branches.read", "github.pull-requests.read", "github.workflow-runs.read"],
     state: "WAITING_FOR_CONNECTION_VERIFICATION",
   },
   {
@@ -247,7 +247,7 @@ const DEFAULT_BINDINGS = Object.freeze([
     schemaVersion: "kratt-scm-event/v1",
     deliveryMode: "AT_LEAST_ONCE",
     pollIntervalMs: 60_000,
-    requiredScopes: ["github.repository.read", "github.branches.read", "github.workflow-runs.read"],
+    requiredScopes: ["github.repository.read", "github.branches.read", "github.pull-requests.read", "github.workflow-runs.read"],
     state: "WAITING_FOR_CONNECTION_VERIFICATION",
   },
   {
@@ -299,7 +299,12 @@ function validatePersistedSnapshot(value) {
   const bindings = value.bindings.map(item => {
     const connection = byId.get(item.connectionId);
     if (!connection) throw new Error("JACKBOT_FABRIC_STORE_BINDING_CONNECTION_MISSING");
-    return normalizeBinding(item, connection);
+    const upgraded = item.connectionId === "github-main" &&
+      Array.isArray(item.requiredScopes) &&
+      !item.requiredScopes.includes("github.pull-requests.read")
+      ? { ...item, requiredScopes: [...item.requiredScopes, "github.pull-requests.read"] }
+      : item;
+    return normalizeBinding(upgraded, connection);
   });
   const deliveries = value.deliveries.map(item => {
     if (!isRecord(item) || typeof item.bindingId !== "string" || typeof item.eventId !== "string" ||

@@ -141,7 +141,7 @@ test("claimOutboxById atomically leases only the reserved read intent", async()=
  assert.equal(claimed.outbox_id,"outbox-01");
  assert.equal(claimed.provider,"github");
  assert.equal(claimed.lease_token.length>8,true);
- assert.match(calls[0].sql,/outbox_id=\\$1/);
+ assert.match(calls[0].sql,/outbox_id=\$1/);
  assert.match(calls[0].sql,/FOR UPDATE SKIP LOCKED/);
  assert.deepEqual(calls[0].values.slice(0,2),["outbox-01","worker-01"]);
 });
