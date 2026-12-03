@@ -89,3 +89,14 @@ test("report digest and claim order are stable when set-like input order changes
  assert.deepEqual(first.claims.map(row=>row.claim_id),["claim-a","claim-b","claim-parent"]);
  assert.equal(first.report_digest,second.report_digest);
 });
+
+test("sealed report structure cannot be mutated after digest creation",()=>{
+ const r=engine.analyze({analysis_id:"analysis-sealed",evidence:[ev("e1","run1"),ev("e2","run2")],
+  claims:[claim("claim-01",[a("e1"),a("e2")])]});
+ assert.equal(Object.isFrozen(r),true);
+ assert.equal(Object.isFrozen(r.thresholds),true);
+ assert.equal(Object.isFrozen(r.counts),true);
+ assert.equal(Object.isFrozen(r.claims),true);
+ assert.equal(Object.isFrozen(r.claims[0]),true);
+ assert.equal(Object.isFrozen(r.claims[0].support_evidence_ids),true);
+});
