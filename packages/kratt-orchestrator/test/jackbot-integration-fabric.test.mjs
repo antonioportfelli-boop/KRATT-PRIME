@@ -27,7 +27,12 @@ test("JACKBOT fabric seeds verified resource identities as unverified runtime co
 
   assert.equal(snapshot.mode, "READ_ONLY_REGISTRY");
   assert.equal(snapshot.connections.length, 2);
-  assert.equal(snapshot.bindings.length, 4);
+  assert.equal(snapshot.bindings.length, 14);
+  const gitlab = snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt");
+  assert.equal(gitlab.targets.length, 11);
+  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 11);
+  assert.equal(new Set(gitlab.targets.map(item => item.targetRef)).size, 11);
+  assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, 14);
   assert.equal(snapshot.connections.find(item => item.connectionId === "github-main").state, "DISCOVERED");
   assert.equal(snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt").state, "DISCOVERED");
   assert.equal(snapshot.summary.verifiedReadConnections, 0);
@@ -293,10 +298,21 @@ test("fabric upgrades legacy STEEL identity and provider scopes on journal resto
     sourceRef: gitlab.targets[0].targetRef, eventTypes: ["scm.branch.updated", "scm.merge_request.updated"],
     requiredScopes: ["gitlab.project.read", "gitlab.branches.read", "gitlab.merge-requests.read"],
   };
+  const legacyDelivery = {
+    deliveryId: "gitlab-arhidekt-to-jackbot:event-legacy:1",
+    bindingId: "gitlab-arhidekt-to-jackbot",
+    eventId: "event-legacy",
+    correlationId: "corr-legacy",
+    payloadDigest: "sha256:" + "a".repeat(64),
+    attempt: 1,
+    outcome: "RETRYABLE_FAILURE",
+    observedAt: stamp,
+    evidenceRef: null,
+  };
   const state = {
     schemaVersion: "kratt-jackbot-fabric/v1", revision: 7, updatedAt: stamp,
     connections: [{ ...base, targets: ghTargets }, gitlab],
-    bindings: [...githubBindings, oldGitlabBinding], deliveries: [],
+    bindings: [...githubBindings, oldGitlabBinding], deliveries: [legacyDelivery],
   };
   const entries = [{ key: "jackbot-fabric-state", value: state }];
   const store = {
@@ -321,4 +337,22 @@ test("fabric upgrades legacy STEEL identity and provider scopes on journal resto
   assert.ok(gl.readCapabilities.includes("gitlab.pipelines.read"));
   assert.equal(github.writeCapabilities.length, 0);
   assert.equal(snapshot.externalWrites, false);
+
+  assert.equal(snapshot.schemaVersion, "kratt-jackbot-fabric/v2");
+  assert.equal(snapshot.revision, 8);
+  assert.equal(snapshot.deliveries.length, 1);
+  assert.deepEqual(snapshot.deliveries[0], legacyDelivery);
+  assert.equal(gl.targets.length, 11);
+  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 11);
+  assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, snapshot.bindings.length);
+  assert.equal(entries.length, 2, "the upgraded snapshot is appended exactly once");
+
+  const restarted = createJackbotIntegrationFabric({ store, now: () => stamp });
+  const restoredAgain = await restarted.open();
+  assert.equal(restoredAgain.revision, 8);
+  assert.equal(restoredAgain.schemaVersion, "kratt-jackbot-fabric/v2");
+  assert.equal(restoredAgain.bindings.length, snapshot.bindings.length);
+  assert.equal(restoredAgain.deliveries.length, 1);
+  assert.equal(entries.length, 2, "reopening a migrated journal must not append another migration row");
+
 });

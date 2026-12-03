@@ -77,11 +77,26 @@ function targetId(sourceRef, provider) {
   if (typeof sourceRef !== "string" || !sourceRef.startsWith(prefix)) {
     throw new TypeError("JACKBOT_SOURCE_PROVIDER_MISMATCH");
   }
-  const id = sourceRef.slice(prefix.length);
-  if (!id || id.length > 255 || id.split("/").some(part => !part || part === "." || part === "..")) {
+  const reference = sourceRef.slice(prefix.length);
+  if (!reference || reference.length > 255 ||
+      reference.split("/").some(part => !part || part === "." || part === "..")) {
     throw new TypeError("JACKBOT_SOURCE_TARGET_INVALID");
   }
-  return id;
+  if (provider === "gitlab") {
+    const match = reference.match(/^([1-9][0-9]{1,15})\/([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*)$/);
+    if (!match || match[2].split("/").some(part => part === "." || part === "..")) {
+      throw new TypeError("JACKBOT_GITLAB_SOURCE_REFERENCE_INVALID");
+    }
+    return match[1];
+  }
+  if (provider === "github") {
+    const parts = reference.split("/");
+    if (parts.length !== 2 || parts.some(part => !/^[A-Za-z0-9_.-]{1,100}$/.test(part))) {
+      throw new TypeError("JACKBOT_GITHUB_SOURCE_REFERENCE_INVALID");
+    }
+    return reference;
+  }
+  throw new TypeError("JACKBOT_PROVIDER_UNSUPPORTED");
 }
 
 function makeTask({ principalRef, provider, action, targetType, resourceId, now }) {
@@ -517,6 +532,7 @@ export function createJackbotPostgresProviderHost({
   });
 
   async function pollBinding(input) {
+    if (!intelligenceService) throw new Error("JACKBOT_GRAPH_INGESTOR_UNAVAILABLE");
     const plan = OPERATION_PLANS[input.provider];
     if (!plan) throw new Error("JACKBOT_PROVIDER_UNSUPPORTED");
     const allowedTypes = new Set(input.eventTypes);
@@ -580,8 +596,11 @@ export function createJackbotPostgresProviderHost({
     : eventStore
       ? (event => eventStore.append(event))
       : null;
-  const deliverySink = metadataEventSink ? Object.freeze({
+  const deliverySink = Object.freeze({
     async publish(message) {
+      if (!intelligenceService || !metadataEventSink) {
+        throw new Error("JACKBOT_GRAPH_INGESTOR_UNAVAILABLE");
+      }
       const sourceMatch = typeof message?.sourceRef === "string"
         ? message.sourceRef.match(/^(github|gitlab):(.+)$/)
         : null;
@@ -589,6 +608,7 @@ export function createJackbotPostgresProviderHost({
       const observedAt = isoNow(now);
       const provider = sourceMatch[1];
       const sourceId = sourceMatch[2];
+      const sourcePath = provider === "gitlab" ? sourceId.slice(sourceId.indexOf("/") + 1) : sourceId;
       const persisted = await metadataEventSink({
         schemaVersion: "jackbot-event/v1",
         eventId: message.event.eventId,
@@ -604,13 +624,15 @@ export function createJackbotPostgresProviderHost({
         resourceRef: "event:" + message.event.eventId,
         payloadDigest: message.event.payloadDigest,
         evidenceRef: message.event.evidenceRef,
-        sourceUrl: (provider === "github" ? "https://github.com/" : "https://gitlab.com/") + sourceId,
+        sourceUrl: (provider === "github" ? "https://github.com/" : "https://gitlab.com/") + sourcePath,
         classification: "PRIVATE_METADATA",
       });
-      if (!persisted || persisted.status !== "OK") throw new Error("JACKBOT_EVENT_PERSISTENCE_NOT_CONFIRMED");
+      if (!persisted || persisted.status !== "OK") {
+        throw new Error("JACKBOT_EVENT_GRAPH_PERSISTENCE_NOT_CONFIRMED");
+      }
       return providerDeliverySink.publish(message);
     },
-  }) : providerDeliverySink;
+  });
 
   const runtime = createJackbotRuntime({
     fabric,

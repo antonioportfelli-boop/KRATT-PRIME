@@ -18,6 +18,14 @@ function fixture({ denyRead = false, eventStore = null, intelligenceService = nu
     intents: [], leases: [], finishes: [], retries: [], authorizations: [],
     accounts: [], tokens: [], fetch: [], reads: [], steel: [], receiptChecks: [],
   };
+  const persistedEvents = [];
+  const resolvedIntelligenceService = intelligenceService ?? (eventStore ? null : {
+    async open() {},
+    async recordEvent(event) {
+      persistedEvents.push(event);
+      return { status: "OK", duplicate: false, eventId: event.eventId };
+    },
+  });
   const results = new Map();
   let nextOutbox = 0;
   const outboxStore = {
@@ -201,7 +209,7 @@ function fixture({ denyRead = false, eventStore = null, intelligenceService = nu
     workerId: "jackbot-provider-worker",
     providerDependencies,
     eventStore,
-    intelligenceService,
+    intelligenceService: resolvedIntelligenceService,
     createVerificationEvidence: probe => ({
       verifierId: "trusted-jackbot-host",
       evidenceRef: probe.evidenceRef,
@@ -228,7 +236,7 @@ function fixture({ denyRead = false, eventStore = null, intelligenceService = nu
     now: () => new Date(STAMP),
     intervalMs: 60_000,
   });
-  return { host, calls, fabricStore, runtimeStore, outboxStore, eventStore };
+  return { host, calls, fabricStore, runtimeStore, outboxStore, eventStore, persistedEvents };
 }
 
 test("PostgreSQL provider host composes request-bound GET reads, fabric verification and signed STEEL ACK", async () => {
@@ -249,21 +257,28 @@ test("PostgreSQL provider host composes request-bound GET reads, fabric verifica
     },
   }));
   assert.equal(summary.probed, 2);
-  assert.equal(summary.activated, 4);
-  assert.equal(summary.polled, 4);
-  assert.equal(summary.events, 15);
-  assert.equal(summary.delivered, 15);
+  assert.equal(summary.activated, 14);
+  assert.equal(summary.polled, 14);
+  assert.equal(summary.events, 45);
+  assert.equal(summary.delivered, 45);
   assert.equal(calls.intents.length > 0, true);
   assert.equal(calls.leases.length, calls.intents.length);
   assert.equal(calls.finishes.length, calls.intents.length);
   assert.equal(calls.retries.length, 0);
   assert.equal(calls.authorizations.length, calls.intents.length);
   assert.equal(calls.fetch.every(item => item.method === "GET" && item.redirect === "error"), true);
-  assert.equal(calls.steel.length, 15);
-  assert.equal(calls.receiptChecks.length, 15);
+  assert.equal(calls.steel.length, 45);
+  assert.equal(calls.receiptChecks.length, 45);
+  assert.equal(persistedEvents.length, 45);
+  assert.equal(persistedEvents.every(event => event.provider === "github" || event.provider === "gitlab"), true);
+  const gitlabProjectReads = calls.fetch.map(item => new URL(item.url))
+    .filter(url => url.hostname === "gitlab.com" && url.pathname.includes("/projects/"));
+  assert.equal(gitlabProjectReads.length > 0, true);
+  assert.equal(gitlabProjectReads.every(url => /^\/api\/v4\/projects\/\d+(?:\/|$)/.test(url.pathname)), true);
+  assert.equal(gitlabProjectReads.some(url => url.pathname.includes("%2F")), false);
   assert.equal(calls.steel.every(item => item.event.payload === undefined), true);
   assert.equal(host.fabric.snapshot().summary.verifiedReadConnections, 2);
-  assert.equal(host.fabric.snapshot().summary.readyBindings, 4);
+  assert.equal(host.fabric.snapshot().summary.readyBindings, 14);
   assert.equal(host.snapshot().externalWrites, false);
   assert.equal(host.snapshot().state, "STOPPED");
   assert.equal(calls.intents.every(item => item.approval === null), true);
@@ -354,7 +369,7 @@ test("provider identity mismatch blocks fabric promotion and all downstream deli
 });
 
 
-test("provider host persists normalized metadata events before durable delivery ACK", async () => {
+test("event-store-only host cannot ACK without graph ingestion", async () => {
   const persisted = [];
   let opened = false;
   const eventStore = {
@@ -366,15 +381,10 @@ test("provider host persists normalized metadata events before durable delivery 
   const summary = await host.runOnce();
 
   assert.equal(opened, true);
-  assert.equal(summary.status, "OK");
-  assert.equal(persisted.length, 15);
-  assert.equal(persisted.every(event => event.schemaVersion === "jackbot-event/v1"), true);
-  assert.equal(persisted.every(event => event.classification === "PRIVATE_METADATA"), true);
-  assert.equal(persisted.every(event => event.payloadDigest.startsWith("sha256:") && event.evidenceRef.startsWith("evidence:")), true);
-  assert.equal(persisted.every(event => event.sourceUrl.startsWith("https://")), true);
-  assert.equal(persisted.some(event => event.eventType === "scm.commit.created"), true);
-  assert.equal(persisted.some(event => event.eventType === "scm.pipeline.failed"), true);
-  assert.equal(calls.steel.length, persisted.length);
+  assert.equal(summary.status, "DEGRADED");
+  assert.equal(summary.delivered, 0);
+  assert.equal(calls.steel.length, 0);
+  assert.equal(persisted.length, 0, "polling is blocked before event delivery when graph ingestion is unavailable");
 });
 
 
