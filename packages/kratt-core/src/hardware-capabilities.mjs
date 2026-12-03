@@ -109,7 +109,8 @@ export function classifyRuntimeState({ adapterConfigured = false, snapshot, rout
   if (lastError) return "ERROR";
   if (!adapterConfigured) return "NOT_CONFIGURED";
   if (!snapshot) return "CONFIGURED_NOT_DISCOVERED";
-  if (route?.state === "BLOCKED") return "BLOCKED";
-  if (route?.state === "PROPOSED") return "ROUTE_PROPOSED_NOT_EXECUTED";
+  const routeProposal = route?.proposal ?? route;
+  if (routeProposal?.state === "BLOCKED") return "BLOCKED";
+  if (routeProposal?.state === "PROPOSED") return "ROUTE_PROPOSED_NOT_EXECUTED";
   return "DISCOVERED_NOT_EXECUTED";
 }

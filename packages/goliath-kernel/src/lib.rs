@@ -89,12 +89,23 @@ impl KineticResonanceEngine {
 
     pub fn update_config(&mut self, config: DynamicConfig) -> Result<(), &'static str> {
         config.validate()?;
+        if !(config.beta * self.vortex_angle_diff).is_finite() {
+            return Err("vortex impact would overflow");
+        }
+        let modulation = (self.resonance_freq as f64).rem_euclid(config.modulation_const)
+            / config.modulation_const;
+        if !(self.kinetic_pressure * (1.0 + modulation)).is_finite() {
+            return Err("resonance score overflowed");
+        }
         self.config = config;
         Ok(())
     }
 
     pub fn update_vortex_angle_diff(&mut self, new_diff: f64) -> Result<(), &'static str> {
         if !new_diff.is_finite() { return Err("vortex angle difference must be finite"); }
+        if !(self.config.beta * new_diff).is_finite() {
+            return Err("vortex impact would overflow");
+        }
         self.vortex_angle_diff = new_diff;
         Ok(())
     }
@@ -107,6 +118,11 @@ impl KineticResonanceEngine {
         if !input.is_finite() { return Err("kinetic input overflowed"); }
         let next = self.config.alpha * self.kinetic_pressure + (1.0 - self.config.alpha) * input;
         if !next.is_finite() { return Err("kinetic pressure overflowed"); }
+        let modulation = (self.resonance_freq as f64).rem_euclid(self.config.modulation_const)
+            / self.config.modulation_const;
+        if !(next * (1.0 + modulation)).is_finite() {
+            return Err("resonance score overflowed");
+        }
         self.last_kinetic_pressure = self.kinetic_pressure;
         self.kinetic_pressure = next;
         Ok(())
@@ -196,6 +212,36 @@ mod tests {
     fn rejects_non_finite_input() {
         let mut engine = KineticResonanceEngine::new(1, DynamicConfig::default()).unwrap();
         assert!(engine.update_kinetic_pressure(f64::NAN, 1.0).is_err());
+    }
+
+
+    #[test]
+    fn rejects_resonance_score_overflow_before_committing_pressure() {
+        let config = DynamicConfig { alpha: 0.0, modulation_const: 10.0, ..Default::default() };
+        let mut engine = KineticResonanceEngine::new(9, config).unwrap();
+        assert_eq!(engine.update_kinetic_pressure(1.78e308, 1.0), Err("resonance score overflowed"));
+        assert_eq!(engine.snapshot().kinetic_pressure, 0.0);
+        assert!(engine.snapshot().resonance_score.is_finite());
+    }
+
+    #[test]
+    fn rejects_config_change_that_overflows_existing_resonance_score() {
+        let initial = DynamicConfig { alpha: 0.0, modulation_const: 1000.0, ..Default::default() };
+        let mut engine = KineticResonanceEngine::new(9, initial).unwrap();
+        engine.update_kinetic_pressure(1.78e308, 1.0).unwrap();
+        assert!(engine.snapshot().resonance_score.is_finite());
+        let overflowing = DynamicConfig { alpha: 0.0, modulation_const: 10.0, ..Default::default() };
+        assert_eq!(engine.update_config(overflowing), Err("resonance score overflowed"));
+        assert!(engine.snapshot().resonance_score.is_finite());
+    }
+
+    #[test]
+    fn rejects_vortex_impact_overflow_without_mutating_state() {
+        let mut engine = KineticResonanceEngine::new(9, DynamicConfig {
+            beta: f64::MAX, ..Default::default()
+        }).unwrap();
+        assert_eq!(engine.update_vortex_angle_diff(2.0), Err("vortex impact would overflow"));
+        assert_eq!(engine.snapshot().vortex_impact, 0.0);
     }
 
     #[test]
