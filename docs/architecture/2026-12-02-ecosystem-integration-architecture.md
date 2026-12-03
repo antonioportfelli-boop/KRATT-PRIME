@@ -1,51 +1,51 @@
-# 3XTRINITY ecosystem integration architecture — 2026-12-02
+# 3XTRINITY ecosystem integration architecture — refreshed 2026-12-03
 
-## Architectural boundaries
+## Authority and system boundaries
 
-| Component | Owns | Does not own |
-|---|---|---|
-| KRATT PRIME | Task envelope, trusted policy, principal authentication, request-bound approvals, capability evaluation, durable intent/outbox, worker lifecycle and evidence | Customer portal UX or provider credentials in browser code |
-| KRATT FABRIC / My Side Project | Customer-facing control plane, module navigation, operator workflows and display of server-returned integration states | Authorization truth, secrets, provider write credentials or cross-tenant access decisions |
-| FRAME.9 | Runtime and module execution surface | Independent security authority |
-| STEEL / AURA / GOLIATH OS / CERBERUS / PANDORA / TRINITY EDGE | Domain modules exposed through declared capabilities | Parallel connector registries or independent approval logic |
-| Supabase | Application identity/data persistence as currently configured | Assumed RLS correctness without policy tests |
-| Netlify | Hosted delivery output | Assumed Git source-of-truth without verified build binding |
-| Base44 | Separate workflow/integration workbench | KRATT PRIME authorization engine |
-| Asana / Linear | Program and engineering tracking | Runtime state or approval evidence |
+| System | Owns | Does not own | Current source boundary |
+|---|---|---|---|
+| KRATT PRIME | Central task envelope, principal and tenant trust, policy, request-bound approval, capability evaluation, durable intent/outbox, worker lifecycle and evidence | Customer portal UX or provider credentials in browser code | Personal fork and organization repository are divergent; canonical owner decision remains open |
+| KRATT FABRIC / My Side Project | Customer control plane, module navigation, user workflows and presentation of server-returned status/evidence | Authorization truth, provider secrets, tenant isolation decisions or write permission | GitLab `ARHIDEKT/my-side-project`, protected main |
+| FRAME.9 | Runtime and module-execution surface | Independent authorization authority | Separate GitHub repository |
+| GOLIATH OS | Host operational intelligence, network and privacy-aware diagnostics | Independent privileged execution authority | Separate private GitLab repository |
+| STEEL | Music production, audio engine and studio experience | Central KRATT authorization | Organization GitHub repository |
+| CERBERUS | Trust/decision subsystem and receipts within the STEEL source boundary | A competing policy authority | `cerberus/` in STEEL |
+| AURA | Visualizer and visual-presence experience | Claims of live device/audio sync without measured source data | Independent AURA repository plus embedded AURA source copies requiring reconciliation |
+| PANDORA | Finance sandbox and ledger UX/data contracts | Real money movement or bank execution | Module within My Side Project; migration 0010 present |
+| TRINITY EDGE / EdgeFlow | Edge UI/engine and device contract direction | Privileged hardware execution without separate authorization | EdgeFlow source within My Side Project; live device link unverified |
+| SIPA-11 / SMF-01 / MÕTLEMINE | Semantic integrity, transformation and reasoning components | Independent external-write authority | Source paths in personal KRATT tree |
+| CHIRO-X / ARTHAUSE | Multimodal interpretation and hardware-aware output pipeline | Independent privileged execution | Source paths in organization KRATT tree |
+| NNN | Evidence-driven information/news intelligence | Unsupported claims of implemented product status | Repository and executable implementation NOT_VERIFIED |
 
-## Existing KRATT implementation to reuse
+## Reuse existing KRATT execution contracts
 
-The current inspected baseline already contains:
-- `adapter-contract.mjs` — declarative contract schema and capability operation definitions.
-- `integration-registry.mjs` — lifecycle vocabulary and request-bound operation gate.
-- `integration-capability-registry.mjs` — effective-scope intersection, policy evaluation and redacted audit record.
-- `async-trusted-runtime.mjs` — authenticated principal, trusted context/evidence, signed request-bound approval verification, canonical request digest and atomic intent reservation.
-- `postgres-outbox-store.mjs` — atomic intent, nonce, cancellation, outbox and hash-chained audit operations; worker leases and results.
-- `outbox-worker.mjs` — bounded worker execution with retry, lease fencing and telemetry.
-- `local-server.mjs` — loopback-only local-development console; reports no external connections or writes.
+The personal KRATT source contains adapter contracts, integration registry, capability registry, request canonicalization, approval evidence, evidence integrity, durable stores and the Wave 7 governed HTTP bridge. PR #78 remains Draft; code and tests in a feature branch do not prove host credential composition or live external execution.
 
-The adapter implementation extends these mechanisms. It does not create a competing integration registry or a second persistence layer.
+The provider contract remains GET-only. GitLab and TinyFish Streamable HTTP MCP transports use POST and are inventoried as blocked under the current Wave 7 transport policy. Do not restore direct HTTP POST invocation or route around the registry.
 
-## Read execution path
+The local KRATT Console server is a loopback-only development surface. Its health response explicitly reports no external connections and no external writes; it is not a live provider observatory.
 
-1. Server authenticates the principal.
-2. Task envelope is validated and canonicalized.
-3. Trusted policy evaluates the exact provider, operation, target, evidence and effective scopes.
-4. For writes, the existing request-bound signed approval path is required. The delivered provider adapter package contains no write implementation.
-5. The command store atomically reserves idempotency, intent, outbox and audit.
-6. Outbox worker claims a leased item.
-7. Provider adapter rechecks the lease owner/token, task fingerprint, identity, provider, target and cancellation state in PostgreSQL.
-8. Server-side policy port re-evaluates read authorization; rate limiter and credential broker provide server-owned scopes and credentials.
-9. A fixed provider origin, fixed endpoint and HTTP GET are used. Redirects are denied; response bytes and timeout are bounded.
-10. Read result and evidence are durably persisted before a completed response is returned.
-11. An identity verification probe may update the integration's last-probe timestamp only after evidence and result persistence succeed.
+## Verified customer-application facts
 
-## Provider boundaries
+The GitLab customer app contains server/client KRATT modules, the PANDORA route and ledger migration, FRAME.9 UI routes, and EdgeFlow code. Presence is not proof of RLS isolation, cross-tenant security, live runtime status or connected hardware.
 
-Provider URLs, HTTP methods, capabilities and required read scopes are static server code. Client task data cannot choose an arbitrary origin, verb, header or arbitrary endpoint. Tokens are resolved only after request and policy checks and are passed only to the provider authorization header. They are not included in result payloads, evidence records or normalized error messages.
+Supabase RLS and tenant isolation remain unverified. The customer UI must derive status from actual KRATT server evidence and distinguish DEMO, NOT_CONNECTED, UNKNOWN, CONNECTED_UNVERIFIED, AUTHENTICATED, VERIFIED_READ_ONLY, BLOCKED and ERROR. Local flags must not upgrade provider state.
 
-## Customer control-plane implications
+## Security and operational boundaries
 
-The UI must render integration states returned by the server, not local configuration flags. A provider without a real probe remains UNKNOWN or CONNECTED_UNVERIFIED. A read-only connector must show writes as blocked. Customer routes must be tenant-scoped by server identity and RLS, not by client-supplied tenant IDs.
+- Provider origins, methods, capability IDs and permission levels remain server-defined.
+- Client-provided tenant IDs, roles, verified flags, URLs and approval booleans cannot establish trust.
+- Persist request correlation, evidence references and redacted normalized outcomes.
+- All external writes remain denied.
+- No production DB migrations, deploys, secret rotations, privileged host actions or financial transactions are performed in this development pass.
+- A stale, mocked or previously catalogued provider status cannot be promoted to live verification.
 
-The current Lovable customer project remains aligned to protected GitLab main. No UI writes or production releases were made in this implementation branch. UI wiring and Supabase RLS verification remain separate delivery work.
+## Dependency order
+
+1. Resolve P0 source and ownership conflicts without merging divergent histories.
+2. Remediate dependencies and credential hygiene with clean install and exact-head CI evidence.
+3. Complete Wave 7 authorization, legacy bypass review, and real PostgreSQL 16 validation.
+4. Compose narrow host credentials and prove at least one authenticated GitHub GET through KRATT.
+5. Implement Fabric RLS and actual server-backed read-only status.
+6. Validate FRAME.9/GOLIATH and then creative, semantic and multimodal modules independently.
+7. Complete Signal-to-Evidence with human review and source traceability.
