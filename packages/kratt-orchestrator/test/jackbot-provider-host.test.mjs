@@ -228,7 +228,7 @@ test("PostgreSQL provider host composes request-bound GET reads, fabric verifica
   await host.open();
   const summary = await host.runOnce();
 
-  assert.equal(summary.status, "OK");
+  assert.equal(summary.status, "OK", JSON.stringify(summary));
   assert.equal(summary.probed, 2);
   assert.equal(summary.activated, 4);
   assert.equal(summary.polled, 4);

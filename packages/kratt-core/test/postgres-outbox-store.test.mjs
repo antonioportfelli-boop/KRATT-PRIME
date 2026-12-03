@@ -135,6 +135,7 @@ test("claimOutboxById atomically leases only the reserved read intent", async()=
     provider:"github",payload:{task},attempts:1,lease_token:values[2],
    }]};
   },
+  async connect(){ return { query: this.query.bind(this), release(){} }; },
  };
  const store=createPostgresOutboxStore(leasePool,{clock:()=>new Date(at)});
  const claimed=await store.claimOutboxById({outboxId:"outbox-01",workerId:"worker-01",leaseSeconds:60});
@@ -148,7 +149,11 @@ test("claimOutboxById atomically leases only the reserved read intent", async()=
 
 test("claimOutboxById rejects unbounded or malformed lease requests before SQL",async()=>{
  let calls=0;
- const store=createPostgresOutboxStore({async query(){calls++;return{rows:[]};}});
+ const pool={
+  async query(){calls++;return{rows:[]};},
+  async connect(){return{async query(){calls++;return{rows:[]};},release(){}};},
+ };
+ const store=createPostgresOutboxStore(pool);
  await assert.rejects(()=>store.claimOutboxById({outboxId:"../bad",workerId:"worker-01"}),/OUTBOX_CLAIM_BY_ID_OPTIONS_INVALID/);
  await assert.rejects(()=>store.claimOutboxById({outboxId:"outbox-01",workerId:"worker-01",leaseSeconds:1}),/OUTBOX_CLAIM_BY_ID_OPTIONS_INVALID/);
  assert.equal(calls,0);
