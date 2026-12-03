@@ -564,23 +564,9 @@ export function createJackbotIntegrationFabric({
         value: first,
       });
       if (!stored || stored.ok !== true) throw new Error("JACKBOT_FABRIC_INITIALIZE_FAILED");
-      const validatedSeed = validatePersistedSnapshot(first);
-      if (validatedSeed.migrated) {
-        const migratedSeed = deepFreeze({
-          ...validatedSeed.snapshot,
-          revision: first.revision + 1,
-          updatedAt: timestamp(now),
-        });
-        const migrationWrite = await store.put({
-          idempotencyKey: "jackbot-fabric-migration-v2-" + first.revision,
-          key: STORE_KEY,
-          value: migratedSeed,
-        });
-        if (!migrationWrite || migrationWrite.ok !== true) throw new Error("JACKBOT_FABRIC_MIGRATION_PERSIST_FAILED");
-        state = migratedSeed;
-      } else {
-        state = validatedSeed.snapshot;
-      }
+      // initialSnapshot already normalizes the complete current schema. A fresh
+      // v2 journal is not a migration and must consume exactly one revision.
+      state = deepFreeze(first);
     }
     opened = true;
     return snapshot();
