@@ -176,6 +176,54 @@ test("runtime refuses incomplete host dependencies and invalid polling intervals
   }), /JACKBOT_RUNTIME_CONFIGURATION_INVALID/);
 });
 
+
+test("runtime stop before successful open is safe and reports a stopped state", async () => {
+  const { runtime } = fixture();
+  const stopped = await runtime.stop();
+  assert.equal(stopped.state, "STOPPED");
+  assert.equal(stopped.configured, false);
+  assert.equal(stopped.pollingEnabled, false);
+  assert.equal(stopped.externalConnections, false);
+  assert.equal(stopped.externalWrites, false);
+});
+
+test("concurrent runtime open requests share one initialization", async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let fabricOpens = 0;
+  let storeOpens = 0;
+  let initialWrites = 0;
+  const fakeFabric = {
+    async open() { fabricOpens += 1; },
+    snapshot() { return { connections: [], bindings: [], summary: { recordedDeliveries: 0 } }; },
+    async probe() { return { status: "UNAVAILABLE" }; },
+    async activateBinding() { return { status: "OK" }; },
+    async recordDelivery() { return { status: "OK" }; },
+  };
+  const fakeStore = {
+    async open() { storeOpens += 1; await gate; },
+    async readAll() { return []; },
+    async put() { initialWrites += 1; return { ok: true }; },
+  };
+  const runtime = createJackbotRuntime({
+    fabric: fakeFabric,
+    store: fakeStore,
+    pollBinding: async () => ({ events: [], nextCursor: null, observedAt: now }),
+    deliverySink: { publish: async () => ({}) },
+    verifyDeliveryEvidence: async () => false,
+  });
+  const first = runtime.open();
+  const second = runtime.open();
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(a.state, "STOPPED");
+  assert.equal(b.state, "STOPPED");
+  assert.equal(fabricOpens, 1);
+  assert.equal(storeOpens, 1);
+  assert.equal(initialWrites, 1);
+  await runtime.stop();
+});
+
 test("runtime startup and shutdown keep scheduler state explicit", async () => {
   let nextHandle = 0;
   const handles = new Set();

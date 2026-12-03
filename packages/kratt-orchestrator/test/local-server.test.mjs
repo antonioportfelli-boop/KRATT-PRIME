@@ -176,3 +176,42 @@ test("local server refuses ambiguous JACKBOT runtime and provider-host injection
     /LOCAL_SERVER_JACKBOT_RUNTIME_SOURCE_AMBIGUOUS/,
   );
 });
+
+
+test("closing before listen does not stop a provider runtime that the server never opened", async () => {
+  const calls = [];
+  const runtime = {
+    fabric: { async open() {}, snapshot() { return { status: "READY", summary: { connections: 0, verifiedReadConnections: 0, bindings: 0, readyBindings: 0 }, connections: [], bindings: [] }; } },
+    async open() { calls.push("open"); },
+    snapshot() { return { state: "STOPPED", configured: true, externalWrites: false }; },
+    async runOnce() { return { status: "OK" }; },
+    async start() { return { state: "RUNNING" }; },
+    async stop() { calls.push("stop"); return { state: "STOPPED" }; },
+  };
+  const app = createLocalServer({ port: 0, host: "127.0.0.1", jackbotProviderHost: runtime });
+  await app.close();
+  assert.deepEqual(calls, []);
+});
+
+test("listen failure rolls back an injected runtime exactly once", async () => {
+  const blocker = createLocalServer({ port: 0, host: "127.0.0.1" });
+  const address = await blocker.listen();
+  const calls = [];
+  const runtime = {
+    fabric: { async open() {}, snapshot() { return { status: "READY", summary: { connections: 0, verifiedReadConnections: 0, bindings: 0, readyBindings: 0 }, connections: [], bindings: [] }; } },
+    async open() { calls.push("open"); },
+    snapshot() { return { state: "READY", configured: true, externalWrites: false }; },
+    async runOnce() { return { status: "OK" }; },
+    async start() { return { state: "RUNNING" }; },
+    async stop() { calls.push("stop"); return { state: "STOPPED" }; },
+  };
+  const app = createLocalServer({ port: address.port, host: "127.0.0.1", jackbotProviderHost: runtime });
+  try {
+    await assert.rejects(app.listen(), error => error?.code === "EADDRINUSE");
+    assert.deepEqual(calls, ["open", "stop"]);
+  } finally {
+    await app.close();
+    await blocker.close();
+  }
+  assert.deepEqual(calls, ["open", "stop"]);
+});

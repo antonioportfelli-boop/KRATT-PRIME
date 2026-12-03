@@ -150,6 +150,7 @@ export function createLocalServer({
     }
   }
 
+  let runtimeOpenAttempted = false;
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     const informationRoute = /^\/api\/jackbot\/(?:health|status|sources|events|changes|reports(?:\/[^/]+)?|analysis\/latest|findings|blockers|metrics|security\/findings)$/.test(url.pathname);
@@ -307,23 +308,47 @@ export function createLocalServer({
     jackbotProviderHost,
     jackbotInformationApi,
     async listen() {
-      await jackbotFabric.open();
-      if (activeJackbotRuntime) await activeJackbotRuntime.open();
-      return new Promise((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(port, host, () => {
-          server.removeListener("error", reject);
-          resolve(server.address());
+      try {
+        await jackbotFabric.open();
+        if (activeJackbotRuntime) {
+          runtimeOpenAttempted = true;
+          await activeJackbotRuntime.open();
+        }
+        return await new Promise((resolve, reject) => {
+          const onError = error => {
+            server.removeListener("listening", onListening);
+            reject(error);
+          };
+          const onListening = () => {
+            server.removeListener("error", onError);
+            resolve(server.address());
+          };
+          server.once("error", onError);
+          server.once("listening", onListening);
+          server.listen(port, host);
         });
-      });
+      } catch (error) {
+        if (activeJackbotRuntime && runtimeOpenAttempted) {
+          try { await activeJackbotRuntime.stop(); } catch { /* best-effort startup rollback */ }
+          runtimeOpenAttempted = false;
+        }
+        throw error;
+      }
     },
     async close() {
       jackbot.stop();
-      if (activeJackbotRuntime) await activeJackbotRuntime.stop();
-      if (!server.listening) return;
-      await new Promise((resolve, reject) => {
-        server.close(error => error ? reject(error) : resolve());
-      });
+      let runtimeStopError = null;
+      if (activeJackbotRuntime && runtimeOpenAttempted) {
+        runtimeOpenAttempted = false;
+        try { await activeJackbotRuntime.stop(); }
+        catch (error) { runtimeStopError = error; }
+      }
+      if (server.listening) {
+        await new Promise((resolve, reject) => {
+          server.close(error => error ? reject(error) : resolve());
+        });
+      }
+      if (runtimeStopError) throw runtimeStopError;
     },
   });
 }

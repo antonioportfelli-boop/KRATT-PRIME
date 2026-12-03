@@ -62,3 +62,11 @@ Persisted fabric evidence is intentionally stored in a minimal form without dupl
 ### Revalidation call-site correction
 
 The restore path now reconstructs the identity fields from the owning connection immediately before invoking the verifier. The regular live-probe path already supplies these fields; both paths now use the same full evidence identity contract.
+
+
+## Host startup and shutdown hardening — 2026-12-04
+
+- Runtime initialization is coalesced: concurrent `open()` calls share one initialization promise and cannot race to seed or restore the runtime journal.
+- Runtime `stop()` is safe before a successful open; it returns a stopped, unconfigured snapshot rather than throwing and masking the original startup error.
+- The loopback server tracks whether it attempted to open the injected provider runtime. A listen failure triggers best-effort runtime stop and clears the ownership flag; closing an unstarted server does not stop a runtime it never opened.
+- Server close still attempts HTTP shutdown if runtime stop fails, then surfaces the runtime stop error after server cleanup.

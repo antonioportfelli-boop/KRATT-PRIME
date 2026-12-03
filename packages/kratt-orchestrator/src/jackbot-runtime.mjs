@@ -178,6 +178,7 @@ export function createJackbotRuntime({
 
   let state = null;
   let opened = false;
+  let opening = null;
   let timer = null;
   let inFlight = null;
   let manualRun = false;
@@ -206,25 +207,34 @@ export function createJackbotRuntime({
 
   async function open() {
     if (opened) return snapshot();
-    await fabric.open();
-    await store.open();
-    const entries = await store.readAll();
-    const latest = [...entries].reverse().find(entry => entry.key === STORE_KEY);
-    if (latest) {
-      state = validateState(latest.value);
-    } else {
-      state = initialState(now);
-      const first = { ...state, revision: 1 };
-      const stored = await store.put({
-        idempotencyKey: "jackbot-runtime-1",
-        key: STORE_KEY,
-        value: first,
-      });
-      if (!stored || stored.ok !== true) throw new Error("JACKBOT_RUNTIME_INITIALIZE_FAILED");
-      state = validateState(first);
+    if (opening) return opening;
+    const attempt = (async () => {
+      await fabric.open();
+      await store.open();
+      const entries = await store.readAll();
+      const latest = [...entries].reverse().find(entry => entry.key === STORE_KEY);
+      if (latest) {
+        state = validateState(latest.value);
+      } else {
+        state = initialState(now);
+        const first = { ...state, revision: 1 };
+        const stored = await store.put({
+          idempotencyKey: "jackbot-runtime-1",
+          key: STORE_KEY,
+          value: first,
+        });
+        if (!stored || stored.ok !== true) throw new Error("JACKBOT_RUNTIME_INITIALIZE_FAILED");
+        state = validateState(first);
+      }
+      opened = true;
+      return snapshot();
+    })();
+    opening = attempt;
+    try {
+      return await attempt;
+    } finally {
+      if (opening === attempt) opening = null;
     }
-    opened = true;
-    return snapshot();
   }
 
   function snapshot() {
@@ -470,12 +480,36 @@ export function createJackbotRuntime({
   }
 
   async function stop() {
-    requireOpen();
+    if (opening) {
+      try { await opening; } catch { /* best-effort rollback after partial open */ }
+    }
     if (timer !== null) {
       clearIntervalImpl(timer);
       timer = null;
     }
     if (inFlight) await inFlight;
+    if (!opened || !state) {
+      return Object.freeze({
+        name: "JACKBOT PROVIDER RUNTIME",
+        schemaVersion: SCHEMA,
+        state: "STOPPED",
+        configured: false,
+        pollingEnabled: false,
+        externalConnections: false,
+        externalWrites: false,
+        deliveryMode: "AT_LEAST_ONCE",
+        persistence: "HOST_APPEND_ONLY_STORE",
+        summary: Object.freeze({
+          connections: 0, verifiedReadConnections: 0, bindings: 0,
+          activatedBindings: 0, recordedDeliveries: 0, cursors: 0, retryCounters: 0,
+        }),
+        lastRunAt: null,
+        lastStartedAt: null,
+        lastStoppedAt: null,
+        lastError: null,
+        lastSummary: null,
+      });
+    }
     await persist({ ...state, lastStoppedAt: isoNow(now) });
     return snapshot();
   }
