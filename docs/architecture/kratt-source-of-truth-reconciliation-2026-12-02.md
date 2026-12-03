@@ -20,7 +20,7 @@ Interim roles:
 | Personal fork | main | `8d49c5c3bc79bb3c77539c15430aa0ec565c5006` |
 | Organization repository | main | `e0f1510e4aec2c2437404b7c88030a189fb5a340` |
 
-The common ancestor returned by the current cross-fork comparison is `ef3422809bbc54381a9ca3a15904727074ca0b16`? This string must not be treated as authoritative unless verified against the source registry output.
+The common ancestor returned by the current cross-fork comparison is `ef3422809bbc54381a9ca3a15904727074ca0b16`.
 
 ## Measured divergence
 
