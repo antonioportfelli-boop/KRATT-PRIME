@@ -20,7 +20,7 @@ This is a point-in-time source map based on current GitHub and GitLab repository
 
 The personal repository is a fork of the organization repository. Exact compare result:
 
-- Common ancestor: `ef3422809bbc54381a9ca3a15904727074ca0b16`? No. The current compare response gives the common ancestor SHA as `ef3422809bbc54381a9ca3a15904727074ca0b16` only if it matches; see canonical source registry for the recorded exact value.
+- Common ancestor: `ef3422809bbc54381a9ca3a15904727074ca0b16`.
 - Personal side: 152 commits ahead, 377 commits behind.
 - Personal tree: 274 blob files.
 - Organization tree: 342 blob files.
