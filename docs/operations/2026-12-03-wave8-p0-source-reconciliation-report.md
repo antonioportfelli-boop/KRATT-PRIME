@@ -27,3 +27,14 @@ The connector confirmed the source files and baseline SHAs before edits. Local n
 - Do not merge this branch automatically or promote either KRATT main as canonical without owner review.
 
 Production, protected main branches, secrets, roles, hosting, external writes and production databases were not changed.
+
+## Exact-head verification update — 2026-12-03
+
+After a first CI failure caused by a test referring to the first array element rather than the stable `goliath-kernel` component ID, the test was repaired using an explicit ID lookup. The current verified feature HEAD was `cbcc808d7aa47b57beb4eba45d35c70b3c6955b5`; all five visible workflows succeeded on that exact SHA:
+- KRATT PRIME CI — success
+- CI — success
+- KRATT hardening checks — success
+- Dependency security remediation preview — success
+- KRATT performance integration benchmark — success
+
+The root manifest and committed lockfile remain synchronized at the pre-remediation Vite manifest range. The CI-generated dependency preview artifact from run `47049273077` resolved Vite `8.4.1` and source-map-js `1.3.0`; npm audit metadata reported zero vulnerabilities across info, low, moderate, high and critical severities. The proposal artifact is not yet committed as package-lock.json. No locally reconstructed or manually fabricated lockfile was committed. WP-03 therefore remains `IMPLEMENTED_NOT_VERIFIED` pending exact artifact promotion and a fresh clean install/audit on the resulting commit.
