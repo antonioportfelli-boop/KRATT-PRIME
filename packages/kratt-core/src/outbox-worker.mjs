@@ -132,6 +132,7 @@ export function createOutboxWorker({
         observe(duration, outcomeStatus === "COMPLETED" ? "completed" : "failed", reason);
 
         if (!finished.ok) {
+          emit("worker.lease_failed", item, "failed", "OUTBOX_LEASE_LOST", duration);
           emit("lease.fenced", item, "failed", "OUTBOX_LEASE_LOST", duration);
           results.push({ outbox_id: item.outbox_id, status: "LEASE_LOST" });
         } else if (outcomeStatus === "COMPLETED") {
@@ -155,7 +156,10 @@ export function createOutboxWorker({
           maxAttempts
         });
         observe(duration, "failed", errorCode);
-        emit("dispatch.failed", item, "failed", errorCode, duration);
+        const eventName = ["PROVIDER_TIMEOUT", "ETIMEDOUT", "ETIMED_OUT", "REQUEST_TIMEOUT"].includes(errorCode)
+          ? "provider.timeout"
+          : "dispatch.failed";
+        emit(eventName, item, "failed", eventName === "provider.timeout" ? "PROVIDER_TIMEOUT" : errorCode, duration);
         results.push({ outbox_id: item.outbox_id, status: "RETRY_SCHEDULED", retry, code: errorCode });
       }
     }
