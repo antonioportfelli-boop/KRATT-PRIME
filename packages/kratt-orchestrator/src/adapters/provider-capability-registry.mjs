@@ -39,6 +39,9 @@ function addCapability(adapter, capabilityId, permissionLevel, executionStatus, 
     source: {
       type: "source-inspection",
       revision: SOURCE_REVISION,
+      inspectedOn: "2026-12-03",
+      liveVerifiedAt: null,
+      verificationKind: "SOURCE_CODE_ONLY",
       files: adapter.sourceFiles,
     },
   };
@@ -148,11 +151,27 @@ export function listProviderCapabilityRecords() {
     })));
   }
 
-  return freezeDeep([...providers.values()].map((provider) => ({
-    ...provider,
-    adapters: [...provider.adapters],
-    capabilities: [...provider.capabilities],
-  })).sort((a, b) => a.providerId.localeCompare(b.providerId)));
+  return freezeDeep([...providers.values()].map((provider) => {
+    const hasExecutableAdapter = provider.adapters.some((item) =>
+      item.adapterStatus === "IMPLEMENTED" && item.httpMethod === "GET"
+    );
+    const hasOnlyBlockedAdapters = provider.adapters.length > 0 && !hasExecutableAdapter;
+    return {
+      ...provider,
+      // Provider code is not an authenticated live connection. Providers
+      // without an actual adapter remain NOT_CONNECTED even if a historical
+      // catalogue snapshot once described them as connected.
+      connectionStatus: provider.catalogState === "ERROR"
+        ? "FAILED"
+        : hasOnlyBlockedAdapters
+          ? "DEGRADED"
+          : hasExecutableAdapter
+            ? "CONFIGURED_UNVERIFIED"
+            : "NOT_CONNECTED",
+      adapters: [...provider.adapters],
+      capabilities: [...provider.capabilities],
+    };
+  }).sort((a, b) => a.providerId.localeCompare(b.providerId)));
 }
 
 const PROVIDERS = listProviderCapabilityRecords();

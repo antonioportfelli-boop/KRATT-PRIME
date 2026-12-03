@@ -81,7 +81,12 @@ test("supported GET capability resolution never asserts live authentication", ()
 
 test("Lovable remains explicitly unconnected until an actual runtime adapter exists", () => {
   const lovable = listProviderCapabilityRecords().find((item) => item.providerId === "lovable");
-  assert.equal(lovable.connectionStatus, "CONFIGURED_UNVERIFIED");
+  assert.equal(lovable.connectionStatus, "NOT_CONNECTED");
   assert.equal(lovable.adapters.length, 0);
   assert.equal(lovable.capabilities.length, 0);
+  const tinyfish = listProviderCapabilityRecords().find((item) => item.providerId === "tinyfish");
+  assert.equal(tinyfish.connectionStatus, "DEGRADED");
+  const gitlab = listProviderCapabilityRecords().find((item) => item.providerId === "gitlab");
+  assert.equal(gitlab.connectionStatus, "CONFIGURED_UNVERIFIED");
+  assert.equal(gitlab.adapters.some((item) => item.transportId === "https-rest"), true);
 });
