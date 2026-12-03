@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createOrchestrator } from "./orchestrator.mjs";
+import { createJackbotLoop } from "./jackbot-loop.mjs";
 import { segmentKnowledge } from "../../kratt-core/src/knowledge-segmentation.mjs";
 
 const UI_ROOT = fileURLToPath(new URL("../../../products/kratt-prime-console/", import.meta.url));
@@ -63,6 +64,10 @@ export function createLocalServer({ port = 4174, host = "127.0.0.1" } = {}) {
     });
   }
 
+  const jackbot = createJackbotLoop({ subscribeEvents: orchestrator.subscribeEvents });
+  const jackbotStart = jackbot.start();
+  if (jackbotStart.status !== "OK") throw new Error("JACKBOT_START_FAILED");
+
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     if (request.method === "GET" && url.pathname === "/api/health") {
@@ -72,7 +77,11 @@ export function createLocalServer({ port = 4174, host = "127.0.0.1" } = {}) {
         host: "loopback",
         externalConnections: false,
         externalWrites: false,
+        jackbot: jackbot.snapshot().status,
       });
+    }
+    if (request.method === "GET" && url.pathname === "/api/jackbot") {
+      return send(response, 200, jackbot.snapshot());
     }
     if (request.method === "GET" && url.pathname === "/api/state") {
       return send(response, 200, orchestrator.snapshot());
@@ -145,6 +154,7 @@ export function createLocalServer({ port = 4174, host = "127.0.0.1" } = {}) {
   return Object.freeze({
     server,
     orchestrator,
+    jackbot,
     listen() {
       return new Promise((resolve, reject) => {
         server.once("error", reject);
@@ -154,9 +164,10 @@ export function createLocalServer({ port = 4174, host = "127.0.0.1" } = {}) {
         });
       });
     },
-    close() {
-      return new Promise((resolve, reject) => {
-        if (!server.listening) return resolve();
+    async close() {
+      jackbot.stop();
+      if (!server.listening) return;
+      await new Promise((resolve, reject) => {
         server.close(error => error ? reject(error) : resolve());
       });
     },
