@@ -309,13 +309,18 @@ function validatePersistedSnapshot(value) {
       !Array.isArray(value.bindings) || !Array.isArray(value.deliveries) ||
       hasSecretLikeKey(value)) throw new Error("JACKBOT_FABRIC_STORE_SCHEMA_INVALID");
 
+  let migrationRequired = value.schemaVersion !== SCHEMA_VERSION;
   const legacySteelRef = "github:antonioportfelli-boop/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-";
   const canonicalSteelRef = "github:3XTRINITY-CORPORATION-AND-SOFTWARE/STEEL-3XTRINITY-CORPORATION-OFFICIAL-APP-";
   const connections = value.connections.map(item => {
     const upgraded = { ...item };
     if (item.connectionId === "github-main" && item.provider === "github") {
+      const existingCapabilities = Array.isArray(item.readCapabilities) ? item.readCapabilities : [];
+      if (!existingCapabilities.includes("github.commits.read") || !existingCapabilities.includes("github.pull-requests.read")) {
+        migrationRequired = true;
+      }
       upgraded.readCapabilities = [...new Set([
-        ...(Array.isArray(item.readCapabilities) ? item.readCapabilities : []),
+        ...existingCapabilities,
         "github.commits.read", "github.pull-requests.read",
       ])];
       if (Array.isArray(item.targets)) {
@@ -324,19 +329,26 @@ function validatePersistedSnapshot(value) {
           const next = target.targetRef === legacySteelRef
             ? { ...target, targetRef: canonicalSteelRef, visibility: "public" }
             : target;
+          if (target.targetRef === legacySteelRef) migrationRequired = true;
           targets.set(next.targetRef, next);
         }
         upgraded.targets = [...targets.values()];
       }
     }
     if (item.connectionId === "gitlab-arhidekt" && item.provider === "gitlab") {
-      upgraded.readCapabilities = [...new Set([
-        ...(Array.isArray(item.readCapabilities) ? item.readCapabilities : []),
-        "gitlab.pipelines.read",
-      ])];
-      const targets = new Map((Array.isArray(item.targets) ? item.targets : [])
-        .map(target => [target.targetRef, target]));
-      for (const target of GITLAB_PROJECT_TARGETS) targets.set(target.targetRef, target);
+      const existingCapabilities = Array.isArray(item.readCapabilities) ? item.readCapabilities : [];
+      if (!existingCapabilities.includes("gitlab.pipelines.read")) migrationRequired = true;
+      upgraded.readCapabilities = [...new Set([...existingCapabilities, "gitlab.pipelines.read"])];
+      const existingTargets = Array.isArray(item.targets) ? item.targets : [];
+      const targets = new Map(existingTargets.map(target => [target.targetRef, target]));
+      for (const target of GITLAB_PROJECT_TARGETS) {
+        const previous = targets.get(target.targetRef);
+        if (!previous || previous.kind !== target.kind ||
+            previous.defaultBranch !== target.defaultBranch || previous.visibility !== target.visibility) {
+          migrationRequired = true;
+        }
+        targets.set(target.targetRef, target);
+      }
       upgraded.targets = [...targets.values()];
     }
     return normalizeConnection(upgraded);
@@ -350,11 +362,21 @@ function validatePersistedSnapshot(value) {
     if (!connection) throw new Error("JACKBOT_FABRIC_STORE_BINDING_CONNECTION_MISSING");
     const upgraded = { ...item };
     if (item.connectionId === "github-main") {
+      if (item.sourceRef === legacySteelRef ||
+          !(item.eventTypes ?? []).includes("scm.commit.created") ||
+          !(item.requiredScopes ?? []).includes("github.commits.read") ||
+          !(item.requiredScopes ?? []).includes("github.pull-requests.read")) migrationRequired = true;
       upgraded.sourceRef = item.sourceRef === legacySteelRef ? canonicalSteelRef : item.sourceRef;
       upgraded.eventTypes = [...new Set([...(item.eventTypes ?? []), "scm.commit.created"])];
       upgraded.requiredScopes = [...new Set([...(item.requiredScopes ?? []), "github.commits.read", "github.pull-requests.read"])];
     }
     if (item.connectionId === "gitlab-arhidekt") {
+      if (!(item.eventTypes ?? []).includes("scm.pipeline.completed") ||
+          !(item.eventTypes ?? []).includes("scm.pipeline.failed") ||
+          !(item.requiredScopes ?? []).includes("gitlab.project.read") ||
+          !(item.requiredScopes ?? []).includes("gitlab.branches.read") ||
+          !(item.requiredScopes ?? []).includes("gitlab.merge-requests.read") ||
+          !(item.requiredScopes ?? []).includes("gitlab.pipelines.read")) migrationRequired = true;
       upgraded.eventTypes = [...new Set([
         ...(item.eventTypes ?? []),
         "scm.pipeline.completed", "scm.pipeline.failed",
@@ -392,6 +414,7 @@ function validatePersistedSnapshot(value) {
           ])],
         }, gitlabConnection);
       } else {
+        migrationRequired = true;
         bindings.push(normalizeBinding(createGitLabBinding(target), gitlabConnection));
       }
     }
@@ -420,7 +443,7 @@ function validatePersistedSnapshot(value) {
   });
   return Object.freeze({
     snapshot,
-    migrated: JSON.stringify(snapshot) !== JSON.stringify(value),
+    migrated: migrationRequired,
   });
 }
 
@@ -541,7 +564,23 @@ export function createJackbotIntegrationFabric({
         value: first,
       });
       if (!stored || stored.ok !== true) throw new Error("JACKBOT_FABRIC_INITIALIZE_FAILED");
-      state = validatePersistedSnapshot(first).snapshot;
+      const validatedSeed = validatePersistedSnapshot(first);
+      if (validatedSeed.migrated) {
+        const migratedSeed = deepFreeze({
+          ...validatedSeed.snapshot,
+          revision: first.revision + 1,
+          updatedAt: timestamp(now),
+        });
+        const migrationWrite = await store.put({
+          idempotencyKey: "jackbot-fabric-migration-v2-" + first.revision,
+          key: STORE_KEY,
+          value: migratedSeed,
+        });
+        if (!migrationWrite || migrationWrite.ok !== true) throw new Error("JACKBOT_FABRIC_MIGRATION_PERSIST_FAILED");
+        state = migratedSeed;
+      } else {
+        state = validatedSeed.snapshot;
+      }
     }
     opened = true;
     return snapshot();

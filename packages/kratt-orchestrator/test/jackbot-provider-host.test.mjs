@@ -240,7 +240,7 @@ function fixture({ denyRead = false, eventStore = null, intelligenceService = nu
 }
 
 test("PostgreSQL provider host composes request-bound GET reads, fabric verification and signed STEEL ACK", async () => {
-  const { host, calls } = fixture();
+  const { host, calls, persistedEvents } = fixture();
   await host.open();
   const summary = await host.runOnce();
 
@@ -403,7 +403,7 @@ test("provider host routes metadata events through the intelligence service befo
   const summary = await host.runOnce();
   assert.equal(opened, true);
   assert.equal(summary.status, "OK");
-  assert.equal(persisted.length, 15);
+  assert.equal(persisted.length, 45);
   assert.equal(persisted.every(event => event.schemaVersion === "jackbot-event/v1"), true);
   assert.equal(persisted.some(event => event.eventType === "scm.commit.created"), true);
   assert.equal(persisted.some(event => event.eventType === "scm.pipeline.failed"), true);
