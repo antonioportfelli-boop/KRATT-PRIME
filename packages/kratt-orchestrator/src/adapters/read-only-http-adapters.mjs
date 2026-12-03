@@ -232,6 +232,18 @@ async function readBoundedBody(response, maxBytes) {
   return Buffer.concat(chunks, total).toString("utf8");
 }
 
+function redactProviderData(value, depth = 0) {
+  if (depth > 16) return null;
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.slice(0, 1000).map(item => redactProviderData(item, depth + 1));
+  const output = {};
+  for (const [key, child] of Object.entries(value).slice(0, 1000)) {
+    if (/(secret|token|password|private.?key|authorization|credential|cookie)/i.test(key)) continue;
+    output[key] = redactProviderData(child, depth + 1);
+  }
+  return output;
+}
+
 function validExecution(execution, provider, idempotencyKey) {
   return execution && typeof execution === "object" &&
     validRef(execution.outboxId) &&
@@ -472,7 +484,7 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
           responseDigest,
           evidenceRef: evidence.evidenceRef,
           observedAt,
-          data,
+          data: redactProviderData(data),
         });
       } catch {
         throw new ProviderAdapterError("READ_RESULT_PERSISTENCE_FAILED", { retryable: true });

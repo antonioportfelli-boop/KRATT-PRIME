@@ -321,3 +321,34 @@ test("GitHub commit and GitLab pipeline adapters use fixed read-only endpoints",
   assert.equal(gitlab.calls.fetch[0].url, "https://gitlab.com/api/v4/projects/ARHIDEKT%2Fmy-side-project/pipelines?per_page=30");
   assert.equal(gitlab.calls.fetch[0].init.method, "GET");
 });
+
+
+test("provider result persistence redacts nested token and credential fields", async () => {
+  const payload = {
+    id: 85678631,
+    path_with_namespace: "ARHIDEKT/my-side-project",
+    runners_token: "must-not-persist",
+    nested: {
+      apiToken: "must-not-persist",
+      providerToken: "must-not-persist",
+      client_secret: "must-not-persist",
+      password: "must-not-persist",
+      safeLabel: "retained",
+    },
+  };
+  const { adapters, calls } = fixture({
+    fetchImpl: async () => new Response(JSON.stringify(payload), {
+      status: 200, headers: { "content-type": "application/json" },
+    }),
+  });
+  const task = makeTask("gitlab", "gitlab.project.read", "gitlab-project", "ARHIDEKT/my-side-project", "task-redact-01");
+  const result = await adapters.gitlab.read(makeInput(task));
+  assert.equal(result.status, "completed");
+  assert.equal(calls.results[0].data.runners_token, undefined);
+  assert.equal(calls.results[0].data.nested.apiToken, undefined);
+  assert.equal(calls.results[0].data.nested.providerToken, undefined);
+  assert.equal(calls.results[0].data.nested.client_secret, undefined);
+  assert.equal(calls.results[0].data.nested.password, undefined);
+  assert.equal(calls.results[0].data.nested.safeLabel, "retained");
+  assert.equal(JSON.stringify(calls.results).includes("must-not-persist"), false);
+});

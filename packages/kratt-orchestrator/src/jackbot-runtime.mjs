@@ -371,9 +371,11 @@ export function createJackbotRuntime({
         cursor,
         limit: maxEventsPerPoll,
       }));
-    } catch {
+    } catch (error) {
       summary.failures += 1;
-      summary.lastError = "HOST_POLL_FAILED";
+      summary.lastError = typeof error?.message === "string" && /^[A-Z0-9_:-]{1,96}$/.test(error.message)
+        ? error.message
+        : "HOST_POLL_FAILED";
       return;
     }
 
