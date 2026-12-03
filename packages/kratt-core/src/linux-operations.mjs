@@ -15,6 +15,10 @@ const command = (id, executable, args, purpose, dataClass = "SYSTEM_METADATA") =
   Object.freeze({ id, executable, args: Object.freeze(args), purpose, dataClass });
 
 export const LINUX_DIAGNOSTIC_COMMANDS = Object.freeze([
+  command("system.kernel", "uname", ["-srmo"], "Read kernel release, system name, and machine identity"),
+  command("system.cpu_count", "getconf", ["_NPROCESSORS_ONLN"], "Read online CPU count"),
+  command("system.cpu.details", "lscpu", ["--json"], "Read structured CPU and architecture metadata"),
+  command("system.memory", "free", ["-b"], "Read memory totals and available memory in bytes"),
   command("ip.addresses", "ip", ["-j", "-br", "address"], "Enumerate interface addresses", "NETWORK_METADATA"),
   command("ip.link_stats", "ip", ["-s", "-j", "link", "show"], "Read interface state and counters", "NETWORK_METADATA"),
   command("ip.routes.v4", "ip", ["-j", "route", "show", "table", "all"], "Read IPv4 routing tables", "NETWORK_METADATA"),

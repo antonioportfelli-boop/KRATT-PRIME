@@ -9,6 +9,9 @@ import {
 
 test("diagnostic command catalog is a fixed read-only allowlist", () => {
   assert.ok(LINUX_DIAGNOSTIC_COMMANDS.length >= 10);
+  for (const id of ["system.kernel", "system.cpu_count", "system.cpu.details", "system.memory"]) {
+    assert.ok(LINUX_DIAGNOSTIC_COMMANDS.some(item => item.id === id));
+  }
   for (const item of LINUX_DIAGNOSTIC_COMMANDS) {
     assert.equal(typeof item.id, "string");
     assert.equal(typeof item.executable, "string");
