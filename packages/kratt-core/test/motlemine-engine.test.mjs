@@ -174,3 +174,32 @@ test("shared supported dependencies do not create false cycles",()=>{
  assert.equal(r.claims.every(row=>row.status==="SUPPORTED"),true);
  assert.equal(r.claims.some(row=>row.reason==="DEPENDENCY_CYCLE"),false);
 });
+
+test("source independence uses an unambiguous source-type and source-id tuple",()=>{
+ const tupleEngine=createMotlemineEngine({verifyEvidence:()=>true,minIndependentSources:2});
+ const evidence=[
+  {...ev("e1","unused-1"),source:{source_type:"alpha:beta",source_id:"gamma",revision:null}},
+  {...ev("e2","unused-2"),source:{source_type:"alpha",source_id:"beta:gamma",revision:null}},
+ ];
+ const r=tupleEngine.analyze({analysis_id:"analysis-source-tuple",evidence,
+  claims:[claim("claim-01",[a("e1"),a("e2")])]});
+ assert.equal(r.claims[0].independent_support_sources,2);
+ assert.equal(r.claims[0].status,"SUPPORTED");
+});
+
+test("verifier cannot mutate validated evidence source or metadata",()=>{
+ let inspectedSourceId;
+ const guarded=createMotlemineEngine({verifyEvidence:e=>{
+  assert.throws(()=>{e.source.source_id="mutated-source";},TypeError);
+  assert.throws(()=>{e.metadata.injected="mutated";},TypeError);
+  inspectedSourceId=e.source.source_id;
+  return true;
+ },minIndependentSources:1});
+ const input=ev("e1","run1");
+ const r=guarded.analyze({analysis_id:"analysis-verifier-immutable",evidence:[input],
+  claims:[claim("claim-01",[a("e1")])]});
+ assert.equal(inspectedSourceId,"run1");
+ assert.equal(input.source.source_id,"run1");
+ assert.equal(r.claims[0].status,"SUPPORTED");
+});
+
