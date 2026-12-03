@@ -1,0 +1,470 @@
+import { createHash } from "node:crypto";
+
+const SCHEMA = "kratt-jackbot-runtime/v1";
+const STORE_KEY = "jackbot-runtime-state";
+const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
+const CURSOR = /^[A-Za-z0-9._:/+=@-]{1,512}$/;
+const DIGEST = /^sha256:[a-f0-9]{64}$/;
+const EVENT_TYPE = /^[a-z][a-z0-9._-]{1,95}$/;
+const MAX_EVENTS = 100;
+
+function isRecord(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function hasExactKeys(value, keys) {
+  if (!isRecord(value)) return false;
+  const own = Reflect.ownKeys(value);
+  if (own.length !== keys.length || own.some(key => typeof key !== "string" || !keys.includes(key))) return false;
+  return keys.every(key => {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return descriptor && Object.hasOwn(descriptor, "value") && descriptor.enumerable;
+  });
+}
+
+function validTime(value) {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+
+function isoNow(now) {
+  const value = now();
+  const milliseconds = value instanceof Date ? value.getTime()
+    : typeof value === "number" ? value : Date.parse(value);
+  if (!Number.isFinite(milliseconds)) throw new TypeError("JACKBOT_RUNTIME_CLOCK_INVALID");
+  return new Date(milliseconds).toISOString();
+}
+
+function freeze(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) freeze(child);
+  }
+  return value;
+}
+
+function digest(value) {
+  return "sha256:" + createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
+}
+
+function initialState(now) {
+  return {
+    schemaVersion: SCHEMA,
+    revision: 0,
+    updatedAt: isoNow(now),
+    cursors: {},
+    attempts: {},
+    lastRunAt: null,
+    lastStartedAt: null,
+    lastStoppedAt: null,
+    lastError: null,
+  };
+}
+
+function validateState(value) {
+  if (!hasExactKeys(value, [
+    "schemaVersion", "revision", "updatedAt", "cursors", "attempts",
+    "lastRunAt", "lastStartedAt", "lastStoppedAt", "lastError",
+  ]) || value.schemaVersion !== SCHEMA ||
+      !Number.isSafeInteger(value.revision) || value.revision < 1 ||
+      !validTime(value.updatedAt) || !isRecord(value.cursors) || !isRecord(value.attempts) ||
+      (value.lastRunAt !== null && !validTime(value.lastRunAt)) ||
+      (value.lastStartedAt !== null && !validTime(value.lastStartedAt)) ||
+      (value.lastStoppedAt !== null && !validTime(value.lastStoppedAt)) ||
+      (value.lastError !== null && (typeof value.lastError !== "string" || !/^[A-Z0-9_:-]{1,96}$/.test(value.lastError)))) {
+    throw new Error("JACKBOT_RUNTIME_STORE_SCHEMA_INVALID");
+  }
+  const cursors = {};
+  for (const [key, cursor] of Object.entries(value.cursors)) {
+    if (!ID.test(key) || typeof cursor !== "string" || !CURSOR.test(cursor)) {
+      throw new Error("JACKBOT_RUNTIME_CURSOR_INVALID");
+    }
+    cursors[key] = cursor;
+  }
+  const attempts = {};
+  for (const [key, attempt] of Object.entries(value.attempts)) {
+    if (typeof key !== "string" || key.length > 384 || !/^[A-Za-z0-9._:-]+$/.test(key) ||
+        !Number.isInteger(attempt) || attempt < 0 || attempt > 100) {
+      throw new Error("JACKBOT_RUNTIME_ATTEMPT_INVALID");
+    }
+    attempts[key] = attempt;
+  }
+  return freeze({
+    schemaVersion: SCHEMA,
+    revision: value.revision,
+    updatedAt: value.updatedAt,
+    cursors,
+    attempts,
+    lastRunAt: value.lastRunAt,
+    lastStartedAt: value.lastStartedAt,
+    lastStoppedAt: value.lastStoppedAt,
+    lastError: value.lastError,
+  });
+}
+
+function normalizeEvent(event, binding, observedAt) {
+  const keys = ["eventId", "eventType", "correlationId", "occurredAt", "payloadDigest", "evidenceRef"];
+  if (!hasExactKeys(event, keys) ||
+      typeof event.eventId !== "string" || !ID.test(event.eventId) ||
+      typeof event.eventType !== "string" || !EVENT_TYPE.test(event.eventType) ||
+      !binding.eventTypes.includes(event.eventType) ||
+      typeof event.correlationId !== "string" || !ID.test(event.correlationId) ||
+      !validTime(event.occurredAt) || Date.parse(event.occurredAt) > Date.parse(observedAt) ||
+      typeof event.payloadDigest !== "string" || !DIGEST.test(event.payloadDigest) ||
+      typeof event.evidenceRef !== "string" || !ID.test(event.evidenceRef)) {
+    throw new TypeError("JACKBOT_RUNTIME_EVENT_INVALID");
+  }
+  return freeze({
+    eventId: event.eventId,
+    eventType: event.eventType,
+    correlationId: event.correlationId,
+    occurredAt: event.occurredAt,
+    payloadDigest: event.payloadDigest,
+    evidenceRef: event.evidenceRef,
+  });
+}
+
+function normalizeBatch(value, binding, maxEvents) {
+  if (!hasExactKeys(value, ["events", "nextCursor", "observedAt"]) ||
+      !Array.isArray(value.events) || value.events.length > maxEvents ||
+      !validTime(value.observedAt) ||
+      (value.nextCursor !== null && (typeof value.nextCursor !== "string" || !CURSOR.test(value.nextCursor)))) {
+    throw new TypeError("JACKBOT_RUNTIME_POLL_BATCH_INVALID");
+  }
+  const events = value.events.map(event => normalizeEvent(event, binding, value.observedAt));
+  if (new Set(events.map(event => event.eventId)).size !== events.length) {
+    throw new TypeError("JACKBOT_RUNTIME_BATCH_DUPLICATE_EVENT");
+  }
+  return freeze({ events, nextCursor: value.nextCursor, observedAt: value.observedAt });
+}
+
+/**
+ * Durable JACKBOT worker coordinator.
+ *
+ * The host owns credentials, request-bound READ authorization, outbox dispatch,
+ * evidence verification and the delivery sink. This runtime only orchestrates
+ * those injected contracts; it never accepts provider tokens or payload bodies.
+ */
+export function createJackbotRuntime({
+  fabric,
+  store,
+  pollBinding,
+  deliverySink,
+  verifyDeliveryEvidence,
+  now = () => new Date().toISOString(),
+  intervalMs = 60_000,
+  maxEventsPerPoll = MAX_EVENTS,
+  setIntervalImpl = setInterval,
+  clearIntervalImpl = clearInterval,
+} = {}) {
+  if (!fabric || typeof fabric.open !== "function" ||
+      typeof fabric.snapshot !== "function" || typeof fabric.probe !== "function" ||
+      typeof fabric.activateBinding !== "function" || typeof fabric.recordDelivery !== "function") {
+    throw new TypeError("JACKBOT_RUNTIME_FABRIC_CONTRACT_REQUIRED");
+  }
+  if (!store || typeof store.open !== "function" ||
+      typeof store.readAll !== "function" || typeof store.put !== "function") {
+    throw new TypeError("JACKBOT_RUNTIME_DURABLE_STORE_REQUIRED");
+  }
+  if (typeof pollBinding !== "function") throw new TypeError("JACKBOT_RUNTIME_POLLER_REQUIRED");
+  if (!deliverySink || typeof deliverySink.publish !== "function") {
+    throw new TypeError("JACKBOT_RUNTIME_DELIVERY_SINK_REQUIRED");
+  }
+  if (typeof verifyDeliveryEvidence !== "function") {
+    throw new TypeError("JACKBOT_RUNTIME_DELIVERY_VERIFIER_REQUIRED");
+  }
+  if (typeof now !== "function" || typeof setIntervalImpl !== "function" ||
+      typeof clearIntervalImpl !== "function" ||
+      !Number.isSafeInteger(intervalMs) || intervalMs < 5_000 || intervalMs > 86_400_000 ||
+      !Number.isInteger(maxEventsPerPoll) || maxEventsPerPoll < 1 || maxEventsPerPoll > MAX_EVENTS) {
+    throw new TypeError("JACKBOT_RUNTIME_CONFIGURATION_INVALID");
+  }
+
+  let state = null;
+  let opened = false;
+  let timer = null;
+  let inFlight = null;
+  let manualRun = false;
+  let lastSummary = null;
+
+  function requireOpen() {
+    if (!opened || !state) throw new Error("JACKBOT_RUNTIME_NOT_OPEN");
+  }
+
+  async function persist(next) {
+    const updated = freeze({
+      ...next,
+      schemaVersion: SCHEMA,
+      revision: state.revision + 1,
+      updatedAt: isoNow(now),
+    });
+    const stored = await store.put({
+      idempotencyKey: "jackbot-runtime-" + updated.revision,
+      key: STORE_KEY,
+      value: updated,
+    });
+    if (!stored || stored.ok !== true) throw new Error("JACKBOT_RUNTIME_PERSIST_FAILED");
+    state = updated;
+    return updated;
+  }
+
+  async function open() {
+    if (opened) return snapshot();
+    await fabric.open();
+    await store.open();
+    const entries = await store.readAll();
+    const latest = [...entries].reverse().find(entry => entry.key === STORE_KEY);
+    if (latest) {
+      state = validateState(latest.value);
+    } else {
+      state = initialState(now);
+      const first = { ...state, revision: 1 };
+      const stored = await store.put({
+        idempotencyKey: "jackbot-runtime-1",
+        key: STORE_KEY,
+        value: first,
+      });
+      if (!stored || stored.ok !== true) throw new Error("JACKBOT_RUNTIME_INITIALIZE_FAILED");
+      state = validateState(first);
+    }
+    opened = true;
+    return snapshot();
+  }
+
+  function snapshot() {
+    requireOpen();
+    const fabricSnapshot = fabric.snapshot();
+    const verifiedConnections = fabricSnapshot.connections.filter(item => item.readReady).length;
+    const activeBindings = fabricSnapshot.bindings.filter(item =>
+      item.readiness === "READY_FOR_HOST_ACTIVATION" &&
+      fabricSnapshot.connections.some(connection => connection.connectionId === item.connectionId && connection.readReady)
+    ).length;
+    return freeze({
+      name: "JACKBOT PROVIDER RUNTIME",
+      schemaVersion: SCHEMA,
+      state: timer !== null ? "RUNNING" : manualRun ? "RUNNING_ONCE" : "STOPPED",
+      configured: true,
+      pollingEnabled: timer !== null,
+      externalConnections: verifiedConnections > 0,
+      externalWrites: false,
+      deliveryMode: "AT_LEAST_ONCE",
+      persistence: "HOST_APPEND_ONLY_STORE",
+      summary: {
+        connections: fabricSnapshot.connections.length,
+        verifiedReadConnections: verifiedConnections,
+        bindings: fabricSnapshot.bindings.length,
+        activatedBindings: activeBindings,
+        recordedDeliveries: fabricSnapshot.summary.recordedDeliveries,
+        cursors: Object.keys(state.cursors).length,
+        retryCounters: Object.keys(state.attempts).length,
+      },
+      lastRunAt: state.lastRunAt,
+      lastStartedAt: state.lastStartedAt,
+      lastStoppedAt: state.lastStoppedAt,
+      lastError: state.lastError,
+      lastSummary,
+    });
+  }
+
+  async function ensureConnections(summary) {
+    let current = fabric.snapshot();
+    for (const connection of current.connections) {
+      if (!connection.readReady) {
+        const result = await fabric.probe(connection.connectionId);
+        if (result?.status === "OK") summary.probed += 1;
+        else if (result?.status === "UNAVAILABLE") summary.waitingForHostProbe += 1;
+        else summary.failures += 1;
+      }
+    }
+    current = fabric.snapshot();
+    for (const binding of current.bindings) {
+      const connection = current.connections.find(item => item.connectionId === binding.connectionId);
+      if (!connection?.readReady || binding.state === "DISABLED" || binding.state === "ERROR") continue;
+      const result = await fabric.activateBinding(binding.bindingId);
+      if (result?.status === "OK") summary.activated += 1;
+      else if (result?.status !== "CONFLICT") summary.failures += 1;
+    }
+  }
+
+  async function deliverEvent(binding, connection, event, observedAt, summary) {
+    const attemptKey = binding.bindingId + ":" + event.eventId;
+    const existing = fabric.snapshot().deliveries.find(item =>
+      item.bindingId === binding.bindingId && item.eventId === event.eventId && item.outcome === "ACKED"
+    );
+    if (existing) {
+      summary.duplicates += 1;
+      return true;
+    }
+
+    const attempt = (state.attempts[attemptKey] ?? 0) + 1;
+    await persist({ ...state, attempts: { ...state.attempts, [attemptKey]: attempt } });
+
+    const idempotencyKey = "jackbot:" + binding.bindingId + ":" + event.eventId;
+    let receipt = null;
+    let verified = false;
+    try {
+      receipt = await deliverySink.publish(freeze({
+        schemaVersion: "kratt-jackbot-event/v1",
+        idempotencyKey,
+        bindingId: binding.bindingId,
+        connectionId: connection.connectionId,
+        sourceRef: binding.sourceRef,
+        event,
+      }));
+      if (hasExactKeys(receipt, ["status", "evidenceRef"]) &&
+          receipt.status === "ACCEPTED" && typeof receipt.evidenceRef === "string" && ID.test(receipt.evidenceRef)) {
+        verified = await verifyDeliveryEvidence(
+          freeze({ status: receipt.status, evidenceRef: receipt.evidenceRef }),
+          freeze({
+            idempotencyKey,
+            bindingId: binding.bindingId,
+            connectionId: connection.connectionId,
+            sourceRef: binding.sourceRef,
+            event,
+          }),
+        ) === true;
+      }
+    } catch {
+      verified = false;
+    }
+
+    const recorded = await fabric.recordDelivery({
+      bindingId: binding.bindingId,
+      eventId: event.eventId,
+      correlationId: event.correlationId,
+      payloadDigest: event.payloadDigest,
+      attempt,
+      outcome: verified ? "ACKED" : "RETRYABLE_FAILURE",
+      observedAt,
+      evidenceRef: verified ? receipt.evidenceRef : null,
+    });
+    if (recorded?.status !== "OK") {
+      summary.failures += 1;
+      summary.lastError = "DELIVERY_EVIDENCE_NOT_RECORDED";
+      return false;
+    }
+    if (verified) summary.delivered += 1;
+    else {
+      summary.failures += 1;
+      summary.lastError = "DELIVERY_RECEIPT_NOT_VERIFIED";
+    }
+    return verified;
+  }
+
+  async function pollOne(binding, connection, summary) {
+    const cursor = state.cursors[binding.bindingId] ?? null;
+    let rawBatch;
+    try {
+      rawBatch = await pollBinding(freeze({
+        connectionId: connection.connectionId,
+        provider: connection.provider,
+        accountRef: connection.accountRef,
+        sourceRef: binding.sourceRef,
+        bindingId: binding.bindingId,
+        eventTypes: binding.eventTypes,
+        requiredScopes: binding.requiredScopes,
+        cursor,
+        limit: maxEventsPerPoll,
+      }));
+    } catch {
+      summary.failures += 1;
+      summary.lastError = "HOST_POLL_FAILED";
+      return;
+    }
+
+    let batch;
+    try {
+      batch = normalizeBatch(rawBatch, binding, maxEventsPerPoll);
+    } catch {
+      summary.failures += 1;
+      summary.lastError = "POLL_BATCH_INVALID";
+      return;
+    }
+
+    let complete = true;
+    for (const event of batch.events) {
+      const ok = await deliverEvent(binding, connection, event, batch.observedAt, summary);
+      if (!ok) complete = false;
+    }
+    if (complete && batch.nextCursor !== null) {
+      await persist({
+        ...state,
+        cursors: { ...state.cursors, [binding.bindingId]: batch.nextCursor },
+        lastError: null,
+      });
+    } else if (!complete) {
+      summary.lastError = summary.lastError ?? "DELIVERY_INCOMPLETE";
+    }
+    summary.polled += 1;
+    summary.events += batch.events.length;
+  }
+
+  async function executeOnce() {
+    const summary = {
+      probed: 0, waitingForHostProbe: 0, activated: 0, polled: 0,
+      events: 0, delivered: 0, duplicates: 0, failures: 0, lastError: null,
+    };
+    try {
+      await ensureConnections(summary);
+      const current = fabric.snapshot();
+      for (const binding of current.bindings) {
+        const connection = current.connections.find(item => item.connectionId === binding.connectionId);
+        if (!connection?.readReady || binding.state === "DISABLED" || binding.state === "ERROR") continue;
+        const refreshedBinding = fabric.snapshot().bindings.find(item => item.bindingId === binding.bindingId);
+        if (refreshedBinding?.readiness !== "READY_FOR_HOST_ACTIVATION") continue;
+        await pollOne(refreshedBinding, connection, summary);
+      }
+      const completedAt = isoNow(now);
+      await persist({
+        ...state,
+        lastRunAt: completedAt,
+        lastError: summary.lastError ?? (summary.failures > 0 ? "RUNTIME_PARTIAL_FAILURE" : null),
+      });
+      lastSummary = freeze({ ...summary, completedAt, status: summary.failures > 0 ? "DEGRADED" : "OK" });
+      return lastSummary;
+    } catch {
+      const completedAt = isoNow(now);
+      await persist({
+        ...state,
+        lastRunAt: completedAt,
+        lastError: "RUNTIME_EXECUTION_FAILED",
+      }).catch(() => {});
+      lastSummary = freeze({ ...summary, lastError: "RUNTIME_EXECUTION_FAILED", completedAt, status: "DEGRADED" });
+      return lastSummary;
+    }
+  }
+
+  function runOnce() {
+    requireOpen();
+    if (inFlight) return inFlight;
+    manualRun = true;
+    inFlight = executeOnce().finally(() => {
+      manualRun = false;
+      inFlight = null;
+    });
+    return inFlight;
+  }
+
+  async function start({ runImmediately = true } = {}) {
+    requireOpen();
+    if (timer !== null) return snapshot();
+    await persist({ ...state, lastStartedAt: isoNow(now), lastStoppedAt: null });
+    if (runImmediately) await runOnce();
+    timer = setIntervalImpl(() => { void runOnce(); }, intervalMs);
+    return snapshot();
+  }
+
+  async function stop() {
+    requireOpen();
+    if (timer !== null) {
+      clearIntervalImpl(timer);
+      timer = null;
+    }
+    if (inFlight) await inFlight;
+    await persist({ ...state, lastStoppedAt: isoNow(now) });
+    return snapshot();
+  }
+
+  return Object.freeze({ open, snapshot, runOnce, start, stop });
+}

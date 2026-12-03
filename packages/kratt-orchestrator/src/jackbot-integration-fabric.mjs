@@ -384,7 +384,9 @@ export function createJackbotIntegrationFabric({
     if (readiness !== "DISABLED" && readiness !== "ERROR") {
       readiness = !current || !current.readReady
         ? "WAITING_FOR_CONNECTION_VERIFICATION"
-        : "WAITING_FOR_RUNTIME_POLL_WORKER";
+        : binding.state === "READY_FOR_HOST_ACTIVATION"
+          ? "READY_FOR_HOST_ACTIVATION"
+          : "WAITING_FOR_RUNTIME_POLL_WORKER";
     }
     return deepFreeze({ ...binding, readiness, active: false });
   }
@@ -474,6 +476,31 @@ export function createJackbotIntegrationFabric({
     }
     await persist({ ...state, bindings: [...state.bindings, binding] });
     return Object.freeze({ status: "OK", reason: "JACKBOT_BINDING_CREATED", bindingId: binding.bindingId });
+  }
+
+  async function activateBinding(bindingId) {
+    requireOpen();
+    if (typeof bindingId !== "string" || !SAFE_ID.test(bindingId)) {
+      return Object.freeze({ status: "DENY", reason: "JACKBOT_BINDING_ID_INVALID" });
+    }
+    const binding = state.bindings.find(item => item.bindingId === bindingId);
+    if (!binding) return Object.freeze({ status: "NOT_FOUND", reason: "JACKBOT_BINDING_NOT_FOUND" });
+    if (binding.state === "DISABLED" || binding.state === "ERROR") {
+      return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_BINDING_NOT_ACTIVATABLE" });
+    }
+    const connection = state.connections.find(item => item.connectionId === binding.connectionId);
+    if (!connection || !effectiveConnection(connection).readReady) {
+      return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_CONNECTION_NOT_VERIFIED" });
+    }
+    if (binding.state === "READY_FOR_HOST_ACTIVATION") {
+      return Object.freeze({ status: "OK", reason: "JACKBOT_BINDING_ALREADY_READY", bindingId });
+    }
+    const updated = normalizeBinding({ ...binding, state: "READY_FOR_HOST_ACTIVATION" }, connection);
+    await persist({
+      ...state,
+      bindings: state.bindings.map(item => item.bindingId === bindingId ? updated : item),
+    });
+    return Object.freeze({ status: "OK", reason: "JACKBOT_BINDING_READY_FOR_HOST_ACTIVATION", bindingId });
   }
 
   async function recordProbe({ connectionId, evidence } = {}) {
@@ -602,6 +629,7 @@ export function createJackbotIntegrationFabric({
     snapshot,
     registerConnection,
     createBinding,
+    activateBinding,
     recordProbe,
     probe,
     recordDelivery,

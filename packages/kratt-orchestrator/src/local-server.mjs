@@ -62,7 +62,16 @@ export function createLocalServer({
   jackbotFabricStore = createInMemoryJackbotFabricStore(),
   probeConnection = null,
   verifyConnectionEvidence = null,
+  jackbotRuntime = null,
 } = {}) {
+  if (jackbotRuntime !== null &&
+      (typeof jackbotRuntime.open !== "function" ||
+       typeof jackbotRuntime.snapshot !== "function" ||
+       typeof jackbotRuntime.runOnce !== "function" ||
+       typeof jackbotRuntime.start !== "function" ||
+       typeof jackbotRuntime.stop !== "function")) {
+    throw new TypeError("LOCAL_SERVER_JACKBOT_RUNTIME_CONTRACT_INVALID");
+  }
   if (host !== "127.0.0.1" && host !== "::1" && host !== "localhost") {
     throw new TypeError("LOCAL_SERVER_MUST_BIND_LOOPBACK");
   }
@@ -113,6 +122,9 @@ export function createLocalServer({
           bindings: fabric.summary.bindings,
           readyBindings: fabric.summary.readyBindings,
         },
+        providerRuntime: jackbotRuntime
+          ? jackbotRuntime.snapshot()
+          : { state: "NOT_CONFIGURED", configured: false, externalConnections: false, externalWrites: false },
       });
     }
     if (request.method === "GET" && url.pathname === "/api/jackbot") {
@@ -133,6 +145,24 @@ export function createLocalServer({
       return send(response, 200, {
         bindings: jackbotFabric.snapshot().bindings,
       });
+    }
+    if (request.method === "GET" && url.pathname === "/api/jackbot/runtime") {
+      return send(response, 200, jackbotRuntime
+        ? jackbotRuntime.snapshot()
+        : { state: "NOT_CONFIGURED", configured: false, externalConnections: false, externalWrites: false });
+    }
+    if (request.method === "POST" && url.pathname === "/api/jackbot/runtime/run") {
+      if (!jackbotRuntime) return send(response, 503, { status: "UNAVAILABLE", reason: "JACKBOT_RUNTIME_NOT_CONFIGURED" });
+      const result = await jackbotRuntime.runOnce();
+      return send(response, result.status === "DEGRADED" ? 503 : 200, result);
+    }
+    if (request.method === "POST" && url.pathname === "/api/jackbot/runtime/start") {
+      if (!jackbotRuntime) return send(response, 503, { status: "UNAVAILABLE", reason: "JACKBOT_RUNTIME_NOT_CONFIGURED" });
+      return send(response, 200, await jackbotRuntime.start());
+    }
+    if (request.method === "POST" && url.pathname === "/api/jackbot/runtime/stop") {
+      if (!jackbotRuntime) return send(response, 503, { status: "UNAVAILABLE", reason: "JACKBOT_RUNTIME_NOT_CONFIGURED" });
+      return send(response, 200, await jackbotRuntime.stop());
     }
     if (request.method === "GET" && url.pathname === "/api/state") {
       return send(response, 200, orchestrator.snapshot());
@@ -207,8 +237,10 @@ export function createLocalServer({
     orchestrator,
     jackbot,
     jackbotFabric,
+    jackbotRuntime,
     async listen() {
       await jackbotFabric.open();
+      if (jackbotRuntime) await jackbotRuntime.open();
       return new Promise((resolve, reject) => {
         server.once("error", reject);
         server.listen(port, host, () => {
@@ -219,6 +251,7 @@ export function createLocalServer({
     },
     async close() {
       jackbot.stop();
+      if (jackbotRuntime) await jackbotRuntime.stop();
       if (!server.listening) return;
       await new Promise((resolve, reject) => {
         server.close(error => error ? reject(error) : resolve());
