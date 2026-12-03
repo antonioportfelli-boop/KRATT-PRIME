@@ -123,7 +123,7 @@ export function createMotlemineEngine({verifyEvidence,minIndependentSources=2,ma
     independent_support_sources:supportSources.size,
     independent_refute_sources:refuteSources.size,
     rejected_or_unverified_evidence_ids:Object.freeze(claim.assessments.filter(a=>!trustedEvidence.has(a.evidence_id)).map(a=>a.evidence_id).sort()),
-    dependency_claim_ids:Object.freeze([...claim.depends_on]),
+    dependency_claim_ids:Object.freeze([...claim.depends_on].sort()),
    });
    reports.set(id,report);return report;
   }
