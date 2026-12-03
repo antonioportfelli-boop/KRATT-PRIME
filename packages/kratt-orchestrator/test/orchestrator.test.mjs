@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createOrchestrator } from "../src/orchestrator.mjs";
+import { createSecurityTelemetry } from "../../kratt-core/src/security-telemetry.mjs";
 
 const stamp = "2026-11-10T12:00:00.000Z";
 const testOrchestrator = options => createOrchestrator({
@@ -231,4 +232,84 @@ test("caller-supplied verified boolean cannot establish adapter trust", () => {
   });
   assert.equal(promoted.status, "DENY");
   assert.equal(promoted.reason, "TRUSTED_ADAPTER_VERIFIER_UNAVAILABLE");
+});
+
+
+test("security telemetry records approval and capability transitions without treating handler return as durable success", async () => {
+  const events = [];
+  const telemetry = createSecurityTelemetry({
+    sink: value => events.push(value),
+    now: () => stamp,
+  });
+  const orchestrator = testOrchestrator({
+    now: () => stamp,
+    telemetry,
+    verifyApproval: (artifact, binding) => artifact?.requestId === binding.requestId &&
+      artifact?.payloadDigest === binding.payloadDigest &&
+      artifact?.actor === binding.actor,
+  });
+  ready(orchestrator, descriptor(), { write: async () => ({ accepted: true }) });
+
+  const request = orchestrator.requestWrite({
+    adapterId: "github-main",
+    capability: "repo.write",
+    target: "feature/telemetry-test",
+    payload: { operation: "fixture-write" },
+    actor: "architect",
+  });
+  const completed = await orchestrator.approveAndExecuteWrite({
+    requestId: request.request.requestId,
+    approval: {
+      requestId: request.request.requestId,
+      payloadDigest: request.request.payloadDigest,
+      actor: request.request.actor,
+    },
+  });
+
+  assert.equal(completed.status, "OK");
+  assert.equal(events.some(item => item.name === "evidence.verified"), true);
+  assert.equal(events.some(item => item.name === "capability.promoted"), true);
+  assert.equal(events.some(item => item.name === "approval.requested"), true);
+  assert.equal(events.some(item => item.name === "approval.accepted"), true);
+  assert.equal(events.some(item => item.name === "dispatch.completed"), false);
+  assert.equal(events.some(item => item.name === "operation.durable_completed"), false);
+});
+
+test("security telemetry captures actor-bound cancellation and rejects mismatched actors", () => {
+  const events = [];
+  const telemetry = createSecurityTelemetry({ sink: value => events.push(value), now: () => stamp });
+  const orchestrator = testOrchestrator({ now: () => stamp, telemetry });
+  ready(orchestrator, descriptor(), { write: async () => ({}) });
+  const request = orchestrator.requestWrite({
+    adapterId: "github-main",
+    capability: "repo.write",
+    target: "feature/telemetry-cancel",
+    payload: { operation: "fixture-write" },
+    actor: "architect",
+  });
+
+  assert.equal(orchestrator.cancelWriteRequest({
+    requestId: request.request.requestId,
+    actor: "different-actor",
+  }).status, "DENY");
+  assert.equal(orchestrator.cancelWriteRequest({
+    requestId: request.request.requestId,
+    actor: "architect",
+  }).status, "OK");
+  assert.equal(events.some(item =>
+    item.name === "authorization.denied" && item.reason === "WRITE_CANCELLATION_ACTOR_MISMATCH"), true);
+  assert.equal(events.some(item => item.name === "cancellation.accepted"), true);
+});
+
+test("telemetry sink exceptions never change the governed operation result", () => {
+  const telemetry = { recordSecurityEvent() { throw new Error("sink fixture failure"); } };
+  const orchestrator = testOrchestrator({ now: () => stamp, telemetry });
+  const adapter = orchestrator.registerAdapter(descriptor());
+  assert.equal(orchestrator.transitionAdapter(adapter.id, "CONNECTED_UNVERIFIED").status, "OK");
+  assert.equal(orchestrator.transitionAdapter(adapter.id, "VERIFIED_READ_ONLY", {
+    attestation: "test-signed",
+    adapterId: adapter.id,
+    verifierId: "test-verifier",
+  }).status, "OK");
+  assert.equal(orchestrator.snapshot().adapters[0].state, "VERIFIED_READ_ONLY");
 });
