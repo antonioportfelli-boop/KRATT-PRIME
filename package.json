@@ -1,5 +1,5 @@
 {
-  "name": "trinitywayve-aura",
+  "name": "@3xtrinity/kratt-prime-workspace",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -20,7 +20,15 @@
     "wave8:migrate": "node scripts/wave8-apply-migration.mjs",
     "wave8:webhook": "node scripts/wave8-configure-webhook.mjs",
     "wave9:verify": "npm test && npm run typecheck && npm run build",
-    "wave10:verify": "npm test && npm run typecheck && npm run build"
+    "wave10:verify": "npm test && npm run typecheck && npm run build",
+    "aura:dev": "vite",
+    "aura:typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "aura:build": "tsc -p tsconfig.app.json --noEmit && vite build",
+    "kratt:test": "node --test packages/kratt-core/test/*.test.mjs packages/kratt-orchestrator/test/*.test.mjs",
+    "kratt:console": "node packages/kratt-orchestrator/src/local-server.mjs",
+    "kratt:console:static": "python3 -m http.server 4173 --directory products/kratt-prime-console",
+    "kratt:bench:throughput": "node packages/kratt-core/bench/throughput.mjs",
+    "kratt:bench:end-to-end": "node packages/kratt-core/bench/end-to-end.mjs"
   },
   "dependencies": {
     "react": "^19.2.8",
