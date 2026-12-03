@@ -186,3 +186,43 @@ test("ACK outcomes require durable evidence and delivery attempts are idempotent
   });
   assert.equal(replay.duplicate, true);
 });
+
+
+test("fabric persists through the production PrimeStore append-only journal", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { PrimeStore } = await import("../../kratt-core/src/prime-store.mjs");
+  const directory = await mkdtemp(join(tmpdir(), "jackbot-fabric-"));
+  const path = join(directory, "fabric.journal");
+  try {
+    const firstStore = new PrimeStore({ path });
+    const first = createJackbotIntegrationFabric({ store: firstStore, now: () => stamp });
+    await first.open();
+    const created = await first.createBinding({
+      bindingId: "gitlab-project-to-jackbot-v2",
+      connectionId: "gitlab-arhidekt",
+      sourceRef: "gitlab:85678631/ARHIDEKT/my-side-project",
+      targetRef: "jackbot:integration-events",
+      eventTypes: ["scm.merge_request.updated"],
+      transport: "POLL",
+      cursorStrategy: "provider_updated_at+immutable_id",
+      correlationKey: "provider+target+event_id",
+      dedupeKey: "provider+target+event_id+event_type",
+      schemaVersion: "kratt-scm-event/v1",
+      deliveryMode: "AT_LEAST_ONCE",
+      pollIntervalMs: 60_000,
+      requiredScopes: ["gitlab.project.read", "gitlab.merge-requests.read"],
+    });
+    assert.equal(created.status, "OK");
+    assert.equal((await firstStore.verify()).ok, true);
+
+    const secondStore = new PrimeStore({ path });
+    const second = createJackbotIntegrationFabric({ store: secondStore, now: () => stamp });
+    const restored = await second.open();
+    assert.equal(restored.revision, 2);
+    assert.equal(restored.bindings.some(item => item.bindingId === "gitlab-project-to-jackbot-v2"), true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
