@@ -125,6 +125,12 @@ test("readiness requires trusted time and reports expired evidence", () => {
   assert.equal(result.summary.staleEvidence.length, 8);
 });
 
+test("historical provider evidence cannot leave stale integrations marked verified", () => {
+  assert.ok(listControlPlaneIntegrations().every((item) =>
+    !["VERIFIED_READ_ONLY", "WRITE_ENABLED"].includes(item.state)
+  ));
+});
+
 test("catalogue records and nested capability arrays are immutable", () => {
   const item = getControlPlaneIntegration("github");
   assert.ok(Object.isFrozen(item));

@@ -224,3 +224,65 @@ test("write operations never reach credential resolution or network", async () =
   assert.equal(calls.credentials.length, 0);
   assert.equal(calls.fetch.length, 0);
 });
+
+
+test("non-JSON provider responses are rejected before evidence is persisted", async () => {
+  const { adapters, calls } = fixture({
+    fetchImpl: async () => new Response("<html>not JSON</html>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    }),
+  });
+  const task = makeTask("github", "github.repository.read", "repository", "owner/repo", "task-content-type");
+  const result = await adapters.github.read(makeInput(task));
+  assert.equal(result.status, "failed");
+  assert.equal(result.code, "PROVIDER_CONTENT_TYPE_INVALID");
+  assert.equal(calls.evidence.length, 0);
+  assert.equal(calls.results.length, 0);
+});
+
+test("provider timeouts abort the request and remain retryable", async () => {
+  const calls = { fetch: 0 };
+  const { adapters, calls: persisted } = fixture({
+    timeoutMs: 50,
+    fetchImpl: async (_url, init) => {
+      calls.fetch += 1;
+      return await new Promise((_resolve, reject) => {
+        init.signal.addEventListener("abort", () => {
+          const error = new Error("aborted");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      });
+    },
+  });
+  const task = makeTask("github", "github.repository.read", "repository", "owner/repo", "task-timeout");
+  await assert.rejects(adapters.github.read(makeInput(task)), (error) =>
+    error?.code === "PROVIDER_TIMEOUT" && error?.retryable === true
+  );
+  assert.equal(calls.fetch, 1);
+  assert.equal(persisted.evidence.length, 0);
+  assert.equal(persisted.results.length, 0);
+});
+
+test("oversized responses are rejected before body parsing or evidence persistence", async () => {
+  const { adapters, calls } = fixture({
+    maxResponseBytes: 1024,
+    fetchImpl: async () => ({
+      status: 200,
+      ok: true,
+      headers: new Headers({
+        "content-type": "application/json",
+        "content-length": "1025",
+      }),
+      body: null,
+      text: async () => JSON.stringify({ mustNotBeRead: true }),
+    }),
+  });
+  const task = makeTask("github", "github.repository.read", "repository", "owner/repo", "task-too-large");
+  const result = await adapters.github.read(makeInput(task));
+  assert.equal(result.status, "failed");
+  assert.equal(result.code, "PROVIDER_RESPONSE_TOO_LARGE");
+  assert.equal(calls.evidence.length, 0);
+  assert.equal(calls.results.length, 0);
+});

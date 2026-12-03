@@ -155,46 +155,11 @@ export class RemoteMcpReadOnlyClient {
     if (permitted !== true) throw new RemoteMcpReadOnlyError("MCP_OPERATION_DENIED");
   }
 
-  async #send(method, params, notification = false) {
-    const id = notification ? undefined : ++this.#id;
-    const body = JSON.stringify({ jsonrpc: "2.0", ...(notification ? {} : { id }), method, params });
-    const headers = new Headers({
-      Accept: "application/json, text/event-stream",
-      "Content-Type": "application/json",
-      ...this.#provider.headers,
-    });
-    if (this.#sessionId) headers.set("Mcp-Session-Id", this.#sessionId);
-    if (this.#protocolVersion) headers.set("MCP-Protocol-Version", this.#protocolVersion);
-
-    if (this.#getToken) {
-      let token;
-      try { token = await this.#getToken(); }
-      catch { throw new RemoteMcpReadOnlyError("MCP_CREDENTIAL_UNAVAILABLE"); }
-      if (token !== null && token !== undefined) {
-        if (typeof token !== "string" || !token.trim() || /[\r\n]/.test(token)) {
-          throw new RemoteMcpReadOnlyError("MCP_CREDENTIAL_INVALID");
-        }
-        headers.set("Authorization", "Bearer " + token);
-      }
-    }
-
-    let response;
-    try {
-      response = await this.#fetch(this.#provider.endpoint, {
-        method: "POST", headers, body, redirect: "error",
-        signal: AbortSignal.timeout(this.#timeoutMs),
-      });
-    } catch { throw new RemoteMcpReadOnlyError("MCP_TRANSPORT_FAILED"); }
-
-    const session = response.headers.get("Mcp-Session-Id");
-    if (session) this.#sessionId = session;
-    if (response.status === 401) throw new RemoteMcpReadOnlyError("MCP_AUTH_REQUIRED", 401);
-    if (response.status === 403) throw new RemoteMcpReadOnlyError("MCP_SCOPE_DENIED", 403);
-    if (notification && response.status === 202) return null;
-    if (!response.ok) throw new RemoteMcpReadOnlyError("MCP_HTTP_ERROR", response.status);
-    const text = await response.text();
-    if (notification) return null;
-    return decodeResponse(text, response.headers.get("content-type") || "application/json", id);
+  // Wave 7's network policy allows external HTTPS GET only.
+  // MCP Streamable HTTP requires POST, so block it at the transport boundary
+  // before authorization credentials, tokens, or fetch can be accessed.
+  async #send() {
+    throw new RemoteMcpReadOnlyError("MCP_TRANSPORT_BLOCKED_BY_GET_ONLY_POLICY");
   }
 
   async initialize() {

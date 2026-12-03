@@ -2,8 +2,10 @@
  * Cross-platform source-of-truth catalogue for KRATT control-plane integrations.
  *
  * Descriptive metadata only: no credentials, network calls, persistence,
- * external side effects, or assertion that a provider is currently live.
- * A provider's state must be advanced only from trusted probe evidence.
+ * or external side effects. Catalogue operations describe provider-level
+ * functions, not adapter grants. Runtime permissions are defined by the
+ * concrete adapter capability registry. Historical evidence is not live
+ * connection proof; stale records remain CONNECTED_UNVERIFIED.
  */
 
 import { INTEGRATION_STATES, validateIntegrationRecord } from "./integration-registry.mjs";
@@ -31,7 +33,7 @@ const providerRecords = [
     name: "GitHub — KRATT PRIME",
     system_role: "source-control-and-ci-evidence",
     owner_system: "github",
-    state: "VERIFIED_READ_ONLY",
+    state: "CONNECTED_UNVERIFIED",
     read_operations: ["repository.read", "branch.read", "pull-request.read", "commit.read"],
     write_operations: ["branch.create", "file.write", "pull-request.create", "pull-request.merge"],
     source_of_truth: "GitHub repository",
@@ -82,7 +84,7 @@ const providerRecords = [
     name: "Asana — KRATT PRIME programme",
     system_role: "programme-management",
     owner_system: "asana",
-    state: "VERIFIED_READ_ONLY",
+    state: "CONNECTED_UNVERIFIED",
     read_operations: ["project.read", "task.read"],
     write_operations: ["task.create", "task.update"],
     source_of_truth: "Asana programme project",
@@ -99,7 +101,7 @@ const providerRecords = [
     name: "Linear — KRATT PRIME Hybrid Main",
     system_role: "engineering-issue-tracking",
     owner_system: "linear",
-    state: "VERIFIED_READ_ONLY",
+    state: "CONNECTED_UNVERIFIED",
     read_operations: ["project.read", "issue.read"],
     write_operations: ["issue.comment", "issue.create", "issue.update"],
     source_of_truth: "Linear engineering project",
