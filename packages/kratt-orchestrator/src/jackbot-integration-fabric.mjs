@@ -179,7 +179,7 @@ function createGitLabBinding(target) {
   const projectId = target.targetRef.slice("gitlab:".length).split("/", 1)[0];
   if (!/^[1-9][0-9]{1,15}$/.test(projectId)) throw new TypeError("JACKBOT_GITLAB_PROJECT_ID_INVALID");
   return {
-    bindingId: projectId === "85678631" ? "gitlab-arhidekt-to-jackbot" : \`gitlab-project-\${projectId}-to-jackbot\`,
+    bindingId: projectId === "85678631" ? "gitlab-arhidekt-to-jackbot" : "gitlab-project-" + projectId + "-to-jackbot",
     connectionId: "gitlab-arhidekt",
     sourceRef: target.targetRef,
     targetRef: "jackbot:scm-activity",
