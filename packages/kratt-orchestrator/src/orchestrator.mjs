@@ -81,8 +81,11 @@ function result(status, reason, extra = {}) {
  * create network connections, infer trust from connector names, or persist
  * credentials. All writes require a request-scoped approval verifier.
  */
-export function createOrchestrator({ now = () => new Date().toISOString(), verifyApproval, verifyAdapterEvidence } = {}) {
+export function createOrchestrator({ now = () => new Date().toISOString(), verifyApproval, verifyAdapterEvidence, telemetry } = {}) {
   if (typeof now !== "function") throw new TypeError("TRUSTED_CLOCK_REQUIRED");
+  if (telemetry !== undefined && (!telemetry || typeof telemetry.recordSecurityEvent !== "function")) {
+    throw new TypeError("SECURITY_TELEMETRY_INVALID");
+  }
 
   const adapters = new Map();
   const implementations = new Map();
@@ -90,6 +93,15 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
   const pending = new Map();
   const intakes = [];
   const segmentations = [];
+
+  function recordTelemetry(name, outcome, reason, component, correlationId = randomUUID()) {
+    if (!telemetry) return;
+    try {
+      telemetry.recordSecurityEvent({ name, outcome, reason, component, correlationId });
+    } catch {
+      // Operational telemetry must never change a governed operation's result.
+    }
+  }
 
   function emit(type, source, payload, correlationId = randomUUID()) {
     const occurredAt = now();
@@ -158,9 +170,11 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
     }
     if (nextState === "VERIFIED_READ_ONLY" && current.state === "CONNECTED_UNVERIFIED") {
       if (typeof verifyAdapterEvidence !== "function") {
+        recordTelemetry("evidence.verification_failed", "failed", "TRUSTED_ADAPTER_VERIFIER_UNAVAILABLE", "evidence");
         return result("DENY", "TRUSTED_ADAPTER_VERIFIER_UNAVAILABLE");
       }
       if (!evidence || typeof evidence.verifierId !== "string" || !evidence.verifierId.trim()) {
+        recordTelemetry("evidence.verification_failed", "failed", "TRUSTED_ADAPTER_VERIFICATION_REQUIRED", "evidence");
         return result("DENY", "TRUSTED_ADAPTER_VERIFICATION_REQUIRED");
       }
       let verified = false;
@@ -169,7 +183,11 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
       } catch {
         verified = false;
       }
-      if (!verified) return result("DENY", "TRUSTED_ADAPTER_VERIFICATION_REQUIRED");
+      if (!verified) {
+        recordTelemetry("evidence.verification_failed", "failed", "TRUSTED_ADAPTER_VERIFICATION_REQUIRED", "evidence");
+        return result("DENY", "TRUSTED_ADAPTER_VERIFICATION_REQUIRED");
+      }
+      recordTelemetry("evidence.verified", "verified", "TRUSTED_ADAPTER_EVIDENCE_VERIFIED", "evidence");
     }
     const updated = freeze({
       ...current,
@@ -183,16 +201,24 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
       nextState,
       verifierId: nextState === "VERIFIED_READ_ONLY" && current.state === "CONNECTED_UNVERIFIED" ? evidence.verifierId : null,
     });
+    if (nextState === "VERIFIED_READ_ONLY" && current.state === "CONNECTED_UNVERIFIED") {
+      recordTelemetry("capability.promoted", "promoted", "READ_ONLY_CAPABILITY_VERIFIED", "adapter");
+    }
     return result("OK", "ADAPTER_STATE_UPDATED", { adapter: updated });
   }
 
   async function executeRead({ adapterId, capability, input, correlationId = randomUUID() }) {
     const adapter = adapters.get(adapterId);
     if (!adapter) return result("NOT_FOUND", "ADAPTER_NOT_REGISTERED");
-    if (!READ_STATES.has(adapter.state)) return result("BLOCKED", "ADAPTER_NOT_VERIFIED_READ_ONLY");
+    if (!READ_STATES.has(adapter.state)) {
+      recordTelemetry("authorization.blocked", "blocked", "ADAPTER_NOT_VERIFIED_READ_ONLY", "policy-engine", correlationId);
+      return result("BLOCKED", "ADAPTER_NOT_VERIFIED_READ_ONLY");
+    }
     if (!adapter.permissions.read || !adapter.capabilities.includes(capability)) {
+      recordTelemetry("authorization.denied", "denied", "READ_CAPABILITY_NOT_GRANTED", "policy-engine", correlationId);
       return result("DENY", "READ_CAPABILITY_NOT_GRANTED");
     }
+    recordTelemetry("authorization.allowed", "allowed", "READ_CAPABILITY_GRANTED", "policy-engine", correlationId);
     const handler = implementations.get(adapterId)?.read;
     if (typeof handler !== "function") return result("UNAVAILABLE", "READ_HANDLER_NOT_CONFIGURED");
     try {
@@ -209,6 +235,7 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
       return result("OK", "READ_COMPLETED", { output, provenance });
     } catch (error) {
       emit("ADAPTER_READ_FAILED", adapterId, { reason: "ADAPTER_HANDLER_FAILED" }, correlationId);
+      recordTelemetry("adapter.failed", "failed", "ADAPTER_HANDLER_FAILED", "adapter", correlationId);
       return result("ERROR", "ADAPTER_HANDLER_FAILED");
     }
   }
@@ -217,13 +244,16 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
     const adapter = adapters.get(adapterId);
     if (!adapter) return result("NOT_FOUND", "ADAPTER_NOT_REGISTERED");
     if (!adapter.permissions.write || !adapter.capabilities.includes(capability)) {
+      recordTelemetry("authorization.denied", "denied", "WRITE_CAPABILITY_NOT_GRANTED", "policy-engine", correlationId);
       return result("DENY", "WRITE_CAPABILITY_NOT_GRANTED");
     }
     if (adapter.state !== "VERIFIED_READ_ONLY") {
+      recordTelemetry("authorization.blocked", "blocked", "ADAPTER_NOT_IN_VERIFIED_STATE", "policy-engine", correlationId);
       return result("BLOCKED", "ADAPTER_NOT_IN_VERIFIED_STATE");
     }
     if (!target || typeof target !== "string" || !target.trim() || target.length > 512 ||
         /[\u0000-\u001f\u007f]/.test(target) || !ID.test(actor ?? "")) {
+      recordTelemetry("authorization.denied", "denied", "WRITE_REQUEST_SCOPE_INVALID", "policy-engine", correlationId);
       return result("DENY", "WRITE_REQUEST_SCOPE_INVALID");
     }
     const requestedAt = now();
@@ -231,6 +261,7 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
     if (!Number.isFinite(requestedTime)) return result("BLOCKED", "TRUSTED_CLOCK_UNAVAILABLE");
     let payloadDigest;
     try { payloadDigest = digest(payload); } catch {
+      recordTelemetry("authorization.denied", "denied", "WRITE_PAYLOAD_NOT_CANONICAL", "policy-engine", correlationId);
       return result("DENY", "WRITE_PAYLOAD_NOT_CANONICAL");
     }
     const requestId = randomUUID();
@@ -253,13 +284,17 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
       return transitioned;
     }
     emit("WRITE_REQUESTED", adapterId, request, correlationId);
+    recordTelemetry("approval.requested", "requested", "REQUEST_BOUND_APPROVAL_REQUIRED", "approval", correlationId);
     return result("PENDING_APPROVAL", "REQUEST_BOUND_APPROVAL_REQUIRED", { request });
   }
 
   async function approveAndExecuteWrite({ requestId, approval }) {
     const item = pending.get(requestId);
     if (!item) return result("NOT_FOUND", "WRITE_REQUEST_NOT_FOUND");
-    if (typeof verifyApproval !== "function") return result("DENY", "TRUSTED_APPROVAL_VERIFIER_UNAVAILABLE");
+    if (typeof verifyApproval !== "function") {
+      recordTelemetry("authorization.blocked", "blocked", "TRUSTED_APPROVAL_VERIFIER_UNAVAILABLE", "approval", item.request.correlationId);
+      return result("DENY", "TRUSTED_APPROVAL_VERIFIER_UNAVAILABLE");
+    }
 
     const { request } = item;
     const binding = freeze({
@@ -278,6 +313,7 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
       pending.delete(requestId);
       transitionAdapter(request.adapterId, "VERIFIED_READ_ONLY");
       emit("WRITE_EXPIRED", request.adapterId, { requestId, reason: "APPROVAL_WINDOW_EXPIRED" }, request.correlationId);
+      recordTelemetry("approval.rejected", "expired", "APPROVAL_WINDOW_EXPIRED", "approval", request.correlationId);
       return result("DENY", "WRITE_REQUEST_EXPIRED");
     }
     let approved = false;
@@ -286,14 +322,17 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
       pending.delete(requestId);
       transitionAdapter(request.adapterId, "VERIFIED_READ_ONLY");
       emit("WRITE_DENIED", request.adapterId, { requestId, reason: "APPROVAL_INVALID_OR_MISMATCHED" }, request.correlationId);
+      recordTelemetry("approval.rejected", "denied", "APPROVAL_INVALID_OR_MISMATCHED", "approval", request.correlationId);
       return result("DENY", "APPROVAL_INVALID_OR_MISMATCHED");
     }
 
+    recordTelemetry("approval.accepted", "allowed", "REQUEST_BOUND_APPROVAL_VERIFIED", "approval", request.correlationId);
     const adapter = adapters.get(request.adapterId);
     const handler = implementations.get(request.adapterId)?.write;
     if (!adapter || adapter.state !== "WRITE_PENDING_APPROVAL" || typeof handler !== "function") {
       pending.delete(requestId);
       if (adapter?.state === "WRITE_PENDING_APPROVAL") transitionAdapter(request.adapterId, "VERIFIED_READ_ONLY");
+      recordTelemetry("authorization.blocked", "blocked", "WRITE_HANDLER_OR_STATE_UNAVAILABLE", "policy-engine", request.correlationId);
       return result("BLOCKED", "WRITE_HANDLER_OR_STATE_UNAVAILABLE");
     }
 
@@ -312,11 +351,13 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
         target: request.target,
         outputDigest: digest(output),
       }, request.correlationId);
+      // This in-memory adapter result is not a durable receipt; do not emit a success telemetry event.
       return result("OK", "WRITE_COMPLETED", { output, requestId });
     } catch (error) {
       pending.delete(requestId);
       transitionAdapter(request.adapterId, "VERIFIED_READ_ONLY");
       emit("WRITE_FAILED", request.adapterId, { requestId, reason: "ADAPTER_HANDLER_FAILED" }, request.correlationId);
+      recordTelemetry("adapter.failed", "failed", "ADAPTER_HANDLER_FAILED", "adapter", request.correlationId);
       return result("ERROR", "ADAPTER_HANDLER_FAILED");
     }
   }
@@ -324,10 +365,14 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
   function cancelWriteRequest({ requestId, actor } = {}) {
     const item = pending.get(requestId);
     if (!item) return result("NOT_FOUND", "WRITE_REQUEST_NOT_FOUND");
-    if (item.request.actor !== actor) return result("DENY", "WRITE_CANCELLATION_ACTOR_MISMATCH");
+    if (item.request.actor !== actor) {
+      recordTelemetry("authorization.denied", "denied", "WRITE_CANCELLATION_ACTOR_MISMATCH", "policy-engine", item.request.correlationId);
+      return result("DENY", "WRITE_CANCELLATION_ACTOR_MISMATCH");
+    }
     pending.delete(requestId);
     transitionAdapter(item.request.adapterId, "VERIFIED_READ_ONLY");
     emit("WRITE_CANCELLED", item.request.adapterId, { requestId, actor }, item.request.correlationId);
+    recordTelemetry("cancellation.accepted", "cancelled", "ACTOR_BOUND_CANCELLATION", "approval", item.request.correlationId);
     return result("OK", "WRITE_REQUEST_CANCELLED", { requestId });
   }
 

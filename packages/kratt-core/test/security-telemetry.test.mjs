@@ -92,3 +92,65 @@ test("clock failure and malformed event getters cannot escape the telemetry boun
   Object.defineProperty(malformed, "name", { enumerable: true, get() { throw new Error("getter"); } });
   assert.equal(telemetry.recordSecurityEvent(malformed), false);
 });
+
+test("accepts the governed security, approval, evidence, cancellation, queue and worker event taxonomy", () => {
+  const telemetry = createSecurityTelemetry();
+  const cases = [
+    ["authorization.allowed", "allowed"],
+    ["authorization.denied", "denied"],
+    ["authorization.blocked", "blocked"],
+    ["approval.requested", "requested"],
+    ["approval.accepted", "allowed"],
+    ["approval.rejected", "rejected"],
+    ["evidence.verified", "verified"],
+    ["evidence.verification_failed", "failed"],
+    ["cancellation.requested", "requested"],
+    ["cancellation.accepted", "cancelled"],
+    ["replay.detected", "denied"],
+    ["capability.promoted", "promoted"],
+    ["adapter.failed", "failed"],
+    ["provider.timeout", "failed"],
+    ["queue.saturated", "saturated"],
+    ["queue.rejected", "rejected"],
+    ["worker.lease_failed", "failed"],
+    ["lease.fenced", "blocked"],
+    ["dispatch.intent_committed", "allowed"],
+    ["dispatch.failed", "failed"],
+    ["dispatch.cancelled", "cancelled"],
+    ["operation.durable_failed", "failed"],
+  ];
+  for (const [name, outcome] of cases) {
+    assert.equal(telemetry.recordSecurityEvent(event(cases.indexOf(cases.find(item => item[0] === name)) + 20, {
+      name, outcome, reason: "FIXTURE_EVENT",
+    })), true, name);
+  }
+});
+
+test("metric component labels collapse unknown identifiers to a bounded value", () => {
+  const events = [];
+  const telemetry = createSecurityTelemetry({ sink: value => events.push(value) });
+  assert.equal(telemetry.increment("kratt.authorization.total", {
+    component: "tenant-123456789",
+    outcome: "allowed",
+    reason: "OK",
+  }), true);
+  assert.equal(telemetry.recordSecurityEvent(event(21, { component: "tenant-123456789" })), true);
+  assert.equal(events[0].component, "unknown");
+  assert.equal(telemetry.snapshot().counters[0].key.includes("tenant-123456789"), false);
+});
+
+test("rejects raw payload fields and requires a durable receipt before completion success", () => {
+  const telemetry = createSecurityTelemetry();
+  assert.equal(telemetry.recordSecurityEvent(event(22, { payload: "sensitive prompt" })), false);
+  assert.equal(telemetry.recordSecurityEvent(event(23, {
+    name: "dispatch.completed",
+    outcome: "completed",
+    reason: "OPERATION_COMPLETED",
+  })), false);
+  assert.equal(telemetry.recordSecurityEvent(event(24, {
+    name: "operation.durable_completed",
+    outcome: "completed",
+    reason: "DURABLE_COMMIT_RECORDED",
+    durableReceipt: "sha256:" + "a".repeat(64),
+  })), true);
+});

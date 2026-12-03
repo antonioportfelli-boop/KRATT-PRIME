@@ -2,6 +2,7 @@ import { performance } from "node:perf_hooks";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
 const ERROR_CODE = /^[A-Z0-9_:-]{1,96}$/;
+const DURABLE_RECEIPT = /^sha256:[a-f0-9]{64}$/;
 
 function taskCorrelationId(item) {
   const value = item?.correlation_id ?? item?.payload?.correlation_id ?? item?.payload?.task?.task_id ?? item?.payload?.task_id;
@@ -42,7 +43,7 @@ export function createOutboxWorker({
     throw new TypeError("OUTBOX_TELEMETRY_INVALID");
   }
 
-  function emit(name, item, outcome, reason, durationMs = null) {
+  function emit(name, item, outcome, reason, durationMs = null, durableReceipt = null) {
     const correlationId = taskCorrelationId(item);
     if (!telemetry || !correlationId) return;
     try {
@@ -52,7 +53,8 @@ export function createOutboxWorker({
         component: "outbox-worker",
         outcome,
         reason,
-        ...(durationMs === null ? {} : { durationMs })
+        ...(durationMs === null ? {} : { durationMs }),
+        ...(DURABLE_RECEIPT.test(durableReceipt ?? "") ? { durableReceipt } : {})
       });
     } catch { /* telemetry must not change outbox state or delivery */ }
   }
@@ -130,13 +132,18 @@ export function createOutboxWorker({
         observe(duration, outcomeStatus === "COMPLETED" ? "completed" : "failed", reason);
 
         if (!finished.ok) {
+          emit("worker.lease_failed", item, "failed", "OUTBOX_LEASE_LOST", duration);
           emit("lease.fenced", item, "failed", "OUTBOX_LEASE_LOST", duration);
           results.push({ outbox_id: item.outbox_id, status: "LEASE_LOST" });
         } else if (outcomeStatus === "COMPLETED") {
-          emit("dispatch.completed", item, "completed", reason, duration);
-          results.push({ outbox_id: item.outbox_id, status: "RECORDED" });
+          if (DURABLE_RECEIPT.test(finished.durable_receipt ?? "")) {
+            emit("dispatch.completed", item, "completed", reason, duration, finished.durable_receipt);
+            results.push({ outbox_id: item.outbox_id, status: "RECORDED" });
+          } else {
+            results.push({ outbox_id: item.outbox_id, status: "RECORDED", telemetry: "DURABLE_RECEIPT_MISSING" });
+          }
         } else {
-          emit("dispatch.failed", item, "failed", reason, duration);
+          emit("dispatch.failed", item, "failed", reason, duration, finished.durable_receipt);
           results.push({ outbox_id: item.outbox_id, status: "RECORDED", code: reason });
         }
       } catch (error) {
@@ -149,7 +156,10 @@ export function createOutboxWorker({
           maxAttempts
         });
         observe(duration, "failed", errorCode);
-        emit("dispatch.failed", item, "failed", errorCode, duration);
+        const eventName = ["PROVIDER_TIMEOUT", "ETIMEDOUT", "ETIMED_OUT", "REQUEST_TIMEOUT"].includes(errorCode)
+          ? "provider.timeout"
+          : "dispatch.failed";
+        emit(eventName, item, "failed", eventName === "provider.timeout" ? "PROVIDER_TIMEOUT" : errorCode, duration);
         results.push({ outbox_id: item.outbox_id, status: "RETRY_SCHEDULED", retry, code: errorCode });
       }
     }

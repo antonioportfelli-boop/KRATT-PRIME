@@ -3,16 +3,28 @@ import { performance } from "node:perf_hooks";
 
 const EVENT_TYPES = new Set([
   "authorization.allowed", "authorization.denied", "authorization.blocked",
-  "dispatch.intent_committed", "dispatch.completed", "dispatch.failed",
-  "dispatch.cancelled", "queue.rejected", "lease.fenced", "evidence.verification_failed",
+  "approval.requested", "approval.accepted", "approval.rejected",
+  "evidence.verified", "evidence.verification_failed",
+  "cancellation.requested", "cancellation.accepted", "replay.detected",
+  "capability.promoted", "adapter.failed", "provider.timeout",
+  "queue.saturated", "queue.rejected", "worker.lease_failed", "lease.fenced",
+  "dispatch.intent_committed", "dispatch.completed", "dispatch.failed", "dispatch.cancelled",
+  "operation.durable_completed", "operation.durable_failed",
 ]);
-const OUTCOMES = new Set(["allowed", "denied", "blocked", "completed", "failed", "cancelled", "rejected"]);
+const OUTCOMES = new Set([
+  "allowed", "denied", "blocked", "completed", "failed", "cancelled", "rejected",
+  "requested", "verified", "promoted", "expired", "saturated",
+]);
+const COMPONENTS = new Set([
+  "kratt", "kratt-core", "policy-engine", "orchestrator", "approval", "evidence",
+  "adapter", "queue", "worker", "provider", "runtime", "persistence", "outbox-worker", "unknown",
+]);
 const SAFE_REASONS = /^[A-Z0-9_:-]{1,96}$/;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
 const EVENT_CAPACITY = 512;
 
 const clampDuration = value => Number.isFinite(value) && value >= 0 ? Math.min(value, 86_400_000) : 0;
-const safeIdentifier = value => typeof value === "string" && ID.test(value) ? value : "unknown";
+const safeComponent = value => COMPONENTS.has(value) ? value : "unknown";
 
 function normalizeLabels(labels = {}) {
   try {
@@ -20,7 +32,7 @@ function normalizeLabels(labels = {}) {
     const keys = Object.keys(labels);
     if (keys.some(key => !["component", "outcome", "reason"].includes(key))) return null;
     return {
-      component: safeIdentifier(labels.component ?? "kratt"),
+      component: safeComponent(labels.component ?? "kratt"),
       outcome: OUTCOMES.has(labels.outcome) ? labels.outcome : "blocked",
       reason: typeof labels.reason === "string" && SAFE_REASONS.test(labels.reason) ? labels.reason : "UNSPECIFIED",
     };
@@ -86,16 +98,28 @@ export function createSecurityTelemetry({ sink = () => {}, now = () => new Date(
   function recordSecurityEvent(event) {
     try {
       if (!event || typeof event !== "object" || Array.isArray(event) ||
+          ![Object.prototype, null].includes(Object.getPrototypeOf(event))) return false;
+      const allowedFields = new Set(["name", "correlationId", "component", "outcome", "reason", "durationMs", "durableReceipt"]);
+      const fields = Reflect.ownKeys(event);
+      if (fields.some(key => typeof key !== "string" || !allowedFields.has(key))) return false;
+      if (fields.some(key => {
+        const descriptor = Object.getOwnPropertyDescriptor(event, key);
+        return !descriptor || !("value" in descriptor) || !descriptor.enumerable;
+      })) return false;
+      if (!["name", "correlationId", "outcome", "reason"].every(key => Object.hasOwn(event, key)) ||
           !EVENT_TYPES.has(event.name) || !ID.test(event.correlationId ?? "") ||
           !OUTCOMES.has(event.outcome) || !SAFE_REASONS.test(event.reason ?? "")) return false;
+      if (["dispatch.completed", "operation.durable_completed"].includes(event.name) &&
+          (typeof event.durableReceipt !== "string" || !/^sha256:[0-9a-f]{64}$/.test(event.durableReceipt))) return false;
       let timestamp;
       try { timestamp = now(); } catch { return false; }
       if (typeof timestamp !== "string" || !Number.isFinite(Date.parse(timestamp))) return false;
 
       const safeEvent = Object.freeze({
         eventId: randomUUID(), timestamp, name: event.name, correlationId: event.correlationId,
-        component: safeIdentifier(event.component ?? "kratt"), outcome: event.outcome,
+        component: safeComponent(event.component ?? "kratt"), outcome: event.outcome,
         reason: event.reason, durationMs: event.durationMs === undefined ? null : clampDuration(event.durationMs),
+        durableReceipt: event.durableReceipt ?? null,
       });
       if (ringSize < EVENT_CAPACITY) {
         ring[(ringStart + ringSize) % EVENT_CAPACITY] = safeEvent;
