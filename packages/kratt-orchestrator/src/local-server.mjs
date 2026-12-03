@@ -292,7 +292,7 @@ export function createLocalServer({
     },
     async close() {
       jackbot.stop();
-      if (jackbotRuntime) await activeJackbotRuntime.stop();
+      if (activeJackbotRuntime) await activeJackbotRuntime.stop();
       if (!server.listening) return;
       await new Promise((resolve, reject) => {
         server.close(error => error ? reject(error) : resolve());
