@@ -271,7 +271,7 @@ test("cursor lease is bound to principal, provider, operation, account and targe
     });
   }
   assert.equal(await store.getCursor({ cursorRef: "A".repeat(43), principalRef: binding.principalRef }), null);
-  assert.equal(pool.state.cursor.state, "CURSOR_ACTIVE");
+  assert.equal(pool.state.cursor.state, "CURSOR_CREATED");
   const acquired = await store.acquireCursor({ cursorRef: created.cursorRef, binding, workerId: "worker-jackbot" });
   assert.equal(acquired.ok, true);
   assert.equal(acquired.cursor.state, "CURSOR_ACTIVE");
