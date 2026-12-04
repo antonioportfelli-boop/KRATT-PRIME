@@ -312,6 +312,14 @@ function validateNextProviderPage(href, currentUrl, baseUrl, currentPage) {
   return Object.freeze({ url: nextUrl, page });
 }
 
+function providerPageRows(operationId, data) {
+  if (Array.isArray(data)) return data;
+  if (operationId === "github.workflow-runs.read" && Array.isArray(data?.workflow_runs)) {
+    return data.workflow_runs;
+  }
+  return null;
+}
+
 function nextProviderPage(response, currentUrl, baseUrl, currentPage, data) {
   const linkHeader = response.headers?.get?.("link") ?? null;
   if (linkHeader) {
@@ -551,7 +559,8 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         } catch {
           return failure("PROVIDER_RESPONSE_INVALID");
         }
-        if (operation.pagination === true && !Array.isArray(data)) {
+        const pageRows = operation.pagination === true ? providerPageRows(task.action, data) : null;
+        if (operation.pagination === true && pageRows === null) {
           return failure("PROVIDER_PAGINATION_RESPONSE_INVALID");
         }
         totalResponseBytes += Buffer.byteLength(rawBody, "utf8");
@@ -560,7 +569,7 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         let next = null;
         if (operation.pagination === true) {
           try {
-            next = nextProviderPage(response, currentUrl, definition.baseUrl, currentPage, data);
+            next = nextProviderPage(response, currentUrl, definition.baseUrl, currentPage, pageRows);
           } catch (error) {
             return failure(error instanceof ProviderAdapterError ? error.code : "PROVIDER_PAGINATION_LINK_INVALID");
           }

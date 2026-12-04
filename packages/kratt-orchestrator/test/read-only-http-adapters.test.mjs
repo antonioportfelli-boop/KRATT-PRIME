@@ -508,3 +508,38 @@ test("provider pagination limits reject unbounded configuration and invalid task
   assert.equal(result.code, "READ_PAGINATION_CURSOR_INVALID");
   assert.equal(calls.fetch.length, 0);
 });
+
+
+test("GitHub workflow-run pagination reads the wrapped workflow_runs array", async () => {
+  const fetchCalls = [];
+  const responses = [
+    new Response(JSON.stringify({ total_count: 2, workflow_runs: [{ id: 1 }] }), {
+      status: 200,
+      headers: {
+        "content-type": "application/vnd.github+json",
+        link: '<https://api.github.com/repos/owner/repo/actions/runs?per_page=30&page=2>; rel="next"',
+      },
+    }),
+    new Response(JSON.stringify({ total_count: 2, workflow_runs: [{ id: 2 }] }), {
+      status: 200,
+      headers: { "content-type": "application/vnd.github+json" },
+    }),
+  ];
+  const { adapters, calls } = fixture({
+    fetchImpl: async (url, init) => {
+      fetchCalls.push({ url: String(url), init });
+      return responses.shift();
+    },
+  });
+  const task = makeTask("github", "github.workflow-runs.read", "repository", "owner/repo", "task-workflow-pages");
+  const result = await adapters.github.read(makeInput(task));
+  assert.equal(result.status, "completed");
+  assert.deepEqual(fetchCalls.map(item => item.url), [
+    "https://api.github.com/repos/owner/repo/actions/runs?per_page=30",
+    "https://api.github.com/repos/owner/repo/actions/runs?per_page=30&page=2",
+  ]);
+  assert.equal(calls.results.length, 2);
+  assert.equal(calls.results[0].data.workflow_runs.length, 1);
+  assert.equal(result.pagination.pagesFetched, 2);
+  assert.equal(result.pagination.hasMore, false);
+});
