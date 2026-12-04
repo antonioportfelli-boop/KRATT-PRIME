@@ -11,7 +11,7 @@ const STAMP = "2026-12-03T17:00:00.000Z";
 const SECRET_FREE_TOKEN = "mock-provider-token-not-real";
 const sha = value => createHash("sha256").update(value, "utf8").digest("hex");
 
-function fixture({ denyRead = false, eventStore = null, intelligenceService = null } = {}) {
+function fixture({ denyRead = false, eventStore = null, intelligenceService = null, gitlabPipelineStatus = "failed" } = {}) {
   const fabricStore = createInMemoryJackbotFabricStore();
   const runtimeStore = createMemoryStore();
   const calls = {
@@ -162,7 +162,7 @@ function fixture({ denyRead = false, eventStore = null, intelligenceService = nu
       } else if (address.pathname.endsWith("/merge_requests")) {
         data = [{ iid: 8, updated_at: STAMP, state: "opened" }];
       } else if (address.pathname.endsWith("/pipelines")) {
-        data = [{ id: 3147977413, updated_at: STAMP, status: "failed" }];
+        data = [{ id: 3147977413, updated_at: STAMP, status: gitlabPipelineStatus }];
       } else if (address.pathname.includes("/projects/")) {
         data = { id: 85678631, path_with_namespace: "ARHIDEKT/my-side-project" };
       } else if (address.pathname.includes("/repos/")) {
@@ -239,6 +239,18 @@ function fixture({ denyRead = false, eventStore = null, intelligenceService = nu
   return { host, calls, fabricStore, runtimeStore, outboxStore, eventStore, persistedEvents };
 }
 
+async function registerGitLabCandidateForRead(host) {
+ return host.fabric.createBinding({
+  bindingId:"gitlab-project-85678631-reviewed-to-jackbot",connectionId:"gitlab-arhidekt",
+  sourceRef:"gitlab:85678631/ARHIDEKT/my-side-project",targetRef:"jackbot:scm-activity",
+  eventTypes:["scm.branch.updated","scm.merge_request.updated","scm.pipeline.completed","scm.pipeline.failed"],
+  transport:"POLL",cursorStrategy:"provider_updated_at+immutable_id",correlationKey:"provider+target+event_id",
+  dedupeKey:"provider+target+event_id+event_type",schemaVersion:"kratt-scm-event/v1",
+  deliveryMode:"AT_LEAST_ONCE",pollIntervalMs:60000,
+  requiredScopes:["gitlab.project.read","gitlab.branches.read","gitlab.merge-requests.read","gitlab.pipelines.read"]
+ });
+}
+
 test("PostgreSQL provider host composes request-bound GET reads, fabric verification and signed STEEL ACK", async () => {
   const { host, calls, persistedEvents } = fixture();
   await host.open();
@@ -257,32 +269,65 @@ test("PostgreSQL provider host composes request-bound GET reads, fabric verifica
     },
   }));
   assert.equal(summary.probed, 2);
-  assert.equal(summary.activated, 14);
-  assert.equal(summary.polled, 14);
-  assert.equal(summary.events, 45);
-  assert.equal(summary.delivered, 45);
+  assert.equal(summary.activated, 3);
+  assert.equal(summary.polled, 3);
+  assert.equal(summary.events, 12);
+  assert.equal(summary.delivered, 12);
   assert.equal(calls.intents.length > 0, true);
   assert.equal(calls.leases.length, calls.intents.length);
   assert.equal(calls.finishes.length, calls.intents.length);
   assert.equal(calls.retries.length, 0);
   assert.equal(calls.authorizations.length, calls.intents.length);
   assert.equal(calls.fetch.every(item => item.method === "GET" && item.redirect === "error"), true);
-  assert.equal(calls.steel.length, 45);
-  assert.equal(calls.receiptChecks.length, 45);
-  assert.equal(persistedEvents.length, 45);
+  assert.equal(calls.steel.length, 12);
+  assert.equal(calls.receiptChecks.length, 12);
+  assert.equal(persistedEvents.length, 12);
   assert.equal(persistedEvents.every(event => event.provider === "github" || event.provider === "gitlab"), true);
   const gitlabProjectReads = calls.fetch.map(item => new URL(item.url))
     .filter(url => url.hostname === "gitlab.com" && url.pathname.includes("/projects/"));
-  assert.equal(gitlabProjectReads.length > 0, true);
-  assert.equal(gitlabProjectReads.every(url => /^\/api\/v4\/projects\/\d+(?:\/|$)/.test(url.pathname)), true);
-  assert.equal(gitlabProjectReads.some(url => url.pathname.includes("%2F")), false);
+  assert.equal(gitlabProjectReads.length, 0, "candidate projects are not read by default");
   assert.equal(calls.steel.every(item => item.event.payload === undefined), true);
   assert.equal(host.fabric.snapshot().summary.verifiedReadConnections, 2);
-  assert.equal(host.fabric.snapshot().summary.readyBindings, 14);
+  assert.equal(host.fabric.snapshot().summary.readyBindings, 3);
   assert.equal(host.snapshot().externalWrites, false);
   assert.equal(host.snapshot().state, "STOPPED");
   assert.equal(calls.intents.every(item => item.approval === null), true);
   assert.equal(calls.intents.every(item => item.task.requested_authority.includes("integration.read")), true);
+});
+
+test("GitLab project reads are limited to an explicitly bound inventory candidate", async () => {
+ const {host,calls,persistedEvents}=fixture({gitlabPipelineStatus:"failed"});
+ await host.open();
+ assert.equal(host.fabric.snapshot().bindings.filter(x=>x.connectionId==="gitlab-arhidekt").length,0);
+ assert.equal((await registerGitLabCandidateForRead(host)).status,"OK");
+ const summary=await host.runOnce();
+ assert.equal(summary.status,"OK");
+ const projectReads=calls.fetch.map(x=>new URL(x.url)).filter(u=>u.hostname==="gitlab.com"&&u.pathname.startsWith("/api/v4/projects/"));
+ assert.equal(projectReads.length,7);
+ assert.equal(projectReads.every(u=>(u.pathname === "/api/v4/projects/85678631" || u.pathname.startsWith("/api/v4/projects/85678631/"))),true);
+ assert.equal(persistedEvents.some(e=>e.provider==="gitlab"&&e.eventType==="scm.pipeline.failed"),true);
+ assert.equal(host.fabric.snapshot().bindings.filter(x=>x.connectionId==="gitlab-arhidekt"&&x.state==="READY_FOR_HOST_ACTIVATION").length,1);
+ await host.stop();
+});
+
+test("a GitLab source bound after account verification triggers target-specific re-probe", async () => {
+  const { host, calls, persistedEvents } = fixture({ gitlabPipelineStatus: "failed" });
+  await host.open();
+  const first = await host.runOnce();
+  assert.equal(first.status, "OK");
+  assert.equal(calls.fetch.map(x => new URL(x.url)).filter(u =>
+    u.hostname === "gitlab.com" && u.pathname.startsWith("/api/v4/projects/")).length, 0);
+  assert.equal((await registerGitLabCandidateForRead(host)).status, "OK");
+  const second = await host.runOnce();
+  assert.equal(second.status, "OK");
+  const projectReads = calls.fetch.map(x => new URL(x.url)).filter(u =>
+    u.hostname === "gitlab.com" && u.pathname.startsWith("/api/v4/projects/"));
+  assert.equal(projectReads.length, 7);
+  assert.equal(projectReads.every(u => (u.pathname === "/api/v4/projects/85678631" || u.pathname.startsWith("/api/v4/projects/85678631/"))), true);
+  const verified = host.fabric.snapshot().connections.find(x => x.connectionId === "gitlab-arhidekt");
+  assert.deepEqual(verified.evidence.targetRefs, ["gitlab:85678631/ARHIDEKT/my-side-project"]);
+  assert.equal(persistedEvents.some(e => e.provider === "gitlab" && e.eventType === "scm.pipeline.failed"), true);
+  await host.stop();
 });
 
 test("provider READ denial fails closed and emits no STEEL event", async () => {
@@ -403,9 +448,40 @@ test("provider host routes metadata events through the intelligence service befo
   const summary = await host.runOnce();
   assert.equal(opened, true);
   assert.equal(summary.status, "OK");
-  assert.equal(persisted.length, 45);
+  assert.equal(persisted.length, 12);
   assert.equal(persisted.every(event => event.schemaVersion === "jackbot-event/v1"), true);
   assert.equal(persisted.some(event => event.eventType === "scm.commit.created"), true);
-  assert.equal(persisted.some(event => event.eventType === "scm.pipeline.failed"), true);
+  assert.equal(persisted.some(event => event.eventType === "scm.pipeline.failed"), false);
   assert.equal(calls.steel.length, persisted.length);
+});
+
+
+test("GitLab pipeline events are emitted only for explicit success or failure states", async () => {
+  for (const status of ["created", "pending", "running", "manual", "scheduled", "canceled", "skipped"]) {
+    const { host, calls, persistedEvents } = fixture({ gitlabPipelineStatus: status });
+    await host.open();
+    assert.equal((await registerGitLabCandidateForRead(host)).status, "OK");
+    const summary = await host.runOnce();
+    assert.equal(summary.status, "OK", "unsupported pipeline status should not degrade the provider poll: " + status);
+    assert.equal(summary.events, 14, "only branch and merge-request events should be emitted for a nonterminal pipeline: " + status);
+    assert.equal(summary.delivered, 14);
+    assert.equal(calls.steel.length, 14);
+    assert.equal(persistedEvents.some(event => event.eventType === "scm.pipeline.completed" ||
+      event.eventType === "scm.pipeline.failed"), false, status);
+    await host.stop();
+  }
+});
+
+test("successful GitLab pipelines map to completed events", async () => {
+  const { host, calls, persistedEvents } = fixture({ gitlabPipelineStatus: "success" });
+  await host.open();
+  assert.equal((await registerGitLabCandidateForRead(host)).status, "OK");
+  const summary = await host.runOnce();
+  assert.equal(summary.status, "OK");
+  assert.equal(summary.events, 15);
+  assert.equal(summary.delivered, 15);
+  assert.equal(persistedEvents.some(event => event.eventType === "scm.pipeline.completed"), true);
+  assert.equal(persistedEvents.some(event => event.eventType === "scm.pipeline.failed"), false);
+  assert.equal(calls.steel.length, 15);
+  await host.stop();
 });

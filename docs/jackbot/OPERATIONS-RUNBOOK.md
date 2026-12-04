@@ -69,3 +69,10 @@ Build a snapshot from the currently verified sources, durable events, repository
 - Expose only normalized metadata and redacted reports to ChatGPT.
 - Do not activate a source until provider identity and read evidence are independently verified.
 - Never let a report or recommendation authorize itself.
+
+
+## Runtime control authorization
+
+When injecting `jackbotProviderHost` into `createLocalServer`, also inject a trusted `authorizeRuntimeControl` function to enable the local `POST /api/jackbot/runtime/run`, `/start` and `/stop` routes. The function receives `{ action, method, pathname, headers }` and must return literal `true` for an approved action. A missing callback, a non-true result or a thrown exception returns HTTP 403 and does not invoke the runtime.
+
+The authorization callback must validate an operator identity and bind its permission to the exact action. Do not accept a static placeholder token, an unverified browser flag, or a caller-provided identity string as proof. Provider-side READ authorization, provider identity verification, evidence verification and the zero-provider-write boundary remain separate requirements.

@@ -57,6 +57,12 @@ export class PrimeStore {
         await lock.sync();
         await this.#readVerifiedEntries();
         if (this.#ids.has(idempotencyKey)) return Object.freeze({ ok:true, duplicate:true, sequence:null });
+        const journalRaw = await readFile(this.#path, "utf8").catch(e => e.code === "ENOENT" ? "" : Promise.reject(e));
+        if (journalRaw.length && !journalRaw.endsWith("\n")) {
+          const separator = await open(this.#path, "a", 0o600);
+          try { await separator.writeFile("\n", "utf8"); await separator.sync(); }
+          finally { await separator.close(); }
+        }
         const next = this.#sequence + 1, payload = { sequence:next,id:idempotencyKey,key,value,previousHash:this.#head };
         const entry = { ...payload, hash:digest(canonical(payload)) };
         const file = await open(this.#path, "a", 0o600);

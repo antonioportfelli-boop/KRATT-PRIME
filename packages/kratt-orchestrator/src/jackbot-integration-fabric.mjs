@@ -12,6 +12,7 @@ const SECRET_KEY = /(^|[_-])(secret|access.?token|refresh.?token|password|privat
 const CONNECTION_STATES = new Set(["DISCOVERED", "AUTHENTICATED", "CONNECTED_UNVERIFIED", "VERIFIED_READ_ONLY", "DISABLED", "BLOCKED", "ERROR", "UNKNOWN"]);
 const BINDING_STATES = Object.freeze([
   "WAITING_FOR_CONNECTION_VERIFICATION",
+  "WAITING_FOR_SOURCE_VERIFICATION",
   "WAITING_FOR_RUNTIME_POLL_WORKER",
   "READY_FOR_HOST_ACTIVATION",
   "DISABLED",
@@ -175,27 +176,6 @@ const GITLAB_PROJECT_TARGETS = Object.freeze([
   { targetRef: "gitlab:80718519/3xtrinity/goliath-os", kind: "gitlab-project", defaultBranch: "master", visibility: "private" },
 ].map(target => deepFreeze(target)));
 
-function createGitLabBinding(target) {
-  const projectId = target.targetRef.slice("gitlab:".length).split("/", 1)[0];
-  if (!/^[1-9][0-9]{1,15}$/.test(projectId)) throw new TypeError("JACKBOT_GITLAB_PROJECT_ID_INVALID");
-  return {
-    bindingId: projectId === "85678631" ? "gitlab-arhidekt-to-jackbot" : "gitlab-project-" + projectId + "-to-jackbot",
-    connectionId: "gitlab-arhidekt",
-    sourceRef: target.targetRef,
-    targetRef: "jackbot:scm-activity",
-    eventTypes: ["scm.branch.updated", "scm.merge_request.updated", "scm.pipeline.completed", "scm.pipeline.failed"],
-    transport: "POLL",
-    cursorStrategy: "provider_updated_at+immutable_id",
-    correlationKey: "provider+target+event_id",
-    dedupeKey: "provider+target+event_id+event_type",
-    schemaVersion: "kratt-scm-event/v1",
-    deliveryMode: "AT_LEAST_ONCE",
-    pollIntervalMs: 60_000,
-    requiredScopes: ["gitlab.project.read", "gitlab.branches.read", "gitlab.merge-requests.read", "gitlab.pipelines.read"],
-    state: "WAITING_FOR_CONNECTION_VERIFICATION",
-  };
-}
-
 const DEFAULT_CONNECTIONS = Object.freeze([
   {
     connectionId: "github-main",
@@ -284,7 +264,6 @@ const DEFAULT_BINDINGS = Object.freeze([
     requiredScopes: ["github.repository.read", "github.branches.read", "github.commits.read", "github.pull-requests.read", "github.workflow-runs.read"],
     state: "WAITING_FOR_CONNECTION_VERIFICATION",
   },
-  ...GITLAB_PROJECT_TARGETS.map(createGitLabBinding),
 ]);
 
 function initialSnapshot(now) {
@@ -371,54 +350,17 @@ function validatePersistedSnapshot(value) {
       upgraded.requiredScopes = [...new Set([...(item.requiredScopes ?? []), "github.commits.read", "github.pull-requests.read"])];
     }
     if (item.connectionId === "gitlab-arhidekt" && item.targetRef === "jackbot:scm-activity") {
-      if (!(item.eventTypes ?? []).includes("scm.pipeline.completed") ||
-          !(item.eventTypes ?? []).includes("scm.pipeline.failed") ||
-          !(item.requiredScopes ?? []).includes("gitlab.project.read") ||
-          !(item.requiredScopes ?? []).includes("gitlab.branches.read") ||
-          !(item.requiredScopes ?? []).includes("gitlab.merge-requests.read") ||
-          !(item.requiredScopes ?? []).includes("gitlab.pipelines.read")) migrationRequired = true;
-      upgraded.eventTypes = [...new Set([
-        ...(item.eventTypes ?? []),
-        "scm.pipeline.completed", "scm.pipeline.failed",
-      ])];
-      upgraded.requiredScopes = [...new Set([
-        ...(item.requiredScopes ?? []),
-        "gitlab.project.read", "gitlab.branches.read",
-        "gitlab.merge-requests.read", "gitlab.pipelines.read",
-      ])];
+      const projectId = typeof item.sourceRef === "string" && item.sourceRef.startsWith("gitlab:")
+        ? item.sourceRef.slice("gitlab:".length).split("/", 1)[0] : null;
+      const generatedId = projectId === "85678631" ? "gitlab-arhidekt-to-jackbot"
+        : projectId ? "gitlab-project-" + projectId + "-to-jackbot" : null;
+      if (generatedId !== null && item.bindingId === generatedId && item.state !== "DISABLED") {
+        migrationRequired = true;
+        upgraded.state = "DISABLED";
+      }
     }
     return normalizeBinding(upgraded, connection);
   });
-
-  const gitlabConnection = byId.get("gitlab-arhidekt");
-  if (gitlabConnection?.provider === "gitlab") {
-    for (const target of GITLAB_PROJECT_TARGETS) {
-      const index = bindings.findIndex(item =>
-        item.connectionId === gitlabConnection.connectionId &&
-        item.sourceRef === target.targetRef &&
-        item.targetRef === "jackbot:scm-activity"
-      );
-      if (index >= 0) {
-        const existing = bindings[index];
-        bindings[index] = normalizeBinding({
-          ...existing,
-          eventTypes: [...new Set([
-            ...existing.eventTypes,
-            "scm.branch.updated", "scm.merge_request.updated",
-            "scm.pipeline.completed", "scm.pipeline.failed",
-          ])],
-          requiredScopes: [...new Set([
-            ...existing.requiredScopes,
-            "gitlab.project.read", "gitlab.branches.read",
-            "gitlab.merge-requests.read", "gitlab.pipelines.read",
-          ])],
-        }, gitlabConnection);
-      } else {
-        migrationRequired = true;
-        bindings.push(normalizeBinding(createGitLabBinding(target), gitlabConnection));
-      }
-    }
-  }
 
   const bindingIds = new Set();
   for (const binding of bindings) {
@@ -501,12 +443,17 @@ export function createJackbotIntegrationFabric({
   }
 
   function effectiveConnection(connection) {
-    let health = connection.state;
-    let readReady = connection.state === "VERIFIED_READ_ONLY";
-    if (readReady && (!connection.evidence || Date.parse(connection.evidence.expiresAt) <= Date.parse(timestamp(now)))) {
-      health = "STALE";
-      readReady = false;
-    }
+    const observedNow = Date.parse(timestamp(now));
+    const evidenceObservedAt = Date.parse(connection.evidence?.observedAt);
+    const evidenceExpiresAt = Date.parse(connection.evidence?.expiresAt);
+    const evidenceFresh = isRecord(connection.evidence) &&
+      Number.isFinite(evidenceObservedAt) && evidenceObservedAt <= observedNow &&
+      Number.isFinite(evidenceExpiresAt) && evidenceExpiresAt > observedNow;
+    const readReady = connection.state === "VERIFIED_READ_ONLY" && evidenceFresh;
+    const health = connection.state === "VERIFIED_READ_ONLY" && !evidenceFresh &&
+      Number.isFinite(evidenceExpiresAt) && evidenceExpiresAt <= observedNow
+      ? "STALE"
+      : readReady ? "VERIFIED_READ_ONLY" : connection.state === "VERIFIED_READ_ONLY" ? "UNVERIFIED" : connection.state;
     return deepFreeze({
       ...connection,
       health,
@@ -515,16 +462,61 @@ export function createJackbotIntegrationFabric({
     });
   }
 
+  async function revalidatePersistedConnectionEvidence(connection) {
+    const evidence = connection?.evidence;
+    const observedNow = Date.parse(timestamp(now));
+    const observedAt = Date.parse(evidence?.observedAt);
+    const expiresAt = Date.parse(evidence?.expiresAt);
+    const structurallyValid = isRecord(evidence) &&
+      !hasSecretLikeKey(evidence) &&
+      evidence.schemaVersion === "jackbot-connection-evidence/v1" &&
+      uniqueStrings(evidence.targetRefs) &&
+      evidence.targetRefs.every(ref => connection.targets.some(target => target.targetRef === ref)) &&
+      uniqueStrings(evidence.capabilities, SAFE_ID, 64) &&
+      evidence.capabilities.length > 0 &&
+      evidence.capabilities.every(capability => connection.readCapabilities.includes(capability)) &&
+      Number.isFinite(observedAt) && observedAt <= observedNow &&
+      Number.isFinite(expiresAt) && expiresAt > observedNow &&
+      typeof evidence.evidenceRef === "string" && SAFE_REF.test(evidence.evidenceRef) &&
+      typeof evidence.adapterVersion === "string" &&
+      /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(evidence.adapterVersion) &&
+      evidence.transport === "HTTPS_GET";
+    if (!structurallyValid || typeof verifyConnectionEvidence !== "function") return false;
+    try {
+      return await verifyConnectionEvidence(
+        deepFreeze({
+          ...clone(evidence),
+          connectionId: connection.connectionId,
+          provider: connection.provider,
+          accountRef: connection.accountRef,
+        }),
+        deepFreeze({
+          connectionId: connection.connectionId,
+          provider: connection.provider,
+          accountRef: connection.accountRef,
+          targetRefs: evidence.targetRefs,
+          allowedCapabilities: connection.readCapabilities,
+          writeCapabilities: [],
+        }),
+      ) === true;
+    } catch {
+      return false;
+    }
+  }
+
   function effectiveBinding(binding) {
     const connection = state.connections.find(item => item.connectionId === binding.connectionId);
     const current = connection ? effectiveConnection(connection) : null;
     let readiness = binding.state;
     if (readiness !== "DISABLED" && readiness !== "ERROR") {
+      const sourceVerified = current?.evidence?.targetRefs?.includes(binding.sourceRef) === true;
       readiness = !current || !current.readReady
         ? "WAITING_FOR_CONNECTION_VERIFICATION"
-        : binding.state === "READY_FOR_HOST_ACTIVATION"
-          ? "READY_FOR_HOST_ACTIVATION"
-          : "WAITING_FOR_RUNTIME_POLL_WORKER";
+        : !sourceVerified
+          ? "WAITING_FOR_SOURCE_VERIFICATION"
+          : binding.state === "READY_FOR_HOST_ACTIVATION"
+            ? "READY_FOR_HOST_ACTIVATION"
+            : "WAITING_FOR_RUNTIME_POLL_WORKER";
     }
     return deepFreeze({ ...binding, readiness, active: false });
   }
@@ -536,19 +528,35 @@ export function createJackbotIntegrationFabric({
     const latest = [...entries].reverse().find(entry => entry.key === STORE_KEY);
     if (latest) {
       const restored = validatePersistedSnapshot(latest.value);
-      if (restored.migrated) {
-        const migratedSnapshot = deepFreeze({
+      let revalidationRequired = false;
+      const connections = [];
+      for (const connection of restored.snapshot.connections) {
+        if (connection.state === "VERIFIED_READ_ONLY" &&
+            !(await revalidatePersistedConnectionEvidence(connection))) {
+          revalidationRequired = true;
+          connections.push(normalizeConnection({
+            ...connection,
+            state: "CONNECTED_UNVERIFIED",
+            disabledReason: "PERSISTED_EVIDENCE_REVALIDATION_REQUIRED",
+          }));
+        } else {
+          connections.push(connection);
+        }
+      }
+      if (restored.migrated || revalidationRequired) {
+        const reconciledSnapshot = deepFreeze({
           ...restored.snapshot,
+          connections,
           revision: restored.snapshot.revision + 1,
           updatedAt: timestamp(now),
         });
         const stored = await store.put({
-          idempotencyKey: "jackbot-fabric-migration-v2-" + restored.snapshot.revision,
+          idempotencyKey: "jackbot-fabric-open-reconcile-v2-" + restored.snapshot.revision,
           key: STORE_KEY,
-          value: migratedSnapshot,
+          value: reconciledSnapshot,
         });
-        if (!stored || stored.ok !== true) throw new Error("JACKBOT_FABRIC_MIGRATION_PERSIST_FAILED");
-        state = migratedSnapshot;
+        if (!stored || stored.ok !== true) throw new Error("JACKBOT_FABRIC_RECONCILIATION_PERSIST_FAILED");
+        state = reconciledSnapshot;
       } else {
         state = restored.snapshot;
       }
@@ -645,8 +653,12 @@ export function createJackbotIntegrationFabric({
       return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_BINDING_NOT_ACTIVATABLE" });
     }
     const connection = state.connections.find(item => item.connectionId === binding.connectionId);
-    if (!connection || !effectiveConnection(connection).readReady) {
+    const effective = connection ? effectiveConnection(connection) : null;
+    if (!effective || !effective.readReady) {
       return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_CONNECTION_NOT_VERIFIED" });
+    }
+    if (!effective.evidence?.targetRefs?.includes(binding.sourceRef)) {
+      return Object.freeze({ status: "BLOCKED", reason: "JACKBOT_SOURCE_NOT_VERIFIED" });
     }
     if (binding.state === "READY_FOR_HOST_ACTIVATION") {
       return Object.freeze({ status: "OK", reason: "JACKBOT_BINDING_ALREADY_READY", bindingId });
@@ -675,7 +687,7 @@ export function createJackbotIntegrationFabric({
         evidence.connectionId !== connection.connectionId ||
         evidence.provider !== connection.provider ||
         evidence.accountRef !== connection.accountRef ||
-        !uniqueStrings(evidence.targetRefs) || evidence.targetRefs.length === 0 ||
+        !uniqueStrings(evidence.targetRefs) ||
         evidence.targetRefs.some(ref => !connection.targets.some(target => target.targetRef === ref)) ||
         !uniqueStrings(evidence.capabilities, SAFE_ID, 64) || evidence.capabilities.length === 0 ||
         evidence.capabilities.some(capability => !connection.readCapabilities.includes(capability)) ||
@@ -691,12 +703,17 @@ export function createJackbotIntegrationFabric({
     let verified = false;
     try {
       verified = await verifyConnectionEvidence(
-        deepFreeze(clone(evidence)),
+        deepFreeze({
+          ...clone(evidence),
+          connectionId: connection.connectionId,
+          provider: connection.provider,
+          accountRef: connection.accountRef,
+        }),
         deepFreeze({
           connectionId: connection.connectionId,
           provider: connection.provider,
           accountRef: connection.accountRef,
-          targetRefs: connection.targets.map(target => target.targetRef),
+          targetRefs: evidence.targetRefs,
           allowedCapabilities: connection.readCapabilities,
           writeCapabilities: [],
         }),

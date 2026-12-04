@@ -78,6 +78,7 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           const parts = parseGitHubRepository(target);
           return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/branches?per_page=30" : null;
         },
+        pagination: true,
       }),
       "github.commits.read": Object.freeze({
         targetType: "repository", requiredScopes: ["repo.commits.read"],
@@ -85,6 +86,7 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           const parts = parseGitHubRepository(target);
           return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/commits?per_page=30" : null;
         },
+        pagination: true,
       }),
       "github.workflow-runs.read": Object.freeze({
         targetType: "repository", requiredScopes: ["repo.actions.read"],
@@ -92,6 +94,7 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           const parts = parseGitHubRepository(target);
           return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/actions/runs?per_page=30" : null;
         },
+        pagination: true,
       }),
       "github.pull-requests.read": Object.freeze({
         targetType: "repository", requiredScopes: ["repo.pull_requests.read"],
@@ -99,6 +102,7 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           const parts = parseGitHubRepository(target);
           return parts ? "/repos/" + parts[0] + "/" + parts[1] + "/pulls?state=all&per_page=30" : null;
         },
+        pagination: true,
       }),
     }),
   }),
@@ -126,6 +130,7 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           const project = parseGitLabProject(target);
           return project ? "/projects/" + project + "/repository/branches?per_page=30" : null;
         },
+        pagination: true,
       }),
       "gitlab.merge-requests.read": Object.freeze({
         targetType: "gitlab-project", requiredScopes: ["project.merge_requests.read"],
@@ -133,6 +138,7 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           const project = parseGitLabProject(target);
           return project ? "/projects/" + project + "/merge_requests?state=opened&per_page=30" : null;
         },
+        pagination: true,
       }),
       "gitlab.pipelines.read": Object.freeze({
         targetType: "gitlab-project", requiredScopes: ["project.pipelines.read"],
@@ -140,6 +146,7 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           const project = parseGitLabProject(target);
           return project ? "/projects/" + project + "/pipelines?per_page=30" : null;
         },
+        pagination: true,
       }),
     }),
   }),
@@ -167,6 +174,7 @@ const PROVIDER_DEFINITIONS = Object.freeze({
           const site = parseNetlifySite(target);
           return site ? "/sites/" + site + "/deploys?per_page=30" : null;
         },
+        pagination: true,
       }),
     }),
   }),
@@ -260,6 +268,90 @@ function safeObservedAt(now) {
   return new Date(milliseconds).toISOString();
 }
 
+function buildProviderPageUrl(baseUrl, path, page) {
+  const [pathname, query = ""] = path.split("?", 2);
+  const url = new URL(baseUrl);
+  url.pathname = url.pathname.replace(/\/+$/, "") + pathname;
+  url.search = query ? "?" + query : "";
+  if (page > 1) url.searchParams.set("page", String(page));
+  return url;
+}
+
+function validateNextProviderPage(href, currentUrl, baseUrl, currentPage) {
+  let nextUrl;
+  try {
+    nextUrl = new URL(href, currentUrl);
+  } catch {
+    throw new ProviderAdapterError("PROVIDER_PAGINATION_LINK_INVALID");
+  }
+  const base = new URL(baseUrl);
+  if (nextUrl.origin !== base.origin || nextUrl.pathname !== currentUrl.pathname ||
+      nextUrl.username || nextUrl.password || nextUrl.hash) {
+    throw new ProviderAdapterError("PROVIDER_PAGINATION_LINK_INVALID");
+  }
+  const allowedQueryKeys = new Set(["page", "per_page", "state"]);
+  for (const key of nextUrl.searchParams.keys()) {
+    if (!allowedQueryKeys.has(key)) throw new ProviderAdapterError("PROVIDER_PAGINATION_LINK_INVALID");
+  }
+  for (const key of ["per_page", "state"]) {
+    const currentValues = currentUrl.searchParams.getAll(key);
+    const nextValues = nextUrl.searchParams.getAll(key);
+    if (currentValues.length !== nextValues.length ||
+        currentValues.some((value, index) => value !== nextValues[index])) {
+      throw new ProviderAdapterError("PROVIDER_PAGINATION_LINK_INVALID");
+    }
+  }
+  const pages = nextUrl.searchParams.getAll("page");
+  if (pages.length !== 1 || !/^[1-9][0-9]{0,5}$/.test(pages[0])) {
+    throw new ProviderAdapterError("PROVIDER_PAGINATION_LINK_INVALID");
+  }
+  const page = Number(pages[0]);
+  if (!Number.isSafeInteger(page) || page <= currentPage || page > 100_000) {
+    throw new ProviderAdapterError("PROVIDER_PAGINATION_LINK_INVALID");
+  }
+  return Object.freeze({ url: nextUrl, page });
+}
+
+function providerPageRows(operationId, data) {
+  if (Array.isArray(data)) return data;
+  if (operationId === "github.workflow-runs.read" && Array.isArray(data?.workflow_runs)) {
+    return data.workflow_runs;
+  }
+  return null;
+}
+
+function nextProviderPage(response, currentUrl, baseUrl, currentPage, data) {
+  const linkHeader = response.headers?.get?.("link") ?? null;
+  if (linkHeader) {
+    const parts = linkHeader.split(/,\s*(?=<)/);
+    for (const part of parts) {
+      const match = part.match(/^\s*<([^>]+)>\s*;\s*(.*)$/);
+      if (match && /(?:^|;)\s*rel\s*=\s*"?next"?\s*(?:;|$)/i.test(match[2])) {
+        return validateNextProviderPage(match[1], currentUrl, baseUrl, currentPage);
+      }
+    }
+  }
+
+  const gitlabNext = response.headers?.get?.("x-next-page") ?? null;
+  if (gitlabNext !== null) {
+    if (gitlabNext.trim() === "") return null;
+    if (!/^[1-9][0-9]{0,5}$/.test(gitlabNext.trim())) {
+      throw new ProviderAdapterError("PROVIDER_PAGINATION_LINK_INVALID");
+    }
+    const nextUrl = new URL(currentUrl);
+    nextUrl.searchParams.set("page", gitlabNext.trim());
+    return validateNextProviderPage(nextUrl.href, currentUrl, baseUrl, currentPage);
+  }
+
+  if (linkHeader !== null) return null;
+  if (Array.isArray(data) && data.length === 30 && currentPage < 100_000) {
+    const nextUrl = new URL(currentUrl);
+    nextUrl.searchParams.set("page", String(currentPage + 1));
+    return validateNextProviderPage(nextUrl.href, currentUrl, baseUrl, currentPage);
+  }
+  return null;
+}
+
 /**
  * Build read-only GitHub, GitLab and Netlify outbox adapters.
  *
@@ -282,12 +374,21 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
     now = () => Date.now(),
     timeoutMs = 8_000,
     maxResponseBytes = 1_048_576,
+    maxPaginationPages = 5,
+    maxTotalResponseBytes = 5_000_000,
   } = dependencies;
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 50 || timeoutMs > 30_000) {
     throw new TypeError("PROVIDER_TIMEOUT_INVALID");
   }
   if (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 1_024 || maxResponseBytes > 5_000_000) {
     throw new TypeError("PROVIDER_RESPONSE_LIMIT_INVALID");
+  }
+  if (!Number.isSafeInteger(maxPaginationPages) || maxPaginationPages < 1 || maxPaginationPages > 10) {
+    throw new TypeError("PROVIDER_PAGINATION_PAGE_LIMIT_INVALID");
+  }
+  if (!Number.isSafeInteger(maxTotalResponseBytes) || maxTotalResponseBytes < 1_024 ||
+      maxTotalResponseBytes > 20_000_000) {
+    throw new TypeError("PROVIDER_TOTAL_RESPONSE_LIMIT_INVALID");
   }
 
   function makeAdapter(provider, definition) {
@@ -301,6 +402,14 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
 
       const operation = definition.operations[task.action];
       if (!operation) return failure("READ_OPERATION_UNSUPPORTED");
+      const startingPage = task.constraints.page ?? 1;
+      if (operation.pagination === true) {
+        if (!Number.isSafeInteger(startingPage) || startingPage < 1 || startingPage > 100_000) {
+          return failure("READ_PAGINATION_CURSOR_INVALID");
+        }
+      } else if (Object.hasOwn(task.constraints, "page")) {
+        return failure("READ_PAGINATION_UNSUPPORTED");
+      }
       if (task.target.resource_type !== operation.targetType ||
           (operation.targetId && task.target.resource_id !== operation.targetId)) {
         return failure("READ_TARGET_INVALID");
@@ -370,19 +479,6 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         return failure("READ_AUTHORIZATION_DENIED");
       }
 
-      let rateAllowed = false;
-      try {
-        rateAllowed = await rateLimiter.consume({
-          provider,
-          accountRef: account.accountRef,
-          principalRef,
-          operationId: task.action,
-        }) === true;
-      } catch {
-        return failure("PROVIDER_RATE_LIMITER_UNAVAILABLE");
-      }
-      if (!rateAllowed) throw new ProviderAdapterError("PROVIDER_RATE_LIMITED", { retryable: true });
-
       let token;
       try {
         token = await credentialResolver.resolveAccessToken({
@@ -398,100 +494,169 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         return failure("PROVIDER_NOT_AUTHENTICATED");
       }
 
-      const [pathname, query = ""] = path.split("?", 2);
-      const url = new URL(definition.baseUrl);
-      url.pathname = url.pathname.replace(/\/+$/, "") + pathname;
-      url.search = query ? "?" + query : "";
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      let response;
-      let rawBody;
-      try {
-        response = await fetchImpl(url, {
-          method: "GET",
-          headers: definition.headers(token),
-          redirect: "error",
-          signal: controller.signal,
-        });
-        rawBody = await readBoundedBody(response, maxResponseBytes);
-      } catch (error) {
-        if (error instanceof ProviderAdapterError) {
-          if (error.retryable) throw error;
-          return failure(error.code);
+      const pageLimit = operation.pagination === true ? maxPaginationPages : 1;
+      const pageRecords = [];
+      let totalResponseBytes = 0;
+      let currentPage = operation.pagination === true ? startingPage : 1;
+      let currentUrl = buildProviderPageUrl(definition.baseUrl, path, currentPage);
+      let nextCursor = null;
+
+      for (let pageIndex = 0; pageIndex < pageLimit; pageIndex += 1) {
+        let rateAllowed = false;
+        try {
+          rateAllowed = await rateLimiter.consume({
+            provider,
+            accountRef: account.accountRef,
+            principalRef,
+            operationId: task.action,
+            page: currentPage,
+            requestDigest: taskDigest,
+          }) === true;
+        } catch {
+          return failure("PROVIDER_RATE_LIMITER_UNAVAILABLE");
         }
-        if (controller.signal.aborted || error?.name === "AbortError" || error?.name === "TimeoutError") {
-          throw new ProviderAdapterError("PROVIDER_TIMEOUT", { retryable: true });
+        if (!rateAllowed) throw new ProviderAdapterError("PROVIDER_RATE_LIMITED", { retryable: true });
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        let response;
+        let rawBody;
+        try {
+          response = await fetchImpl(currentUrl, {
+            method: "GET",
+            headers: definition.headers(token),
+            redirect: "error",
+            signal: controller.signal,
+          });
+          rawBody = await readBoundedBody(response, maxResponseBytes);
+        } catch (error) {
+          if (error instanceof ProviderAdapterError) {
+            if (error.retryable) throw error;
+            return failure(error.code);
+          }
+          if (controller.signal.aborted || error?.name === "AbortError" || error?.name === "TimeoutError") {
+            throw new ProviderAdapterError("PROVIDER_TIMEOUT", { retryable: true });
+          }
+          throw new ProviderAdapterError("PROVIDER_NETWORK_UNAVAILABLE", { retryable: true });
+        } finally {
+          clearTimeout(timer);
         }
-        throw new ProviderAdapterError("PROVIDER_NETWORK_UNAVAILABLE", { retryable: true });
-      } finally {
-        clearTimeout(timer);
-      }
 
-      if (response.status === 429 || response.status >= 500) {
-        throw new ProviderAdapterError("PROVIDER_RETRYABLE_HTTP_STATUS", { retryable: true });
-      }
-      if (response.status === 401 || response.status === 403) return failure("PROVIDER_AUTHORIZATION_FAILED");
-      if (response.status === 404) return failure("PROVIDER_RESOURCE_NOT_FOUND");
-      if (!response.ok) return failure("PROVIDER_REQUEST_REJECTED");
-      const contentType = response.headers?.get?.("content-type") ?? "";
-      if (!/^application\/(?:json|vnd\.github\+json)(?:\s*;|$)/i.test(contentType)) {
-        return failure("PROVIDER_CONTENT_TYPE_INVALID");
-      }
+        if (response.status === 429 || response.status >= 500) {
+          throw new ProviderAdapterError("PROVIDER_RETRYABLE_HTTP_STATUS", { retryable: true });
+        }
+        if (response.status === 401 || response.status === 403) return failure("PROVIDER_AUTHORIZATION_FAILED");
+        if (response.status === 404) return failure("PROVIDER_RESOURCE_NOT_FOUND");
+        if (!response.ok) return failure("PROVIDER_REQUEST_REJECTED");
+        const contentType = response.headers?.get?.("content-type") ?? "";
+        if (!/^application\/(?:json|vnd\.github\+json)(?:\s*;|$)/i.test(contentType)) {
+          return failure("PROVIDER_CONTENT_TYPE_INVALID");
+        }
 
-      let data;
-      try {
-        data = JSON.parse(rawBody);
-      } catch {
-        return failure("PROVIDER_RESPONSE_INVALID");
-      }
-      const observedAt = safeObservedAt(now);
-      const responseDigest = "sha256:" + createHash("sha256").update(rawBody, "utf8").digest("hex");
-      const correlationId = validRef(execution.correlationId) ? execution.correlationId : task.task_id;
+        let data;
+        try {
+          data = JSON.parse(rawBody);
+        } catch {
+          return failure("PROVIDER_RESPONSE_INVALID");
+        }
+        const pageRows = operation.pagination === true ? providerPageRows(task.action, data) : null;
+        if (operation.pagination === true && pageRows === null) {
+          return failure("PROVIDER_PAGINATION_RESPONSE_INVALID");
+        }
+        totalResponseBytes += Buffer.byteLength(rawBody, "utf8");
+        if (totalResponseBytes > maxTotalResponseBytes) return failure("PROVIDER_RESPONSE_TOO_LARGE");
 
-      let evidence;
-      try {
-        evidence = await evidenceStore.appendReadEvidence({
-          idempotencyKey,
-          provider,
-          accountRef: account.accountRef,
-          principalRef,
-          taskId: task.task_id,
-          operationId: task.action,
-          target: task.target.resource_id,
-          requestDigest: taskDigest,
-          responseDigest,
-          observedAt,
-          correlationId,
-        });
-      } catch {
-        throw new ProviderAdapterError("READ_EVIDENCE_PERSISTENCE_FAILED", { retryable: true });
-      }
-      if (!evidence || evidence.ok !== true || !validRef(evidence.evidenceRef)) {
-        throw new ProviderAdapterError("READ_EVIDENCE_PERSISTENCE_FAILED", { retryable: true });
-      }
+        let next = null;
+        if (operation.pagination === true) {
+          try {
+            next = nextProviderPage(response, currentUrl, definition.baseUrl, currentPage, pageRows);
+          } catch (error) {
+            return failure(error instanceof ProviderAdapterError ? error.code : "PROVIDER_PAGINATION_LINK_INVALID");
+          }
+        }
 
-      let stored;
-      try {
-        stored = await resultStore.putReadResult({
-          idempotencyKey,
-          provider,
-          accountRef: account.accountRef,
-          principalRef,
-          taskId: task.task_id,
-          operationId: task.action,
-          target: task.target.resource_id,
-          requestDigest: taskDigest,
-          responseDigest,
+        const observedAt = safeObservedAt(now);
+        const responseDigest = "sha256:" + createHash("sha256").update(rawBody, "utf8").digest("hex");
+        const pageRequestDigest = "sha256:" + createHash("sha256")
+          .update(taskDigest + "\\nGET\\n" + currentUrl.pathname + currentUrl.search, "utf8").digest("hex");
+        const pageIdempotencyKey = "kratt:" + task.task_id + ":" + pageRequestDigest.slice(7);
+        const correlationId = validRef(execution.correlationId) ? execution.correlationId : task.task_id;
+
+        let evidence;
+        try {
+          evidence = await evidenceStore.appendReadEvidence({
+            idempotencyKey: pageIdempotencyKey,
+            provider,
+            accountRef: account.accountRef,
+            principalRef,
+            taskId: task.task_id,
+            operationId: task.action,
+            target: task.target.resource_id,
+            requestDigest: taskDigest,
+            pageRequestDigest,
+            page: currentPage,
+            nextPage: next?.page ?? null,
+            responseDigest,
+            observedAt,
+            correlationId,
+          });
+        } catch {
+          throw new ProviderAdapterError("READ_EVIDENCE_PERSISTENCE_FAILED", { retryable: true });
+        }
+        if (!evidence || evidence.ok !== true || !validRef(evidence.evidenceRef)) {
+          throw new ProviderAdapterError("READ_EVIDENCE_PERSISTENCE_FAILED", { retryable: true });
+        }
+
+        let stored;
+        try {
+          stored = await resultStore.putReadResult({
+            idempotencyKey: pageIdempotencyKey,
+            provider,
+            accountRef: account.accountRef,
+            principalRef,
+            taskId: task.task_id,
+            operationId: task.action,
+            target: task.target.resource_id,
+            requestDigest: taskDigest,
+            pageRequestDigest,
+            page: currentPage,
+            nextPage: next?.page ?? null,
+            responseDigest,
+            evidenceRef: evidence.evidenceRef,
+            observedAt,
+            data: redactProviderData(data),
+          });
+        } catch {
+          throw new ProviderAdapterError("READ_RESULT_PERSISTENCE_FAILED", { retryable: true });
+        }
+        if (!stored || stored.ok !== true || !validRef(stored.resultRef)) {
+          throw new ProviderAdapterError("READ_RESULT_PERSISTENCE_FAILED", { retryable: true });
+        }
+
+        pageRecords.push(Object.freeze({
+          page: currentPage,
+          resultRef: stored.resultRef,
           evidenceRef: evidence.evidenceRef,
+          responseDigest,
           observedAt,
-          data: redactProviderData(data),
-        });
-      } catch {
-        throw new ProviderAdapterError("READ_RESULT_PERSISTENCE_FAILED", { retryable: true });
+        }));
+
+        if (operation.pagination !== true || next === null) break;
+        if (pageIndex === pageLimit - 1) {
+          nextCursor = next.page;
+          break;
+        }
+        currentPage = next.page;
+        currentUrl = next.url;
       }
-      if (!stored || stored.ok !== true || !validRef(stored.resultRef)) {
-        throw new ProviderAdapterError("READ_RESULT_PERSISTENCE_FAILED", { retryable: true });
-      }
+
+      if (pageRecords.length === 0) return failure("PROVIDER_RESPONSE_INVALID");
+      const firstPage = pageRecords[0];
+      const lastPage = pageRecords[pageRecords.length - 1];
+      const responseDigest = pageRecords.length === 1
+        ? firstPage.responseDigest
+        : "sha256:" + createHash("sha256")
+          .update(pageRecords.map(item => item.responseDigest).join("\\n"), "utf8").digest("hex");
 
       if (operation.verificationProbe === true) {
         let recorded = false;
@@ -501,8 +666,8 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
             provider,
             accountRef: account.accountRef,
             adapterVersion: ADAPTER_VERSION,
-            lastSuccessfulProbeAt: observedAt,
-            evidenceRef: evidence.evidenceRef,
+            lastSuccessfulProbeAt: firstPage.observedAt,
+            evidenceRef: firstPage.evidenceRef,
           }) === true;
         } catch {
           recorded = false;
@@ -514,11 +679,18 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         status: "completed",
         provider,
         operationId: task.action,
-        resultRef: stored.resultRef,
-        evidenceRef: evidence.evidenceRef,
+        resultRef: firstPage.resultRef,
+        evidenceRef: firstPage.evidenceRef,
         responseDigest,
         requestDigest: taskDigest,
-        observedAt,
+        observedAt: lastPage.observedAt,
+        pages: Object.freeze(pageRecords.map(item => Object.freeze({ ...item }))),
+        pagination: Object.freeze({
+          page: startingPage,
+          pagesFetched: pageRecords.length,
+          hasMore: nextCursor !== null,
+          nextCursor,
+        }),
       });
     }
 

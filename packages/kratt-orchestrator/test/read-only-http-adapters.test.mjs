@@ -111,12 +111,18 @@ test("identity probe promotes only after verified read evidence is durably recor
 });
 
 test("Netlify site and deploy reads use fixed endpoints and GET only", async () => {
-  const { adapters, calls } = fixture();
+  const fetchCalls = [];
+  const { adapters } = fixture({
+    fetchImpl: async (url, init) => {
+      fetchCalls.push({ url: String(url), init });
+      return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
   const task = makeTask("netlify", "netlify.deploys.read", "netlify-site", "kratt-fabric");
   const result = await adapters.netlify.read(makeInput(task));
   assert.equal(result.status, "completed");
-  assert.equal(calls.fetch[0].url, "https://api.netlify.com/api/v1/sites/kratt-fabric/deploys?per_page=30");
-  assert.equal(calls.fetch[0].init.method, "GET");
+  assert.equal(fetchCalls[0].url, "https://api.netlify.com/api/v1/sites/kratt-fabric/deploys?per_page=30");
+  assert.equal(fetchCalls[0].init.method, "GET");
 });
 
 test("GitLab project paths are safely encoded and cannot select another host", async () => {
@@ -307,19 +313,27 @@ test("GitHub pull request reads use a fixed repository endpoint and GET only",as
 
 
 test("GitHub commit and GitLab pipeline adapters use fixed read-only endpoints", async () => {
-  const github = fixture();
+  const githubFetch = [];
+  const github = fixture({ fetchImpl: async (url, init) => {
+    githubFetch.push({ url: String(url), init });
+    return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+  } });
   const githubTask = makeTask("github", "github.commits.read", "repository", "owner/repo", "task-commit-read");
   const githubResult = await github.adapters.github.read(makeInput(githubTask));
   assert.equal(githubResult.status, "completed");
-  assert.equal(github.calls.fetch[0].url, "https://api.github.com/repos/owner/repo/commits?per_page=30");
-  assert.equal(github.calls.fetch[0].init.method, "GET");
+  assert.equal(githubFetch[0].url, "https://api.github.com/repos/owner/repo/commits?per_page=30");
+  assert.equal(githubFetch[0].init.method, "GET");
 
-  const gitlab = fixture();
+  const gitlabFetch = [];
+  const gitlab = fixture({ fetchImpl: async (url, init) => {
+    gitlabFetch.push({ url: String(url), init });
+    return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+  } });
   const gitlabTask = makeTask("gitlab", "gitlab.pipelines.read", "gitlab-project", "ARHIDEKT/my-side-project", "task-pipeline-read");
   const gitlabResult = await gitlab.adapters.gitlab.read(makeInput(gitlabTask));
   assert.equal(gitlabResult.status, "completed");
-  assert.equal(gitlab.calls.fetch[0].url, "https://gitlab.com/api/v4/projects/ARHIDEKT%2Fmy-side-project/pipelines?per_page=30");
-  assert.equal(gitlab.calls.fetch[0].init.method, "GET");
+  assert.equal(gitlabFetch[0].url, "https://gitlab.com/api/v4/projects/ARHIDEKT%2Fmy-side-project/pipelines?per_page=30");
+  assert.equal(gitlabFetch[0].init.method, "GET");
 });
 
 
@@ -351,4 +365,181 @@ test("provider result persistence redacts nested token and credential fields", a
   assert.equal(calls.results[0].data.nested.password, undefined);
   assert.equal(calls.results[0].data.nested.safeLabel, "retained");
   assert.equal(JSON.stringify(calls.results).includes("must-not-persist"), false);
+});
+
+
+test("GitHub Link pagination fetches bounded pages with page-specific rate limits and evidence", async () => {
+  const fetchCalls = [];
+  const responses = [
+    new Response(JSON.stringify([{ number: 1 }, { number: 2 }]), {
+      status: 200,
+      headers: {
+        "content-type": "application/vnd.github+json",
+        link: '<https://api.github.com/repos/owner/repo/commits?per_page=30&page=2>; rel="next"',
+      },
+    }),
+    new Response(JSON.stringify([{ number: 3 }]), {
+      status: 200,
+      headers: { "content-type": "application/vnd.github+json" },
+    }),
+  ];
+  const { adapters, calls } = fixture({
+    fetchImpl: async (url, init) => {
+      fetchCalls.push({ url: String(url), init });
+      return responses.shift();
+    },
+  });
+  const task = makeTask("github", "github.commits.read", "repository", "owner/repo", "task-github-pages");
+  const result = await adapters.github.read(makeInput(task));
+  assert.equal(result.status, "completed");
+  assert.deepEqual(fetchCalls.map(item => item.url), [
+    "https://api.github.com/repos/owner/repo/commits?per_page=30",
+    "https://api.github.com/repos/owner/repo/commits?per_page=30&page=2",
+  ]);
+  assert.ok(fetchCalls.every(item => item.init.method === "GET" && item.init.redirect === "error"));
+  assert.equal(calls.limits.length, 2);
+  assert.deepEqual(calls.limits.map(item => item.page), [1, 2]);
+  assert.equal(calls.evidence.length, 2);
+  assert.equal(calls.results.length, 2);
+  assert.notEqual(calls.evidence[0].idempotencyKey, calls.evidence[1].idempotencyKey);
+  assert.deepEqual(result.pagination, { page: 1, pagesFetched: 2, hasMore: false, nextCursor: null });
+  assert.equal(result.pages.length, 2);
+  assert.equal(result.resultRef, result.pages[0].resultRef);
+  assert.equal(result.evidenceRef, result.pages[0].evidenceRef);
+});
+
+test("GitLab X-Next-Page is converted to a validated numeric continuation", async () => {
+  const fetchCalls = [];
+  const responses = [
+    new Response(JSON.stringify([{ id: 1 }]), {
+      status: 200,
+      headers: { "content-type": "application/json", "x-next-page": "4" },
+    }),
+    new Response("[]", { status: 200, headers: { "content-type": "application/json", "x-next-page": "" } }),
+  ];
+  const { adapters, calls } = fixture({
+    fetchImpl: async (url, init) => {
+      fetchCalls.push({ url: String(url), init });
+      return responses.shift();
+    },
+  });
+  const task = makeTask("gitlab", "gitlab.pipelines.read", "gitlab-project", "ARHIDEKT/my-side-project", "task-gitlab-pages");
+  const result = await adapters.gitlab.read(makeInput(task));
+  assert.equal(result.status, "completed");
+  assert.deepEqual(fetchCalls.map(item => item.url), [
+    "https://gitlab.com/api/v4/projects/ARHIDEKT%2Fmy-side-project/pipelines?per_page=30",
+    "https://gitlab.com/api/v4/projects/ARHIDEKT%2Fmy-side-project/pipelines?per_page=30&page=4",
+  ]);
+  assert.equal(calls.limits.length, 2);
+  assert.deepEqual(calls.limits.map(item => item.page), [1, 4]);
+  assert.equal(result.pagination.hasMore, false);
+});
+
+test("pagination limit returns a resumable page cursor and accepts that cursor on the next task", async () => {
+  const firstCalls = [];
+  const first = fixture({
+    maxPaginationPages: 1,
+    fetchImpl: async (url, init) => {
+      firstCalls.push({ url: String(url), init });
+      return new Response("[]", {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          link: '<https://api.github.com/repos/owner/repo/commits?per_page=30&page=2>; rel="next"',
+        },
+      });
+    },
+  });
+  const firstTask = makeTask("github", "github.commits.read", "repository", "owner/repo", "task-page-first");
+  const firstResult = await first.adapters.github.read(makeInput(firstTask));
+  assert.equal(firstResult.status, "completed");
+  assert.equal(firstResult.pagination.hasMore, true);
+  assert.equal(firstResult.pagination.nextCursor, 2);
+  assert.equal(firstCalls.length, 1);
+
+  const resumedCalls = [];
+  const resumed = fixture({
+    fetchImpl: async (url, init) => {
+      resumedCalls.push({ url: String(url), init });
+      return new Response("[]", { status: 200, headers: { "content-type": "application/vnd.github+json" } });
+    },
+  });
+  const resumedTask = {
+    ...makeTask("github", "github.commits.read", "repository", "owner/repo", "task-page-resumed"),
+    constraints: { provider: "github", page: firstResult.pagination.nextCursor },
+  };
+  const resumedResult = await resumed.adapters.github.read(makeInput(resumedTask));
+  assert.equal(resumedResult.status, "completed");
+  assert.equal(resumedCalls[0].url, "https://api.github.com/repos/owner/repo/commits?per_page=30&page=2");
+  assert.deepEqual(resumedResult.pagination, { page: 2, pagesFetched: 1, hasMore: false, nextCursor: null });
+});
+
+test("cross-origin provider pagination links fail closed before following or leaking credentials", async () => {
+  const fetchCalls = [];
+  const { adapters, calls } = fixture({
+    fetchImpl: async (url, init) => {
+      fetchCalls.push({ url: String(url), init });
+      return new Response("[]", {
+        status: 200,
+        headers: {
+          "content-type": "application/vnd.github+json",
+          link: '<https://attacker.invalid/repos/owner/repo/commits?per_page=30&page=2>; rel="next"',
+        },
+      });
+    },
+  });
+  const task = makeTask("github", "github.commits.read", "repository", "owner/repo", "task-bad-page-link");
+  const result = await adapters.github.read(makeInput(task));
+  assert.equal(result.status, "failed");
+  assert.equal(result.code, "PROVIDER_PAGINATION_LINK_INVALID");
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(calls.results.length, 0);
+});
+
+test("provider pagination limits reject unbounded configuration and invalid task cursors", async () => {
+  assert.throws(() => fixture({ maxPaginationPages: 11 }), /PROVIDER_PAGINATION_PAGE_LIMIT_INVALID/);
+  const { adapters, calls } = fixture();
+  const task = {
+    ...makeTask("github", "github.commits.read", "repository", "owner/repo", "task-bad-page"),
+    constraints: { provider: "github", page: 0 },
+  };
+  const result = await adapters.github.read(makeInput(task));
+  assert.equal(result.status, "failed");
+  assert.equal(result.code, "READ_PAGINATION_CURSOR_INVALID");
+  assert.equal(calls.fetch.length, 0);
+});
+
+
+test("GitHub workflow-run pagination reads the wrapped workflow_runs array", async () => {
+  const fetchCalls = [];
+  const responses = [
+    new Response(JSON.stringify({ total_count: 2, workflow_runs: [{ id: 1 }] }), {
+      status: 200,
+      headers: {
+        "content-type": "application/vnd.github+json",
+        link: '<https://api.github.com/repos/owner/repo/actions/runs?per_page=30&page=2>; rel="next"',
+      },
+    }),
+    new Response(JSON.stringify({ total_count: 2, workflow_runs: [{ id: 2 }] }), {
+      status: 200,
+      headers: { "content-type": "application/vnd.github+json" },
+    }),
+  ];
+  const { adapters, calls } = fixture({
+    fetchImpl: async (url, init) => {
+      fetchCalls.push({ url: String(url), init });
+      return responses.shift();
+    },
+  });
+  const task = makeTask("github", "github.workflow-runs.read", "repository", "owner/repo", "task-workflow-pages");
+  const result = await adapters.github.read(makeInput(task));
+  assert.equal(result.status, "completed");
+  assert.deepEqual(fetchCalls.map(item => item.url), [
+    "https://api.github.com/repos/owner/repo/actions/runs?per_page=30",
+    "https://api.github.com/repos/owner/repo/actions/runs?per_page=30&page=2",
+  ]);
+  assert.equal(calls.results.length, 2);
+  assert.equal(calls.results[0].data.workflow_runs.length, 1);
+  assert.equal(result.pagination.pagesFetched, 2);
+  assert.equal(result.pagination.hasMore, false);
 });

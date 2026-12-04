@@ -15,7 +15,7 @@ function evidenceFor(connection) {
     connectionId: connection.connectionId,
     provider: connection.provider,
     accountRef: connection.accountRef,
-    targetRefs: [connection.targets[0].targetRef],
+    targetRefs: connection.provider === "github" ? connection.targets.map(target => target.targetRef) : [],
     capabilities: [connection.readCapabilities[0]],
     observedAt: now,
     expiresAt: "2026-12-03T16:10:00.000Z",
@@ -84,8 +84,8 @@ test("JACKBOT runtime probes verified connections, activates bindings and delive
 
   assert.equal(result.status, "OK");
   assert.equal(result.probed, 2);
-  assert.equal(result.activated, 14);
-  assert.equal(result.polled, 14);
+  assert.equal(result.activated, 3);
+  assert.equal(result.polled, 3);
   assert.equal(result.events, 1);
   assert.equal(result.delivered, 1);
   assert.equal(calls.publishes.length, 1);
@@ -94,7 +94,7 @@ test("JACKBOT runtime probes verified connections, activates bindings and delive
   assert.equal(calls.publishes[0].event.payload, undefined);
   assert.equal(JSON.stringify(calls.publishes).includes("secret-token"), false);
   assert.equal(fabric.snapshot().summary.verifiedReadConnections, 2);
-  assert.equal(fabric.snapshot().summary.readyBindings, 14);
+  assert.equal(fabric.snapshot().summary.readyBindings, 3);
   assert.equal(fabric.snapshot().deliveries[0].outcome, "ACKED");
   assert.equal(runtime.snapshot().externalWrites, false);
 });
@@ -103,7 +103,7 @@ test("JACKBOT runtime persists cursor and delivery deduplication across restart"
   const first = fixture();
   await first.runtime.open();
   await first.runtime.runOnce();
-  assert.equal(first.runtime.snapshot().summary.cursors, 14);
+  assert.equal(first.runtime.snapshot().summary.cursors, 3);
 
   const calls = { polls: [], publishes: [] };
   const fabric = createJackbotIntegrationFabric({
@@ -124,7 +124,7 @@ test("JACKBOT runtime persists cursor and delivery deduplication across restart"
     verifyDeliveryEvidence: async () => true,
   });
   await second.open();
-  assert.equal(second.snapshot().summary.cursors, 14);
+  assert.equal(second.snapshot().summary.cursors, 3);
   await second.runOnce();
 
   const krattPoll = calls.polls.find(item => item.bindingId === "github-kratt-to-jackbot");
@@ -158,7 +158,7 @@ test("unverified delivery receipt is retryable and never advances the cursor", a
   const first = await runtime.runOnce();
   assert.equal(first.status, "DEGRADED");
   assert.equal(first.delivered, 0);
-  assert.equal(runtime.snapshot().summary.cursors, 13);
+  assert.equal(runtime.snapshot().summary.cursors, 2);
   assert.equal(fabric.snapshot().deliveries.find(item => item.eventId === "workflow-100").outcome, "RETRYABLE_FAILURE");
   assert.equal(calls.publishes.length, 1);
 });
@@ -174,6 +174,54 @@ test("runtime refuses incomplete host dependencies and invalid polling intervals
     verifyDeliveryEvidence: async () => true,
     intervalMs: 100,
   }), /JACKBOT_RUNTIME_CONFIGURATION_INVALID/);
+});
+
+
+test("runtime stop before successful open is safe and reports a stopped state", async () => {
+  const { runtime } = fixture();
+  const stopped = await runtime.stop();
+  assert.equal(stopped.state, "STOPPED");
+  assert.equal(stopped.configured, false);
+  assert.equal(stopped.pollingEnabled, false);
+  assert.equal(stopped.externalConnections, false);
+  assert.equal(stopped.externalWrites, false);
+});
+
+test("concurrent runtime open requests share one initialization", async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let fabricOpens = 0;
+  let storeOpens = 0;
+  let initialWrites = 0;
+  const fakeFabric = {
+    async open() { fabricOpens += 1; },
+    snapshot() { return { connections: [], bindings: [], summary: { recordedDeliveries: 0 } }; },
+    async probe() { return { status: "UNAVAILABLE" }; },
+    async activateBinding() { return { status: "OK" }; },
+    async recordDelivery() { return { status: "OK" }; },
+  };
+  const fakeStore = {
+    async open() { storeOpens += 1; await gate; },
+    async readAll() { return []; },
+    async put() { initialWrites += 1; return { ok: true }; },
+  };
+  const runtime = createJackbotRuntime({
+    fabric: fakeFabric,
+    store: fakeStore,
+    pollBinding: async () => ({ events: [], nextCursor: null, observedAt: now }),
+    deliverySink: { publish: async () => ({}) },
+    verifyDeliveryEvidence: async () => false,
+  });
+  const first = runtime.open();
+  const second = runtime.open();
+  release();
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(a.state, "STOPPED");
+  assert.equal(b.state, "STOPPED");
+  assert.equal(fabricOpens, 1);
+  assert.equal(storeOpens, 1);
+  assert.equal(initialWrites, 1);
+  await runtime.stop();
 });
 
 test("runtime startup and shutdown keep scheduler state explicit", async () => {
@@ -217,5 +265,5 @@ test("runtime coalesces overlapping run requests", async () => {
   const [a, b] = await Promise.all([one, two]);
   assert.equal(a.status, "OK");
   assert.equal(b.status, "OK");
-  assert.equal(polls, 14);
+  assert.equal(polls, 3);
 });
