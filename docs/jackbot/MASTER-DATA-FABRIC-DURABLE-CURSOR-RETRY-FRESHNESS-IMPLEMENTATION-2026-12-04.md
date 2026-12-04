@@ -188,3 +188,47 @@ Cursor creation now holds a transaction-scoped PostgreSQL advisory lock over the
 Application rollback is deliberately non-destructive: disable the optional host \`ingestionStore\` dependency and revert the application commit; retain the additive cursor/page/freshness tables and records. Do not drop the tables as part of application rollback. Any later data removal requires a separately reviewed retention decision, backup and explicitly authorized cleanup migration.
 
 The raw opaque \`cursor_ref\` field must be readable only by the trusted JACKBOT runtime database role. This migration does not invent role names or alter grants; least-privilege grants must be reviewed and applied separately in an authorized non-production environment before enabling durable cursor mode.
+
+
+## 13. Exact-HEAD verification evidence — 2026-12-04
+
+The following seven workflow runs completed successfully on the code-bearing feature-branch SHA \`15d51bfef34fd3657ca1a0e4cd85dcdafa6d367b\`:
+
+| Workflow | GitHub Actions run | Result |
+|---|---:|---|
+| KRATT PRIME CI — core contract tests + app typecheck/build | 47319237353 | SUCCESS |
+| KRATT Linux Operations contract tests | 47319237413 | SUCCESS |
+| Node 22 CI — test, typecheck, build | 47319237504 | SUCCESS |
+| KRATT hardening checks | 47319237453 | SUCCESS |
+| GOLIATH Kernel Rust checks | 47319237437 | SUCCESS |
+| KRATT performance integration benchmark | 47319237448 | SUCCESS |
+| KRATT PRIME 5x Runtime v3 contract checks | 47319237323 | SUCCESS |
+
+All workflow runs above report the exact same head SHA. The CI push triggers for the existing feature branch were aligned so the security, core, Linux Operations, GOLIATH, performance and 5x Runtime workflows execute on the branch; Linux and GOLIATH also include \`docs/jackbot/**\` in their paths so a later implementation-report update is validated.
+
+### Dependency audit artifact
+
+Hardening run \`47319237453\` uploaded artifact \`npm-audit-15d51bfef34fd3657ca1a0e4cd85dcdafa6d367b\` (artifact ID \`15832278514\`). The JSON report recorded:
+- info: 0
+- low: 0
+- moderate: 0
+- high: 0
+- critical: 0
+- total: 0 vulnerabilities
+
+### Performance artifact
+
+Performance run \`47319237448\` uploaded artifact \`kratt-wave4-1-benchmark-15d51bfef34fd3657ca1a0e4cd85dcdafa6d367b\` (artifact ID \`15832561423\`). It contains 16 profiles across evidence-record counts 1, 8, 32 and 128 and concurrency levels 1, 4, 16 and 64. Each profile reports 75/75 successful operations, zero errors and a verified audit chain. Observed throughput ranged from approximately 47.46 to 500.56 validated operations/second; observed p95 latency ranged from approximately 3.15 ms to 528.88 ms.
+
+**Benchmark scope limitation:** the benchmark explicitly used a mock provider, temporary local SQLite WAL storage and ephemeral Ed25519 keys. It did not exercise the new PostgreSQL cursor adapter, live provider pagination, network retries or PostgreSQL outbox retry worker. The benchmark is integration/performance evidence for the existing authorized-dispatch profile, not proof of live durable-ingestion integration.
+
+### Verification level and external dependencies
+
+- Source code and migrations: \`CODE_PRESENT\`.
+- Focused regression tests and the repository-wide Node 22 contract suite: \`UNIT_TESTED\` and \`CI_TESTED\` at the exact code-bearing SHA above.
+- Security, Linux Operations, GOLIATH and performance workflow coverage: \`CI_TESTED\` at the same SHA.
+- Live PostgreSQL engine, migration application/rollback, runtime database-role grants and concurrent SQL behavior: **NOT VERIFIED**.
+- Real external provider project/account/source state after durable cursor activation: **NOT VERIFIED**.
+- Production provisioning, migration or deployment: **NOT PERFORMED**.
+
+The report was written as a follow-on documentation change after the implementation SHA and the above seven results had been verified. The feature branch remains the sole write target; main was not advanced by this implementation.
