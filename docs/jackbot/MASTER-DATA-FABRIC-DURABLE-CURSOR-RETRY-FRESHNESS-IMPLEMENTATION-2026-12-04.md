@@ -241,3 +241,42 @@ The source reference is now a deterministic SHA-256 identity over provider, prov
 Cursor idempotency uniqueness now includes principal, provider, provider account, operation, resource type, target, original task and binding digest. The store's conflict-resolution query uses the same complete key. Cursor page commits also recheck cursor expiry in the transaction, so a cursor whose TTL elapsed during an in-flight provider request cannot advance even when the worker lease is still valid.
 
 Regression tests cover account-separated source identities and expiry revalidation at commit time.
+
+
+## 15. Final code revision and exact-HEAD CI evidence
+
+The final implementation code revision after source/account isolation hardening is:
+
+- **Code HEAD:** \`3c63ffd00755656986e42401bd9219745229869d\`
+- **Parent:** \`040edf883b03b31ab3b7464fc4a069750e7a301a\`
+- **Feature branch:** \`feature/kratt-5x-runtime-v3-reconciled-2026-12-03\`
+- **Main at final code verification:** \`31dea6617c346596626369bafd54205763e97f4e\` (unchanged)
+- **PR #91:** already CLOSED / MERGED before this work; merge commit remains \`31dea6617c346596626369bafd54205763e97f4e\`.
+
+All seven relevant GitHub Actions workflows completed successfully on the exact code HEAD \`3c63ffd00755656986e42401bd9219745229869d\`:
+
+| Workflow | Run ID | Result |
+|---|---:|---|
+| KRATT hardening checks | 47320055733 | SUCCESS |
+| KRATT PRIME CI | 47320055741 | SUCCESS |
+| KRATT Linux Operations contract tests | 47320055793 | SUCCESS |
+| KRATT performance integration benchmark | 47320055825 | SUCCESS |
+| KRATT PRIME 5x Runtime v3 contract checks | 47320055748 | SUCCESS |
+| GOLIATH Kernel Rust checks | 47320055827 | SUCCESS |
+| Node 22 CI (typecheck + build) | 47320055736 | SUCCESS |
+
+### Exact-HEAD security and performance artifacts
+
+Hardening run \`47320055733\` uploaded artifact \`npm-audit-3c63ffd00755656986e42401bd9219745229869d\` (artifact ID \`15833625010\`). The artifact was inspected and recorded:
+- info: 0
+- low: 0
+- moderate: 0
+- high: 0
+- critical: 0
+- total vulnerabilities: 0
+
+Performance run \`47320055825\` uploaded artifact \`kratt-wave4-1-benchmark-3c63ffd00755656986e42401bd9219745229869d\` (artifact ID \`15833365742\`). All 16 profiles in the artifact identify the exact code SHA above and report 75/75 successful operations, zero errors and \`audit_chain_ok=true\`. Recorded throughput spans approximately 47.86–494.44 successful validated operations/second; recorded p95 latency spans approximately 3.31–521.87 ms.
+
+The benchmark is still a mock-provider, temporary local SQLite WAL, ephemeral-key authorized-dispatch profile. Its reports explicitly do not measure PostgreSQL outbox processing, queue wait/admission, governed worker lease, cross-process/multi-host coordination, cancellation/crash recovery or real external provider latency. It is not PostgreSQL durability or live provider integration evidence.
+
+The code HEAD \`3c63ffd...\` is therefore **CI_TESTED**, while live PostgreSQL engine behavior, migration apply/rollback, database role grants and external provider source state remain **NOT VERIFIED**.
