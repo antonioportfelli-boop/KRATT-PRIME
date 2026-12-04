@@ -271,7 +271,7 @@ function safeObservedAt(now) {
 function buildProviderPageUrl(baseUrl, path, page) {
   const [pathname, query = ""] = path.split("?", 2);
   const url = new URL(baseUrl);
-  url.pathname = url.pathname.replace(/\\/+$/, "") + pathname;
+  url.pathname = url.pathname.replace(/\/+$/, "") + pathname;
   url.search = query ? "?" + query : "";
   if (page > 1) url.searchParams.set("page", String(page));
   return url;
@@ -315,10 +315,10 @@ function validateNextProviderPage(href, currentUrl, baseUrl, currentPage) {
 function nextProviderPage(response, currentUrl, baseUrl, currentPage, data) {
   const linkHeader = response.headers?.get?.("link") ?? null;
   if (linkHeader) {
-    const parts = linkHeader.split(/,\\s*(?=<)/);
+    const parts = linkHeader.split(/,\s*(?=<)/);
     for (const part of parts) {
-      const match = part.match(/^\\s*<([^>]+)>\\s*;\\s*(.*)$/);
-      if (match && /(?:^|;)\\s*rel\\s*=\\s*"?next"?\\s*(?:;|$)/i.test(match[2])) {
+      const match = part.match(/^\s*<([^>]+)>\s*;\s*(.*)$/);
+      if (match && /(?:^|;)\s*rel\s*=\s*"?next"?\s*(?:;|$)/i.test(match[2])) {
         return validateNextProviderPage(match[1], currentUrl, baseUrl, currentPage);
       }
     }
@@ -541,7 +541,7 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         if (response.status === 404) return failure("PROVIDER_RESOURCE_NOT_FOUND");
         if (!response.ok) return failure("PROVIDER_REQUEST_REJECTED");
         const contentType = response.headers?.get?.("content-type") ?? "";
-        if (!/^application\\/(?:json|vnd\\.github\\+json)(?:\\s*;|$)/i.test(contentType)) {
+        if (!/^application\/(?:json|vnd\.github\+json)(?:\s*;|$)/i.test(contentType)) {
           return failure("PROVIDER_CONTENT_TYPE_INVALID");
         }
 
