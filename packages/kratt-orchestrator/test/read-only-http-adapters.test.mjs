@@ -660,12 +660,16 @@ test("opaque durable cursor resumes after a new host invocation without a caller
 
 test("durable cursor replay with a changed target fails before provider network access", async () => {
   const store = durableCursorStore();
-  const { adapters, calls } = fixture({
+  const fetchCalls = [];
+  const { adapters } = fixture({
     ingestionStore: store,
     maxPaginationPages: 1,
-    fetchImpl: async () => new Response(JSON.stringify(Array(30).fill({ name: "main" })), {
-      status: 200, headers: { "content-type": "application/json" },
-    }),
+    fetchImpl: async url => {
+      fetchCalls.push(String(url));
+      return new Response(JSON.stringify(Array(30).fill({ name: "main" })), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    },
   });
   const firstTask = makeTask("github", "github.branches.read", "repository", "owner/repo", "task-cursor-target");
   const first = await adapters.github.read(makeInput(firstTask));
@@ -675,7 +679,7 @@ test("durable cursor replay with a changed target fails before provider network 
   alteredInput.payload = { ...alteredInput.payload, cursorRef: store.cursorRef, continuationOf: firstTask.task_id };
   const rejected = await adapters.github.read(alteredInput);
   assert.equal(rejected.code, "CURSOR_INVALID");
-  assert.equal(calls.fetch.length, 1);
+  assert.equal(fetchCalls.length, 1);
 });
 
 test("evidence persistence failure never advances durable cursor and releases it retryably", async () => {

@@ -306,7 +306,7 @@ export function createPostgresJackbotIngestionStore(pool, {
   } = {}) {
     assertCursorRef(cursorRef);
     if (!ID.test(workerId ?? "") || typeof leaseToken !== "string" || !/^jackbot-cursor-lease:[0-9a-f-]{36}$/.test(leaseToken) ||
-        !Number.isSafeInteger(fencingToken) || fencingToken < 1 ||
+        !Number.isSafeInteger(fencingToken) || fencingToken < 0 ||
         !Number.isSafeInteger(page) || page < 1 || page > 100_000 ||
         (nextPage !== null && (!Number.isSafeInteger(nextPage) || nextPage <= page || nextPage > 100_000)) ||
         !DIGEST.test(pageRequestDigest ?? "") || !DIGEST.test(responseDigest ?? "") ||
@@ -372,7 +372,7 @@ export function createPostgresJackbotIngestionStore(pool, {
   async function releaseCursor({ cursorRef, workerId, leaseToken, fencingToken, state = "CURSOR_RETRYABLE", errorCode = null } = {}) {
     assertCursorRef(cursorRef);
     if (!ID.test(workerId ?? "") || typeof leaseToken !== "string" ||
-        !Number.isSafeInteger(fencingToken) || fencingToken < 1 ||
+        !Number.isSafeInteger(fencingToken) || fencingToken < 0 ||
         !["CURSOR_RETRYABLE", "CURSOR_ADVANCED", "CURSOR_BLOCKED"].includes(state) ||
         (errorCode !== null && !ERROR_CODE.test(errorCode))) {
       throw new TypeError("JACKBOT_CURSOR_RELEASE_INVALID");

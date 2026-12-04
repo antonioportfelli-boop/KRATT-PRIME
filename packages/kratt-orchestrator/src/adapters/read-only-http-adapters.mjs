@@ -904,8 +904,10 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
           pagesFetched: pageRecords.length,
           hasMore: nextCursor !== null,
           nextCursor,
-          cursorState: nextCursor === null && durablePagination ? "CURSOR_COMPLETED" : nextCursor !== null && durablePagination ? "CURSOR_ADVANCED" : null,
-          cursorRef: durablePagination ? cursorRef : null,
+          ...(durablePagination ? {
+            cursorState: nextCursor === null ? "CURSOR_COMPLETED" : "CURSOR_ADVANCED",
+            cursorRef,
+          } : {}),
         }),
       });
     }

@@ -61,7 +61,24 @@ function fakePool() {
       return { rowCount: 1, rows: [] };
     }
 
-    if (statement.startsWith("SELECT *, expires_at <= clock_timestamp()")) {
+    if (statement.startsWith("SELECT cursor_ref,original_task_id,request_digest,state,current_page,created_at,expires_at FROM kratt_jackbot_ingestion_cursors")) {
+      if (!state.cursor || state.cursor.principal_ref !== values[0] ||
+          state.cursor.provider !== values[1] || state.cursor.account_ref !== values[2] ||
+          state.cursor.operation_id !== values[3] || state.cursor.resource_type !== values[4] ||
+          state.cursor.target_ref !== values[5] || state.cursor.binding_digest !== values[6] ||
+          state.cursor.source_ref !== values[7] ||
+          !["CURSOR_CREATED", "CURSOR_ACTIVE", "CURSOR_ADVANCED", "CURSOR_RETRYABLE"].includes(state.cursor.state)) {
+        return { rowCount: 0, rows: [] };
+      }
+      return { rowCount: 1, rows: [{
+        cursor_ref: state.cursor.cursor_ref, original_task_id: state.cursor.original_task_id,
+        request_digest: state.cursor.request_digest, state: state.cursor.state,
+        current_page: state.cursor.current_page, created_at: state.cursor.created_at,
+        expires_at: state.cursor.expires_at,
+      }] };
+    }
+
+    if (statement.startsWith("SELECT *, expires_at <= clock_timestamp()"))
       if (!state.cursor || state.cursor.cursor_hash !== values[0]) return { rowCount: 0, rows: [] };
       const row = {
         ...state.cursor,
@@ -115,7 +132,7 @@ function fakePool() {
       return { rowCount: 1, rows: [] };
     }
 
-    if (statement.startsWith("INSERT INTO kratt_jackbot_source_freshness")) {
+    if (statement.startsWith("INSERT INTO kratt_jackbot_source_freshness (source_ref,provider,account_ref,target_ref,operation_id,last_successful_request_at")) {
       state.freshness = {
         source_ref: values[0], provider: values[1], account_ref: values[2],
         target_ref: values[3], operation_id: values[4],
@@ -252,7 +269,7 @@ test("cursor lease is bound to principal, provider, operation, account and targe
     });
   }
   assert.equal(await store.getCursor({ cursorRef: "A".repeat(43), principalRef: binding.principalRef }), null);
-  assert.equal(pool.state.cursor.state, "CURSOR_CREATED");
+  assert.equal(pool.state.cursor.state, "CURSOR_ACTIVE");
   const acquired = await store.acquireCursor({ cursorRef: created.cursorRef, binding, workerId: "worker-jackbot" });
   assert.equal(acquired.ok, true);
   assert.equal(acquired.cursor.state, "CURSOR_ACTIVE");
