@@ -252,7 +252,9 @@ test("concurrent task creation for the same source reuses one serialized active 
 });
 
 test("cursor lease is bound to principal, provider, operation, account and target", async () => {
-  const { pool, store, created } = await cursorFixture();
+  const pool = fakePool();
+  const store = createPostgresJackbotIngestionStore(pool, { clock: () => new Date(STAMP) });
+  const created = await store.createCursor({ binding });
   const mismatches = [
     { ...binding, targetRef: "attacker/other-repo" },
     { ...binding, provider: "gitlab" },
