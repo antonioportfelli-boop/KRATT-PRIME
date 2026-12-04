@@ -70,3 +70,16 @@ The restore path now reconstructs the identity fields from the owning connection
 - Runtime `stop()` is safe before a successful open; it returns a stopped, unconfigured snapshot rather than throwing and masking the original startup error.
 - The loopback server tracks whether it attempted to open the injected provider runtime. A listen failure triggers best-effort runtime stop and clears the ownership flag; closing an unstarted server does not stop a runtime it never opened.
 - Server close still attempts HTTP shutdown if runtime stop fails, then surfaces the runtime stop error after server cleanup.
+
+
+## Provider API pagination and per-page evidence — 2026-12-04
+
+The read-only GitHub, GitLab and Netlify list adapters now implement bounded pagination without allowing a task to choose an arbitrary endpoint.
+
+- GitHub and Netlify continuation is read from a provider `Link` header; GitLab's numeric `X-Next-Page` is also supported. A fallback to the next numeric page occurs only when a fixed `per_page=30` response contains exactly 30 rows and the provider did not supply pagination metadata.
+- Every continuation URL is checked against the exact configured provider origin and the same endpoint path. Only the fixed pagination/filter query keys (`page`, `per_page`, `state`) are accepted, and existing filters must remain identical. Redirects remain disabled.
+- Each page consumes a separate rate-limit unit and receives its own deterministic page request digest, idempotency key, read-evidence record and stored-result reference.
+- A task reads at most five pages by default (configurable from 1 to 10) and is bounded by both a per-page response-byte limit and a total-response-byte limit. Reaching the page cap returns an explicit numeric `pagination.nextCursor`; a follow-on task resumes by supplying that number as `constraints.page`.
+- The result retains its first-page `resultRef`/`evidenceRef` compatibility fields and also exposes all page references and a combined digest. No provider WRITE operation is introduced.
+
+Regression coverage includes GitHub Link pagination, GitLab X-Next-Page, page-specific rate limiting and idempotency, bounded continuation/resume, invalid cross-origin links, and invalid cursor/configuration rejection. CI must validate the change before this implementation is considered verified.
