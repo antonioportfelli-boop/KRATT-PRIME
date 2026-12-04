@@ -410,6 +410,21 @@ test("freshness distinguishes never-polled, partial, fresh, aging, stale, unavai
   }, now).state, "UNAVAILABLE");
 });
 
+test("cursor expiry is rechecked at page commit, not only when the lease is acquired", async () => {
+  const { pool, store, created, lease } = await cursorFixture();
+  pool.state.cursor.expires_at = new Date(Date.parse(STAMP) - 1).toISOString();
+  const result = await store.commitPage({
+    cursorRef: created.cursorRef, workerId: "worker-jackbot",
+    leaseToken: lease.leaseToken, fencingToken: lease.fencingToken,
+    page: 1, nextPage: null, pageRequestDigest: digest("expired page request"),
+    responseDigest: digest("expired page response"), resultRef: "result:expired",
+    evidenceRef: "evidence:expired", observedAt: STAMP,
+  });
+  assert.deepEqual(result, { ok: false, reason: "CURSOR_EXPIRED" });
+  assert.equal(pool.state.cursor.state, "CURSOR_EXPIRED");
+  assert.equal(pool.state.pages.length, 0);
+});
+
 test("cursor expires, lease expires, and a recovered worker receives a new fencing token", async () => {
   const { pool, store, created, lease } = await cursorFixture();
   pool.state.cursor.lease_until = new Date(Date.parse(STAMP) - 1).toISOString();

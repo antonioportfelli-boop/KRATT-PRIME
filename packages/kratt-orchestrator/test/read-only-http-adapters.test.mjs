@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canonicalTaskDigest } from "../../kratt-core/src/policy.mjs";
-import { createReadOnlyHttpProviderAdapters } from "../src/adapters/read-only-http-adapters.mjs";
+import {
+  createJackbotSourceReference,
+  createReadOnlyHttpProviderAdapters,
+} from "../src/adapters/read-only-http-adapters.mjs";
 
 const createdAt = "2026-12-02T00:00:00.000Z";
 
@@ -79,6 +82,25 @@ function fixture(overrides = {}) {
   };
   return { adapters: createReadOnlyHttpProviderAdapters(dependencies), calls };
 }
+
+test("source identity hashes provider account, operation, resource type and target independently", () => {
+  const common = {
+    provider: "github",
+    operationId: "github.branches.read",
+    resourceType: "repository",
+    targetRef: "owner/repo",
+  };
+  const sourceA = createJackbotSourceReference({ ...common, accountRef: "github-account-a" });
+  const sourceB = createJackbotSourceReference({ ...common, accountRef: "github-account-b" });
+  const otherOperation = createJackbotSourceReference({
+    ...common, accountRef: "github-account-a", operationId: "github.commits.read",
+  });
+  assert.match(sourceA, /^source:[a-f0-9]{64}$/);
+  assert.notEqual(sourceA, sourceB);
+  assert.notEqual(sourceA, otherOperation);
+  assert.equal(sourceA, createJackbotSourceReference({ ...common, accountRef: "github-account-a" }));
+  assert.throws(() => createJackbotSourceReference({ ...common, accountRef: "" }), /JACKBOT_SOURCE_BINDING_INVALID/);
+});
 
 test("GitHub read flows through lease check, request-bound policy, rate limiter, evidence and result stores", async () => {
   const { adapters, calls } = fixture();

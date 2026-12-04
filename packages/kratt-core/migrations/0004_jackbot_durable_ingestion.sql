@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS kratt_jackbot_ingestion_cursors (
   lease_token TEXT,
   lease_until TIMESTAMPTZ,
   fencing_token BIGINT NOT NULL DEFAULT 0 CHECK (fencing_token >= 0),
-  UNIQUE (principal_ref, original_task_id, binding_digest),
+  UNIQUE (principal_ref, provider, account_ref, operation_id, resource_type, target_ref, original_task_id, binding_digest),
   CHECK (
     (lease_owner IS NULL AND lease_token IS NULL AND lease_until IS NULL)
     OR

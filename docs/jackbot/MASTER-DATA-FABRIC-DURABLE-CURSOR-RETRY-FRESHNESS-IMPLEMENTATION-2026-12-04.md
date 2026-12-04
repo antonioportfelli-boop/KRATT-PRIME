@@ -232,3 +232,12 @@ Performance run \`47319237448\` uploaded artifact \`kratt-wave4-1-benchmark-15d5
 - Production provisioning, migration or deployment: **NOT PERFORMED**.
 
 The report was written as a follow-on documentation change after the implementation SHA and the above seven results had been verified. The feature branch remains the sole write target; main was not advanced by this implementation.
+
+
+## 14. Multi-account source isolation hardening
+
+The source reference is now a deterministic SHA-256 identity over provider, provider account reference, operation ID, resource type and exact target. This prevents two connected accounts that can read the same repository/site/project from overwriting each other's source-freshness record. The original components remain stored in the freshness row for explainability; the external reference is opaque and contains no credential data.
+
+Cursor idempotency uniqueness now includes principal, provider, provider account, operation, resource type, target, original task and binding digest. The store's conflict-resolution query uses the same complete key. Cursor page commits also recheck cursor expiry in the transaction, so a cursor whose TTL elapsed during an in-flight provider request cannot advance even when the worker lease is still valid.
+
+Regression tests cover account-separated source identities and expiry revalidation at commit time.

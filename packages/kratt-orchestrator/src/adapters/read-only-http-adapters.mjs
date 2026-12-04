@@ -31,6 +31,18 @@ function validRef(value) {
   return typeof value === "string" && SAFE_REF.test(value);
 }
 
+export function createJackbotSourceReference({ provider, accountRef, operationId, resourceType, targetRef } = {}) {
+  if (typeof provider !== "string" || !/^[a-z][a-z0-9_-]{1,31}$/.test(provider) ||
+      !validRef(accountRef) ||
+      typeof operationId !== "string" || !/^[a-z][a-z0-9._-]{1,95}$/.test(operationId) ||
+      typeof resourceType !== "string" || !/^[a-z][a-z0-9_-]{1,63}$/.test(resourceType) ||
+      typeof targetRef !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,254}$/.test(targetRef)) {
+    throw new TypeError("JACKBOT_SOURCE_BINDING_INVALID");
+  }
+  const identity = JSON.stringify([provider, accountRef, operationId, resourceType, targetRef]);
+  return "source:" + createHash("sha256").update(identity, "utf8").digest("hex");
+}
+
 function cursorBindingDigest(task) {
   const normalized = {
     ...task,
@@ -591,7 +603,10 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
             principalRef, provider, accountRef: account.accountRef,
             operationId: task.action, resourceType: task.target.resource_type,
             targetRef: task.target.resource_id, bindingDigest,
-            sourceRef: provider + ":" + task.target.resource_id,
+            sourceRef: createJackbotSourceReference({
+              provider, accountRef: account.accountRef, operationId: task.action,
+              resourceType: task.target.resource_type, targetRef: task.target.resource_id,
+            }),
           };
           let resumable = null;
           try {
@@ -642,7 +657,10 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
             operationId: task.action, resourceType: task.target.resource_type,
             targetRef: task.target.resource_id, originalTaskId,
             requestDigest: originalRequestDigest, bindingDigest,
-            sourceRef: provider + ":" + task.target.resource_id,
+            sourceRef: createJackbotSourceReference({
+              provider, accountRef: account.accountRef, operationId: task.action,
+              resourceType: task.target.resource_type, targetRef: task.target.resource_id,
+            }),
             freshnessThresholdMs,
           };
         }

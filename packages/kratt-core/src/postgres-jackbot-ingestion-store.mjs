@@ -201,15 +201,16 @@ export function createPostgresJackbotIngestionStore(pool, {
       const expiresAt = new Date(Date.parse(now) + ttlMs).toISOString();
       const hash = cursorHash(cursorRef);
       const inserted = await client.query(
-        "INSERT INTO kratt_jackbot_ingestion_cursors (cursor_hash,cursor_ref,principal_ref,provider,account_ref,operation_id,resource_type,target_ref,original_task_id,request_digest,binding_digest,source_ref,current_page,state,freshness_threshold_ms,created_at,updated_at,expires_at,fencing_token) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1,'CURSOR_CREATED',$13,$14,$14,$15,0) ON CONFLICT (principal_ref,original_task_id,binding_digest) DO NOTHING RETURNING cursor_hash",
+        "INSERT INTO kratt_jackbot_ingestion_cursors (cursor_hash,cursor_ref,principal_ref,provider,account_ref,operation_id,resource_type,target_ref,original_task_id,request_digest,binding_digest,source_ref,current_page,state,freshness_threshold_ms,created_at,updated_at,expires_at,fencing_token) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1,'CURSOR_CREATED',$13,$14,$14,$15,0) ON CONFLICT (principal_ref,provider,account_ref,operation_id,resource_type,target_ref,original_task_id,binding_digest) DO NOTHING RETURNING cursor_hash",
         [hash,cursorRef,binding.principalRef,binding.provider,binding.accountRef,binding.operationId,
           binding.resourceType,binding.targetRef,binding.originalTaskId,binding.requestDigest,
           binding.bindingDigest,binding.sourceRef,binding.freshnessThresholdMs,now,expiresAt],
       );
       if (inserted.rowCount !== 1) {
         const duplicate = await client.query(
-          "SELECT cursor_ref,state,current_page,created_at,expires_at FROM kratt_jackbot_ingestion_cursors WHERE principal_ref=$1 AND original_task_id=$2 AND binding_digest=$3",
-          [binding.principalRef,binding.originalTaskId,binding.bindingDigest],
+          "SELECT cursor_ref,state,current_page,created_at,expires_at FROM kratt_jackbot_ingestion_cursors WHERE principal_ref=$1 AND provider=$2 AND account_ref=$3 AND operation_id=$4 AND resource_type=$5 AND target_ref=$6 AND original_task_id=$7 AND binding_digest=$8",
+          [binding.principalRef,binding.provider,binding.accountRef,binding.operationId,
+            binding.resourceType,binding.targetRef,binding.originalTaskId,binding.bindingDigest],
         );
         if (duplicate.rowCount !== 1) throw new Error("JACKBOT_CURSOR_UNIQUE_CONFLICT");
         const row = duplicate.rows[0];
@@ -316,11 +317,18 @@ export function createPostgresJackbotIngestionStore(pool, {
     const now = iso(clock());
     return transaction(pool, async client => {
       const selected = await client.query(
-        "SELECT *, (lease_until > clock_timestamp()) AS lease_active FROM kratt_jackbot_ingestion_cursors WHERE cursor_hash=$1 FOR UPDATE",
+        "SELECT *, expires_at <= clock_timestamp() AS expired, (lease_until > clock_timestamp()) AS lease_active FROM kratt_jackbot_ingestion_cursors WHERE cursor_hash=$1 FOR UPDATE",
         [cursorHash(cursorRef)],
       );
       const row = selected.rows?.[0];
       if (!row) return Object.freeze({ ok: false, reason: "CURSOR_INVALID" });
+      if (row.expired === true) {
+        await client.query(
+          "UPDATE kratt_jackbot_ingestion_cursors SET state='CURSOR_EXPIRED',lease_owner=NULL,lease_token=NULL,lease_until=NULL,updated_at=clock_timestamp() WHERE cursor_hash=$1",
+          [cursorHash(cursorRef)],
+        );
+        return Object.freeze({ ok: false, reason: "CURSOR_EXPIRED" });
+      }
       const leaseValid = row.state === "CURSOR_ACTIVE" || row.state === "CURSOR_ADVANCED";
       if (!leaseValid || row.lease_owner !== workerId || row.lease_token !== leaseToken ||
           Number(row.fencing_token) !== fencingToken || row.lease_active !== true) {
