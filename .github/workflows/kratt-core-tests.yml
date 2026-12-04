@@ -5,6 +5,7 @@ on:
     branches:
       - integration/source-reconciliation-2026-10
       - feature/governed-readonly-provider-adapters-2026-12-02
+      - feature/kratt-5x-runtime-v3-reconciled-2026-12-03
   pull_request:
     branches:
       - main

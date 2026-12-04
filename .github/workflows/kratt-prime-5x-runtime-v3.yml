@@ -7,6 +7,7 @@ on:
     paths:
       - "packages/kratt-core/**"
       - "docs/runtime/**"
+      - "docs/jackbot/**"
       - ".github/workflows/kratt-prime-5x-runtime-v3.yml"
   pull_request:
     branches:
@@ -14,6 +15,7 @@ on:
     paths:
       - "packages/kratt-core/**"
       - "docs/runtime/**"
+      - "docs/jackbot/**"
       - ".github/workflows/kratt-prime-5x-runtime-v3.yml"
 
 permissions:

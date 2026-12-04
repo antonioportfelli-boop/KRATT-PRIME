@@ -4,15 +4,22 @@ on:
   push:
     branches:
       - feature/hardware-aware-runtime-v0.2.0-2026-11-07
+      - feature/kratt-5x-runtime-v3-reconciled-2026-12-03
     paths:
       - "packages/kratt-core/src/linux-operations.mjs"
       - "packages/kratt-core/test/linux-operations.test.mjs"
+      - "packages/kratt-core/src/**"
+      - "packages/kratt-core/test/**"
+      - "docs/jackbot/**"
       - ".github/workflows/linux-operations-tests.yml"
   pull_request:
     branches: [main]
     paths:
       - "packages/kratt-core/src/linux-operations.mjs"
       - "packages/kratt-core/test/linux-operations.test.mjs"
+      - "packages/kratt-core/src/**"
+      - "packages/kratt-core/test/**"
+      - "docs/jackbot/**"
       - ".github/workflows/linux-operations-tests.yml"
 
 permissions:
