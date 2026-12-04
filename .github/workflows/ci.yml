@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/kratt-governed-execution-bridge-v1, feature/governed-readonly-provider-adapters-2026-12-02]
+    branches: [main, feature/kratt-governed-execution-bridge-v1, feature/governed-readonly-provider-adapters-2026-12-02, feature/kratt-5x-runtime-v3-reconciled-2026-12-03]
   pull_request:
     branches: [main, repair/main-package-manifest-2026-11-29]
 

@@ -262,7 +262,17 @@ export function createOrchestrator({ now = () => new Date().toISOString(), verif
     } catch (error) {
       emit("ADAPTER_READ_FAILED", adapterId, { reason: "ADAPTER_HANDLER_FAILED" }, correlationId);
       recordTelemetry("adapter.failed", "failed", "ADAPTER_HANDLER_FAILED", "adapter", correlationId);
-      return result("ERROR", "ADAPTER_HANDLER_FAILED");
+      const failureCode = typeof error?.code === "string" && /^[A-Z0-9_:-]{1,96}$/.test(error.code)
+        ? error.code
+        : "ADAPTER_HANDLER_FAILED";
+      const retryAfterMs = Number.isSafeInteger(error?.retryAfterMs) && error.retryAfterMs >= 0
+        ? Math.min(error.retryAfterMs, 3_600_000)
+        : null;
+      return result("ERROR", "ADAPTER_HANDLER_FAILED", {
+        failureCode,
+        ...(typeof error?.retryable === "boolean" ? { retryable: error.retryable } : {}),
+        ...(retryAfterMs === null ? {} : { retryAfterMs }),
+      });
     }
   }
 

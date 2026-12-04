@@ -12,11 +12,14 @@ const VALID_STATES = new Set([
 ]);
 
 class ProviderAdapterError extends Error {
-  constructor(code, { retryable = false } = {}) {
+  constructor(code, { retryable = false, retryAfterMs = null } = {}) {
     super(code);
     this.name = "ProviderAdapterError";
     this.code = code;
     this.retryable = retryable;
+    this.retryAfterMs = Number.isSafeInteger(retryAfterMs) && retryAfterMs >= 0
+      ? Math.min(retryAfterMs, 3_600_000)
+      : null;
   }
 }
 
@@ -26,6 +29,36 @@ function failure(code) {
 
 function validRef(value) {
   return typeof value === "string" && SAFE_REF.test(value);
+}
+
+function cursorBindingDigest(task) {
+  const normalized = {
+    ...task,
+    task_id: "jackbot-cursor-bound-request",
+    created_at: "2000-01-01T00:00:00.000Z",
+    status: "PENDING",
+    constraints: { ...task.constraints },
+  };
+  delete normalized.constraints.page;
+  return canonicalTaskDigest(normalized);
+}
+
+function retryAfterMs(response, now) {
+  const raw = response.headers?.get?.("retry-after");
+  if (typeof raw !== "string" || raw.trim() === "" || raw.length > 128) return null;
+  const value = raw.trim();
+  let delay;
+  if (/^[0-9]+(?:\\.[0-9]{1,3})?$/.test(value)) {
+    delay = Number(value) * 1000;
+  } else {
+    const target = Date.parse(value);
+    const current = now();
+    const currentMs = current instanceof Date ? current.getTime() : current;
+    if (!Number.isFinite(target) || !Number.isFinite(currentMs)) return null;
+    delay = target - currentMs;
+  }
+  if (!Number.isFinite(delay) || delay < 0) return null;
+  return Math.min(Math.ceil(delay), 3_600_000);
 }
 
 function parseGitHubRepository(value) {
@@ -207,6 +240,13 @@ function validateDependencies(input) {
       typeof input.integrationStore.recordReadVerification !== "function") {
     throw new TypeError("INTEGRATION_STORE_CONTRACT_INVALID");
   }
+  if (input.ingestionStore !== undefined && input.ingestionStore !== null) {
+    for (const method of ["createCursor", "findResumableCursor", "acquireCursor", "commitPage", "releaseCursor", "getCursor", "recordSourceFailure"]) {
+      if (typeof input.ingestionStore[method] !== "function") {
+        throw new TypeError("JACKBOT_INGESTION_STORE_CONTRACT_INVALID:" + method);
+      }
+    }
+  }
 }
 
 async function readBoundedBody(response, maxBytes) {
@@ -376,6 +416,9 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
     maxResponseBytes = 1_048_576,
     maxPaginationPages = 5,
     maxTotalResponseBytes = 5_000_000,
+    ingestionStore = null,
+    cursorTtlMs = 24 * 60 * 60 * 1000,
+    freshnessThresholdMs = 5 * 60 * 1000,
   } = dependencies;
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 50 || timeoutMs > 30_000) {
     throw new TypeError("PROVIDER_TIMEOUT_INVALID");
@@ -390,6 +433,13 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
       maxTotalResponseBytes > 20_000_000) {
     throw new TypeError("PROVIDER_TOTAL_RESPONSE_LIMIT_INVALID");
   }
+  if (!Number.isSafeInteger(cursorTtlMs) || cursorTtlMs < 60_000 || cursorTtlMs > 30 * 24 * 60 * 60 * 1000) {
+    throw new TypeError("PROVIDER_CURSOR_TTL_INVALID");
+  }
+  if (!Number.isSafeInteger(freshnessThresholdMs) || freshnessThresholdMs < 1_000 ||
+      freshnessThresholdMs > 30 * 24 * 60 * 60 * 1000) {
+    throw new TypeError("PROVIDER_FRESHNESS_THRESHOLD_INVALID");
+  }
 
   function makeAdapter(provider, definition) {
     async function dispatch({ payload, idempotencyKey, execution } = {}) {
@@ -402,13 +452,23 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
 
       const operation = definition.operations[task.action];
       if (!operation) return failure("READ_OPERATION_UNSUPPORTED");
-      const startingPage = task.constraints.page ?? 1;
+      const durablePagination = operation.pagination === true && ingestionStore !== null;
+      if (durablePagination && Object.hasOwn(task.constraints, "page")) {
+        return failure("READ_PAGINATION_NUMERIC_CURSOR_DISABLED");
+      }
+      const startingPage = durablePagination ? 1 : task.constraints.page ?? 1;
       if (operation.pagination === true) {
         if (!Number.isSafeInteger(startingPage) || startingPage < 1 || startingPage > 100_000) {
           return failure("READ_PAGINATION_CURSOR_INVALID");
         }
       } else if (Object.hasOwn(task.constraints, "page")) {
         return failure("READ_PAGINATION_UNSUPPORTED");
+      }
+      if (operation.pagination !== true && (payload?.cursorRef !== undefined || payload?.continuationOf !== undefined)) {
+        return failure("READ_PAGINATION_UNSUPPORTED");
+      }
+      if (!durablePagination && payload?.cursorRef !== undefined) {
+        return failure("CURSOR_STORE_UNAVAILABLE");
       }
       if (task.target.resource_type !== operation.targetType ||
           (operation.targetId && task.target.resource_id !== operation.targetId)) {
@@ -498,9 +558,114 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
       const pageRecords = [];
       let totalResponseBytes = 0;
       let currentPage = operation.pagination === true ? startingPage : 1;
+      let cursorRef = null;
+      let originalTaskId = task.task_id;
+      let originalRequestDigest = taskDigest;
+      let cursorBinding = null;
+      let cursorLease = null;
+      let cursorClosed = false;
+      let cursorFailureCode = "PROVIDER_READ_ABORTED";
+
+      if (durablePagination) {
+        const bindingDigest = cursorBindingDigest(task);
+        const suppliedCursor = payload?.cursorRef ?? null;
+        const continuationOf = payload?.continuationOf ?? null;
+        if (suppliedCursor === null && continuationOf !== null) return failure("CURSOR_CONTEXT_INVALID");
+        if (suppliedCursor !== null) {
+          if (typeof suppliedCursor !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(suppliedCursor) ||
+              !validRef(continuationOf)) return failure("CURSOR_CONTEXT_INVALID");
+          let prior;
+          try {
+            prior = await ingestionStore.getCursor({ cursorRef: suppliedCursor, principalRef });
+          } catch {
+            return failure("CURSOR_PERSISTENCE_UNAVAILABLE");
+          }
+          if (!prior || prior.originalTaskId !== continuationOf || prior.bindingDigest !== bindingDigest) {
+            return failure("CURSOR_INVALID");
+          }
+          cursorRef = suppliedCursor;
+          originalTaskId = continuationOf;
+          originalRequestDigest = prior.requestDigest;
+        } else {
+          const resumeBinding = {
+            principalRef, provider, accountRef: account.accountRef,
+            operationId: task.action, resourceType: task.target.resource_type,
+            targetRef: task.target.resource_id, bindingDigest,
+            sourceRef: provider + ":" + task.target.resource_id,
+          };
+          let resumable = null;
+          try {
+            resumable = await ingestionStore.findResumableCursor({ binding: resumeBinding });
+          } catch {
+            return failure("CURSOR_PERSISTENCE_FAILED");
+          }
+          if (resumable) {
+            cursorRef = resumable.cursorRef;
+            originalTaskId = resumable.originalTaskId;
+            originalRequestDigest = resumable.requestDigest;
+          } else {
+            originalTaskId = task.task_id;
+            originalRequestDigest = taskDigest;
+            try {
+              const created = await ingestionStore.createCursor({
+                binding: {
+                  ...resumeBinding, originalTaskId,
+                  requestDigest: originalRequestDigest,
+                  freshnessThresholdMs,
+                },
+                ttlMs: cursorTtlMs,
+              });
+              cursorRef = created?.cursorRef ?? null;
+              if (validRef(created?.originalTaskId) && typeof created?.requestDigest === "string" &&
+                  /^sha256:[a-f0-9]{64}$/.test(created.requestDigest)) {
+                originalTaskId = created.originalTaskId;
+                originalRequestDigest = created.requestDigest;
+              }
+            } catch {
+              return failure("CURSOR_PERSISTENCE_FAILED");
+            }
+          }
+          if (typeof cursorRef !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(cursorRef) ||
+              !validRef(originalTaskId) || typeof originalRequestDigest !== "string" ||
+              !/^sha256:[a-f0-9]{64}$/.test(originalRequestDigest)) {
+            return failure("CURSOR_PERSISTENCE_FAILED");
+          }
+          cursorBinding = {
+            ...resumeBinding, originalTaskId,
+            requestDigest: originalRequestDigest,
+            freshnessThresholdMs,
+          };
+        }
+        if (!cursorBinding) {
+          cursorBinding = {
+            principalRef, provider, accountRef: account.accountRef,
+            operationId: task.action, resourceType: task.target.resource_type,
+            targetRef: task.target.resource_id, originalTaskId,
+            requestDigest: originalRequestDigest, bindingDigest,
+            sourceRef: provider + ":" + task.target.resource_id,
+            freshnessThresholdMs,
+          };
+        }
+        let acquired;
+        try {
+          acquired = await ingestionStore.acquireCursor({
+            cursorRef, binding: cursorBinding, workerId: execution.workerId,
+          });
+        } catch {
+          return failure("CURSOR_PERSISTENCE_FAILED");
+        }
+        if (!acquired || acquired.ok !== true || !Number.isSafeInteger(acquired.cursor?.currentPage) ||
+            typeof acquired.leaseToken !== "string" || !Number.isSafeInteger(acquired.fencingToken)) {
+          return failure(SAFE_CODE.test(acquired?.code ?? "") ? acquired.code : "CURSOR_NOT_RESUMABLE");
+        }
+        cursorLease = acquired;
+        currentPage = acquired.cursor.currentPage;
+      }
+      const firstRequestedPage = currentPage;
       let currentUrl = buildProviderPageUrl(definition.baseUrl, path, currentPage);
       let nextCursor = null;
 
+      try {
       for (let pageIndex = 0; pageIndex < pageLimit; pageIndex += 1) {
         let rateAllowed = false;
         try {
@@ -543,7 +708,10 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         }
 
         if (response.status === 429 || response.status >= 500) {
-          throw new ProviderAdapterError("PROVIDER_RETRYABLE_HTTP_STATUS", { retryable: true });
+          throw new ProviderAdapterError("PROVIDER_RETRYABLE_HTTP_STATUS", {
+            retryable: true,
+            retryAfterMs: response.status === 429 ? retryAfterMs(response, now) : null,
+          });
         }
         if (response.status === 401 || response.status === 403) return failure("PROVIDER_AUTHORIZATION_FAILED");
         if (response.status === 404) return failure("PROVIDER_RESOURCE_NOT_FOUND");
@@ -578,8 +746,9 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         const observedAt = safeObservedAt(now);
         const responseDigest = "sha256:" + createHash("sha256").update(rawBody, "utf8").digest("hex");
         const pageRequestDigest = "sha256:" + createHash("sha256")
-          .update(taskDigest + "\\nGET\\n" + currentUrl.pathname + currentUrl.search, "utf8").digest("hex");
-        const pageIdempotencyKey = "kratt:" + task.task_id + ":" + pageRequestDigest.slice(7);
+          .update((durablePagination ? cursorBindingDigest(task) : taskDigest) +
+            "\\nGET\\n" + currentUrl.pathname + currentUrl.search, "utf8").digest("hex");
+        const pageIdempotencyKey = "kratt:" + originalTaskId + ":" + pageRequestDigest.slice(7);
         const correlationId = validRef(execution.correlationId) ? execution.correlationId : task.task_id;
 
         let evidence;
@@ -589,10 +758,10 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
             provider,
             accountRef: account.accountRef,
             principalRef,
-            taskId: task.task_id,
+            taskId: originalTaskId,
             operationId: task.action,
             target: task.target.resource_id,
-            requestDigest: taskDigest,
+            requestDigest: originalRequestDigest,
             pageRequestDigest,
             page: currentPage,
             nextPage: next?.page ?? null,
@@ -614,10 +783,10 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
             provider,
             accountRef: account.accountRef,
             principalRef,
-            taskId: task.task_id,
+            taskId: originalTaskId,
             operationId: task.action,
             target: task.target.resource_id,
-            requestDigest: taskDigest,
+            requestDigest: originalRequestDigest,
             pageRequestDigest,
             page: currentPage,
             nextPage: next?.page ?? null,
@@ -633,6 +802,24 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
           throw new ProviderAdapterError("READ_RESULT_PERSISTENCE_FAILED", { retryable: true });
         }
 
+        if (durablePagination) {
+          let committed;
+          try {
+            committed = await ingestionStore.commitPage({
+              cursorRef, workerId: execution.workerId,
+              leaseToken: cursorLease.leaseToken, fencingToken: cursorLease.fencingToken,
+              page: currentPage, nextPage: next?.page ?? null,
+              pageRequestDigest, responseDigest,
+              resultRef: stored.resultRef, evidenceRef: evidence.evidenceRef, observedAt,
+            });
+          } catch {
+            throw new ProviderAdapterError("CURSOR_PERSISTENCE_FAILED", { retryable: true });
+          }
+          if (!committed || committed.ok !== true) {
+            throw new ProviderAdapterError("CURSOR_PERSISTENCE_FAILED", { retryable: true });
+          }
+        }
+
         pageRecords.push(Object.freeze({
           page: currentPage,
           resultRef: stored.resultRef,
@@ -641,13 +828,40 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
           observedAt,
         }));
 
-        if (operation.pagination !== true || next === null) break;
+        if (operation.pagination !== true || next === null) {
+          cursorClosed = durablePagination;
+          break;
+        }
         if (pageIndex === pageLimit - 1) {
-          nextCursor = next.page;
+          nextCursor = durablePagination ? cursorRef : next.page;
           break;
         }
         currentPage = next.page;
         currentUrl = next.url;
+      }
+      if (durablePagination && nextCursor !== null) {
+        const released = await ingestionStore.releaseCursor({
+          cursorRef, workerId: execution.workerId,
+          leaseToken: cursorLease.leaseToken, fencingToken: cursorLease.fencingToken,
+          state: "CURSOR_ADVANCED",
+        });
+        if (!released || released.ok !== true) {
+          throw new ProviderAdapterError("CURSOR_PERSISTENCE_FAILED", { retryable: true });
+        }
+        cursorClosed = true;
+      }
+      } catch (error) {
+        cursorFailureCode = SAFE_CODE.test(error?.code ?? "") ? error.code : "PROVIDER_DISPATCH_FAILED";
+        throw error;
+      } finally {
+        if (durablePagination && !cursorClosed && cursorLease) {
+          await ingestionStore.releaseCursor({
+            cursorRef, workerId: execution.workerId,
+            leaseToken: cursorLease.leaseToken, fencingToken: cursorLease.fencingToken,
+            state: "CURSOR_RETRYABLE", errorCode: cursorFailureCode,
+          }).catch(() => null);
+          await ingestionStore.recordSourceFailure({ binding: cursorBinding, errorCode: cursorFailureCode }).catch(() => null);
+        }
       }
 
       if (pageRecords.length === 0) return failure("PROVIDER_RESPONSE_INVALID");
@@ -686,10 +900,12 @@ export function createReadOnlyHttpProviderAdapters(dependencies = {}) {
         observedAt: lastPage.observedAt,
         pages: Object.freeze(pageRecords.map(item => Object.freeze({ ...item }))),
         pagination: Object.freeze({
-          page: startingPage,
+          page: firstRequestedPage,
           pagesFetched: pageRecords.length,
           hasMore: nextCursor !== null,
           nextCursor,
+          cursorState: nextCursor === null && durablePagination ? "CURSOR_COMPLETED" : nextCursor !== null && durablePagination ? "CURSOR_ADVANCED" : null,
+          cursorRef: durablePagination ? cursorRef : null,
         }),
       });
     }

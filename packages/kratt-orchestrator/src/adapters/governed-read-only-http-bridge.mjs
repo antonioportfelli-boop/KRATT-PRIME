@@ -91,6 +91,8 @@ export function registerGovernedReadOnlyHttpAdapters({
           evidenceRef: result.evidenceRef,
           resultRef: result.resultRef,
           observedAt: result.observedAt,
+          pages: Object.freeze((result.pages ?? []).map(page => Object.freeze({ ...page }))),
+          pagination: result.pagination ?? Object.freeze({ page: 1, pagesFetched: 1, hasMore: false, nextCursor: null }),
           evidenceVerified: true,
           sideEffect: "NONE",
         });

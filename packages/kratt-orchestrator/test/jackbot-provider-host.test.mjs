@@ -339,7 +339,8 @@ test("provider READ denial fails closed and emits no STEEL event", async () => {
   assert.equal(calls.steel.length, 0);
   assert.equal(calls.fetch.length, 0);
   assert.equal(calls.authorizations.length > 0, true);
-  assert.equal(calls.retries.length > 0, true);
+  assert.equal(calls.finishes.length > 0, true, "authorization denial must be terminal, not retried");
+  assert.equal(calls.retries.length, 0);
 });
 
 test("host requires distinct durable state stores and read-result evidence resolver", () => {

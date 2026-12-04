@@ -236,3 +236,116 @@ test("provider timeouts emit a distinct bounded timeout event", async () => {
     event.correlationId === "corr-outbox-1"), true);
   assert.equal(JSON.stringify(events).includes("provider request timed out"), false);
 });
+
+
+test("retry scheduling is deterministic, capped and respects a validated Retry-After floor", async () => {
+  const calls = [];
+  const itemWithAttempts = { ...item, attempts: 3 };
+  const worker = createOutboxWorker({
+    store: {
+      claimOutbox: async () => [itemWithAttempts],
+      finishOutbox: async () => ({ ok: true }),
+      retryOutbox: async input => { calls.push(input); return { ok: true, terminal: false }; },
+    },
+    adapters: {
+      github: { async dispatch() {
+        const error = new Error("redacted");
+        error.code = "PROVIDER_RATE_LIMITED";
+        error.retryable = true;
+        error.retryAfterMs = 5000;
+        throw error;
+      } },
+    },
+    workerId: "worker-retry-policy",
+    actorId: "worker-service",
+    now: () => new Date("2026-12-04T10:00:00.000Z"),
+    random: () => 0.5,
+    retryBaseMs: 1000,
+    retryMaxMs: 10000,
+    retryJitterRatio: 0.2,
+  });
+  const result = await worker.runOnce();
+  assert.equal(result.results[0].status, "RETRY_SCHEDULED");
+  assert.equal(calls[0].retryAt, "2026-12-04T10:00:05.000Z");
+  assert.equal(calls[0].errorCode, "PROVIDER_RATE_LIMITED");
+});
+
+test("retry jitter stays inside configured bounds and the maximum delay is capped", async () => {
+  const scheduled = [];
+  const makeWorker = (attempts, randomValue) => createOutboxWorker({
+    store: {
+      claimOutbox: async () => [{ ...item, attempts }],
+      finishOutbox: async () => ({ ok: true }),
+      retryOutbox: async input => { scheduled.push(input.retryAt); return { ok: true, terminal: false }; },
+    },
+    adapters: { github: { async dispatch() {
+      const error = new Error("private");
+      error.code = "PROVIDER_TIMEOUT";
+      error.retryable = true;
+      throw error;
+    } } },
+    workerId: "worker-jitter",
+    actorId: "worker-service",
+    now: () => new Date("2026-12-04T10:00:00.000Z"),
+    random: () => randomValue,
+    retryBaseMs: 1000,
+    retryMaxMs: 2500,
+    retryJitterRatio: 0.2,
+  });
+  await makeWorker(1, 0).runOnce();
+  await makeWorker(2, 1).runOnce();
+  await makeWorker(8, 1).runOnce();
+  assert.deepEqual(scheduled, [
+    "2026-12-04T10:00:00.800Z",
+    "2026-12-04T10:00:02.400Z",
+    "2026-12-04T10:00:02.500Z",
+  ]);
+});
+
+test("terminal provider authorization errors are not rescheduled", async () => {
+  const calls = { retry: [], finish: [] };
+  const worker = createOutboxWorker({
+    store: {
+      claimOutbox: async () => [item],
+      finishOutbox: async input => { calls.finish.push(input); return { ok: true }; },
+      retryOutbox: async input => { calls.retry.push(input); return { ok: true }; },
+    },
+    adapters: { github: { async dispatch() {
+      const error = new Error("must not be returned");
+      error.code = "PROVIDER_AUTHORIZATION_FAILED";
+      error.retryable = false;
+      throw error;
+    } } },
+    workerId: "worker-terminal",
+    actorId: "worker-service",
+  });
+  const result = await worker.runOnce();
+  assert.equal(result.results[0].status, "RECORDED");
+  assert.equal(result.results[0].code, "PROVIDER_AUTHORIZATION_FAILED");
+  assert.equal(calls.retry.length, 0);
+  assert.equal(calls.finish.length, 1);
+  assert.equal(calls.finish[0].outcome.status, "FAILED");
+  assert.equal(calls.finish[0].outcome.audit_result.code, "PROVIDER_AUTHORIZATION_FAILED");
+});
+
+test("worker refuses invalid injected retry randomness before rescheduling", async () => {
+  const calls = [];
+  const worker = createOutboxWorker({
+    store: {
+      claimOutbox: async () => [item],
+      finishOutbox: async () => ({ ok: true }),
+      retryOutbox: async input => { calls.push(input); return { ok: true }; },
+    },
+    adapters: { github: { async dispatch() {
+      const error = new Error("temporary");
+      error.code = "PROVIDER_TIMEOUT";
+      error.retryable = true;
+      throw error;
+    } } },
+    workerId: "worker-invalid-random",
+    actorId: "worker-service",
+    random: () => 2,
+  });
+  await assert.rejects(worker.runOnce(), /OUTBOX_RETRY_RANDOM_INVALID/);
+  assert.equal(calls.length, 0);
+});

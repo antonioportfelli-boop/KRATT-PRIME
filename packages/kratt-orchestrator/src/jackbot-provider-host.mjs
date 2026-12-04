@@ -11,6 +11,14 @@ import { createSteelJackbotDeliveryTransport } from "./integrations/steel-jackbo
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
 const DIGEST = /^sha256:[a-f0-9]{64}$/;
+const TERMINAL_PROVIDER_ERRORS = new Set([
+  "PROVIDER_AUTHORIZATION_FAILED", "PROVIDER_RESOURCE_NOT_FOUND", "PROVIDER_REQUEST_REJECTED",
+  "PROVIDER_CONTENT_TYPE_INVALID", "PROVIDER_RESPONSE_INVALID", "PROVIDER_PAGINATION_RESPONSE_INVALID",
+  "PROVIDER_PAGINATION_LINK_INVALID", "READ_AUTHORIZATION_DENIED", "READ_OPERATION_UNSUPPORTED",
+  "READ_TARGET_INVALID", "PRINCIPAL_BINDING_INVALID", "IDEMPOTENCY_KEY_MISMATCH",
+  "PROVIDER_NOT_CONNECTED", "PROVIDER_NOT_AUTHENTICATED", "PROVIDER_CREDENTIAL_UNAVAILABLE",
+  "PROVIDER_IDENTITY_BINDING_FAILED", "JACKBOT_BINDING_SCOPE_MISSING",
+]);
 const OPERATION_PLANS = Object.freeze({
   github: Object.freeze([
     Object.freeze({ action: "github.repository.read", targetType: "repository" }),
@@ -216,6 +224,7 @@ export function createJackbotPostgresProviderHost({
   principalRef,
   workerId = "jackbot-provider-worker",
   providerDependencies,
+  ingestionStore = null,
   createVerificationEvidence,
   verifyAdapterEvidence,
   verifyReadEvidence,
@@ -227,6 +236,10 @@ export function createJackbotPostgresProviderHost({
   steelEndpoint = null,
   steelSharedSecret = null,
   now = () => new Date(),
+  random = Math.random,
+  retryBaseMs = 1_000,
+  retryMaxMs = 3_600_000,
+  retryJitterRatio = 0.2,
   maxProbeAgeMs = 5 * 60_000,
   intervalMs = 60_000,
   maxEventsPerPoll = 100,
@@ -242,6 +255,12 @@ export function createJackbotPostgresProviderHost({
     throw new TypeError("JACKBOT_HOST_RUNTIME_STORE_REQUIRED");
   }
   if (typeof now !== "function") throw new TypeError("JACKBOT_HOST_CLOCK_REQUIRED");
+  if (typeof random !== "function" || !Number.isSafeInteger(retryBaseMs) || retryBaseMs < 50 ||
+      retryBaseMs > 60_000 || !Number.isSafeInteger(retryMaxMs) || retryMaxMs < retryBaseMs ||
+      retryMaxMs > 3_600_000 || typeof retryJitterRatio !== "number" ||
+      !Number.isFinite(retryJitterRatio) || retryJitterRatio < 0 || retryJitterRatio > 0.5) {
+    throw new TypeError("JACKBOT_HOST_RETRY_POLICY_INVALID");
+  }
   if (typeof verifyAdapterEvidence !== "function") throw new TypeError("JACKBOT_HOST_ADAPTER_VERIFIER_REQUIRED");
   if (typeof verifyReadEvidence !== "function") throw new TypeError("JACKBOT_HOST_READ_VERIFIER_REQUIRED");
   if (typeof verifyProviderIdentity !== "function") throw new TypeError("JACKBOT_HOST_IDENTITY_VERIFIER_REQUIRED");
@@ -288,6 +307,7 @@ export function createJackbotPostgresProviderHost({
   });
   const dependencies = {
     ...providerDependencies,
+    ...(ingestionStore === null ? {} : { ingestionStore }),
     verifyOutboxIntent: input => outbox.verifyOutboxIntent(input),
     now: () => Date.parse(isoNow(now)),
   };
@@ -299,21 +319,53 @@ export function createJackbotPostgresProviderHost({
   });
   const verifiedProbeEvidence = new Map();
 
-  async function retryLease(lease, reason) {
+  async function retryLease(lease, error) {
+    const code = safeCode(error?.code ?? error?.message ?? error);
+    const payload = typeof lease.payload === "string"
+      ? (() => { try { return JSON.parse(lease.payload); } catch { return null; } })()
+      : lease.payload;
+    const taskId = payload?.task?.task_id ?? payload?.task_id ?? "jackbot-task-unknown";
+    if (error?.retryable === false || TERMINAL_PROVIDER_ERRORS.has(code)) {
+      await outbox.finishOutbox({
+        outboxId: lease.outbox_id,
+        leaseToken: lease.lease_token,
+        actorId: principalRef,
+        taskId,
+        outcome: { status: "FAILED", audit_result: { status: "failed", code } },
+      }).catch(() => null);
+      return;
+    }
+    const currentMs = Date.parse(isoNow(now));
+    const attempts = Number.isSafeInteger(lease.attempts) && lease.attempts > 0 ? lease.attempts : 1;
+    const exponential = Math.min(retryMaxMs, retryBaseMs * (2 ** Math.min(attempts - 1, 20)));
+    const sample = random();
+    const jitter = typeof sample === "number" && Number.isFinite(sample) && sample >= 0 && sample <= 1
+      ? sample
+      : 0.5;
+    const factor = 1 - retryJitterRatio + 2 * retryJitterRatio * jitter;
+    let delay = Math.min(retryMaxMs, Math.round(exponential * factor));
+    if (Number.isSafeInteger(error?.retryAfterMs) && error.retryAfterMs >= 0) {
+      delay = Math.min(retryMaxMs, Math.max(delay, Math.min(error.retryAfterMs, retryMaxMs)));
+    }
+    const retryAt = new Date(currentMs + delay).toISOString();
     await outbox.retryOutbox({
       outboxId: lease.outbox_id,
       leaseToken: lease.lease_token,
-      errorCode: safeCode(reason),
+      errorCode: code,
       maxAttempts: 8,
+      retryAt,
     }).catch(() => null);
   }
 
-  async function dispatchRead({ provider, action, targetType, resourceId, connect = false }) {
+  async function dispatchRead({ provider, action, targetType, resourceId, connect = false, cursorRef = null, continuationOf = null }) {
     const task = makeTask({ principalRef, provider, action, targetType, resourceId, now });
     const digest = canonicalTaskDigest(task);
     if (typeof digest !== "string" || !DIGEST.test(digest)) throw new Error("JACKBOT_TASK_DIGEST_FAILED");
     const idempotencyKey = "kratt:" + task.task_id + ":" + digest.slice(7);
-    const providerPayload = { task, principal: { id: principalRef } };
+    const providerPayload = {
+      task, principal: { id: principalRef },
+      ...(cursorRef === null ? {} : { cursorRef, continuationOf }),
+    };
     const reserved = await outbox.reserveAuthorizedIntent({
       task,
       principal: { id: principalRef },
@@ -355,7 +407,11 @@ export function createJackbotPostgresProviderHost({
     try {
       if (connect) {
         result = await bridge.connect(provider, dispatchInput);
-        if (result?.status !== "OK") throw new Error(safeCode(result?.reason ?? "PROVIDER_IDENTITY_PROBE_FAILED"));
+        if (result?.status !== "OK") {
+          const failure = new Error(safeCode(result?.reason ?? "PROVIDER_IDENTITY_PROBE_FAILED"));
+          failure.code = safeCode(result?.reason ?? "PROVIDER_IDENTITY_PROBE_FAILED");
+          throw failure;
+        }
         const finished = await outbox.finishOutbox({
           outboxId: lease.outbox_id,
           leaseToken: lease.lease_token,
@@ -375,22 +431,45 @@ export function createJackbotPostgresProviderHost({
       });
       if (result?.status !== "OK" || result.output?.evidenceVerified !== true ||
           typeof result.output.resultRef !== "string" || !ID.test(result.output.resultRef)) {
-        throw new Error(safeCode(result?.reason ?? "GOVERNED_READ_FAILED"));
+        const code = safeCode(result?.failureCode ?? result?.reason ?? "GOVERNED_READ_FAILED");
+        const failure = new Error(code);
+        failure.code = code;
+        if (typeof result?.retryable === "boolean") failure.retryable = result.retryable;
+        if (Number.isSafeInteger(result?.retryAfterMs)) failure.retryAfterMs = result.retryAfterMs;
+        throw failure;
       }
 
-      const resolved = await resultResolver({
-        resultRef: result.output.resultRef,
-        provider,
-        operationId: action,
-        target: resourceId,
-        principalRef,
-        requestDigest: result.output.requestDigest,
-        responseDigest: result.output.responseDigest,
-        evidenceRef: result.output.evidenceRef,
-      });
-      const data = resolved && resolved.ok === true && Object.hasOwn(resolved, "data")
-        ? resolved.data
-        : null;
+      const pageReferences = Array.isArray(result.output.pages) && result.output.pages.length
+        ? result.output.pages
+        : [{
+            resultRef: result.output.resultRef,
+            evidenceRef: result.output.evidenceRef,
+            responseDigest: result.output.responseDigest,
+            observedAt: result.output.observedAt,
+          }];
+      const resolvedPages = [];
+      for (const page of pageReferences) {
+        if (typeof page?.resultRef !== "string" || !ID.test(page.resultRef) ||
+            typeof page?.evidenceRef !== "string" || !ID.test(page.evidenceRef)) {
+          throw new Error("READ_PAGE_PROVENANCE_INVALID");
+        }
+        const resolved = await resultResolver({
+          resultRef: page.resultRef,
+          provider,
+          operationId: action,
+          target: resourceId,
+          principalRef,
+          requestDigest: result.output.requestDigest,
+          responseDigest: page.responseDigest ?? result.output.responseDigest,
+          evidenceRef: page.evidenceRef,
+        });
+        const pageData = resolved && resolved.ok === true && Object.hasOwn(resolved, "data")
+          ? resolved.data
+          : null;
+        if (pageData === null || pageData === undefined) throw new Error("READ_RESULT_RESOLUTION_FAILED");
+        resolvedPages.push(Object.freeze({ ...page, data: pageData }));
+      }
+      const data = resolvedPages[0]?.data ?? null;
       if (data === null || data === undefined) throw new Error("READ_RESULT_RESOLUTION_FAILED");
 
       const finished = await outbox.finishOutbox({
@@ -401,9 +480,13 @@ export function createJackbotPostgresProviderHost({
         outcome: { status: "COMPLETED" },
       });
       if (!finished || finished.ok !== true) throw new Error("OUTBOX_COMPLETION_NOT_RECORDED");
-      return Object.freeze({ task, result, data, lease: lease.outbox_id });
+      return Object.freeze({
+        task, result, data, pages: Object.freeze(resolvedPages),
+        pagination: result.output.pagination ?? Object.freeze({ hasMore: false, nextCursor: null }),
+        lease: lease.outbox_id,
+      });
     } catch (error) {
-      await retryLease(lease, error?.message ?? "JACKBOT_PROVIDER_READ_FAILED");
+      await retryLease(lease, error);
       throw error;
     }
   }
@@ -553,31 +636,59 @@ export function createJackbotPostgresProviderHost({
       if (!input.requiredScopes.includes(operation.action)) {
         throw new Error("JACKBOT_BINDING_SCOPE_MISSING");
       }
-      const read = await dispatchRead({
+      let read = await dispatchRead({
         provider: input.provider,
         action: operation.action,
         targetType: operation.targetType,
         resourceId,
       });
-      const rows = dataList(read.data, operation.action);
-      if (!rows) throw new Error("JACKBOT_PROVIDER_RESULT_SHAPE_INVALID");
+      const originalTaskId = read.task.task_id;
       const prior = next.watermarks[operation.action] ?? null;
       let latest = prior;
-      for (const row of rows) {
-        const normalized = normalizeProviderRecord(input.provider, operation, row, observedAt);
-        if (!normalized) continue;
-        const tuple = { at: normalized.occurredAt, id: normalized.eventId };
-        if (tupleAfter(tuple, latest)) latest = tuple;
-        if (tupleAfter(tuple, prior)) {
-          events.push(Object.freeze({
-            eventId: normalized.eventId,
-            eventType: normalized.eventType,
-            correlationId: "corr-" + hash(input.bindingId + "\n" + normalized.eventId).slice(0, 32),
-            occurredAt: normalized.occurredAt,
-            payloadDigest: read.result.output.responseDigest,
-            evidenceRef: read.result.output.evidenceRef,
-          }));
+      let continuation = read.pagination?.hasMore ? read.pagination.nextCursor : null;
+      let continuationCount = 0;
+      while (true) {
+        const pageReads = read.pages?.length ? read.pages : [{
+          resultRef: read.result.output.resultRef,
+          evidenceRef: read.result.output.evidenceRef,
+          responseDigest: read.result.output.responseDigest,
+          data: read.data,
+        }];
+        for (const page of pageReads) {
+          const rows = dataList(page.data, operation.action);
+          if (!rows) throw new Error("JACKBOT_PROVIDER_RESULT_SHAPE_INVALID");
+          for (const row of rows) {
+            const normalized = normalizeProviderRecord(input.provider, operation, row, observedAt);
+            if (!normalized) continue;
+            const tuple = { at: normalized.occurredAt, id: normalized.eventId };
+            if (tupleAfter(tuple, latest)) latest = tuple;
+            if (tupleAfter(tuple, prior)) {
+              events.push(Object.freeze({
+                eventId: normalized.eventId,
+                eventType: normalized.eventType,
+                correlationId: "corr-" + hash(input.bindingId + "\n" + normalized.eventId).slice(0, 32),
+                occurredAt: normalized.occurredAt,
+                payloadDigest: page.responseDigest ?? read.result.output.responseDigest,
+                evidenceRef: page.evidenceRef,
+              }));
+            }
+          }
         }
+        if (continuation === null) break;
+        if (typeof continuation !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(continuation)) {
+          throw new Error("JACKBOT_DURABLE_CURSOR_REQUIRED_FOR_CONTINUATION");
+        }
+        if (continuationCount >= 10) throw new Error("JACKBOT_PAGINATION_CONTINUATION_LIMIT");
+        continuationCount += 1;
+        read = await dispatchRead({
+          provider: input.provider,
+          action: operation.action,
+          targetType: operation.targetType,
+          resourceId,
+          cursorRef: continuation,
+          continuationOf: originalTaskId,
+        });
+        continuation = read.pagination?.hasMore ? read.pagination.nextCursor : null;
       }
       if (latest) next.watermarks[operation.action] = latest;
     }

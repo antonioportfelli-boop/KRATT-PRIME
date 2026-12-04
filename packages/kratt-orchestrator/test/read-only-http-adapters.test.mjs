@@ -543,3 +543,215 @@ test("GitHub workflow-run pagination reads the wrapped workflow_runs array", asy
   assert.equal(result.pagination.pagesFetched, 2);
   assert.equal(result.pagination.hasMore, false);
 });
+
+
+function durableCursorStore() {
+  const calls = { find: [], create: [], acquire: [], commit: [], release: [], failures: [] };
+  const cursorRef = "C".repeat(43);
+  let cursor = null;
+  let fence = 0;
+  const leaseToken = "jackbot-cursor-lease:00000000-0000-4000-8000-000000000001";
+  return {
+    calls,
+    cursorRef,
+    async findResumableCursor({ binding }) {
+      calls.find.push(binding);
+      if (!cursor || !["CURSOR_CREATED", "CURSOR_ACTIVE", "CURSOR_ADVANCED", "CURSOR_RETRYABLE"].includes(cursor.state)) return null;
+      if (cursor.principalRef !== binding.principalRef || cursor.provider !== binding.provider ||
+          cursor.accountRef !== binding.accountRef || cursor.operationId !== binding.operationId ||
+          cursor.resourceType !== binding.resourceType || cursor.targetRef !== binding.targetRef ||
+          cursor.bindingDigest !== binding.bindingDigest || cursor.sourceRef !== binding.sourceRef) return null;
+      return {
+        cursorRef, originalTaskId: cursor.originalTaskId, requestDigest: cursor.requestDigest,
+        state: cursor.state, currentPage: cursor.currentPage,
+      };
+    },
+    async createCursor({ binding }) {
+      calls.create.push(binding);
+      cursor = { ...binding, state: "CURSOR_CREATED", currentPage: 1 };
+      return { cursorRef, state: cursor.state, currentPage: 1 };
+    },
+    async getCursor({ cursorRef: supplied, principalRef }) {
+      if (supplied !== cursorRef || !cursor || principalRef !== cursor.principalRef) return null;
+      return { ...cursor };
+    },
+    async acquireCursor({ binding, workerId }) {
+      calls.acquire.push({ binding, workerId });
+      if (!cursor || cursor.principalRef !== binding.principalRef ||
+          cursor.accountRef !== binding.accountRef || cursor.provider !== binding.provider ||
+          cursor.operationId !== binding.operationId || cursor.resourceType !== binding.resourceType ||
+          cursor.targetRef !== binding.targetRef || cursor.originalTaskId !== binding.originalTaskId ||
+          cursor.bindingDigest !== binding.bindingDigest || cursor.sourceRef !== binding.sourceRef) {
+        return { ok: false, code: "CURSOR_INVALID" };
+      }
+      if (cursor.state === "CURSOR_COMPLETED") return { ok: false, code: "CURSOR_COMPLETED" };
+      cursor.state = "CURSOR_ACTIVE";
+      fence += 1;
+      return {
+        ok: true,
+        cursor: { currentPage: cursor.currentPage, state: cursor.state, requestDigest: cursor.requestDigest },
+        leaseToken,
+        fencingToken: fence,
+      };
+    },
+    async commitPage(input) {
+      calls.commit.push(input);
+      cursor.state = input.nextPage === null ? "CURSOR_COMPLETED" : "CURSOR_ADVANCED";
+      cursor.currentPage = input.nextPage ?? input.page;
+      if (input.nextPage === null) cursor.leaseToken = null;
+      return { ok: true, state: cursor.state };
+    },
+    async releaseCursor(input) {
+      calls.release.push(input);
+      if (input.leaseToken !== leaseToken) return { ok: false, reason: "CURSOR_LEASE_LOST" };
+      cursor.state = input.state;
+      cursor.leaseToken = null;
+      return { ok: true, state: cursor.state };
+    },
+    async recordSourceFailure(input) { calls.failures.push(input); return { ok: true }; },
+    snapshot() { return cursor ? { ...cursor } : null; },
+  };
+}
+
+test("opaque durable cursor resumes after a new host invocation without a caller-held cursor reference", async () => {
+  const store = durableCursorStore();
+  const dataForPage = page => Array.from({ length: page === 1 ? 30 : 1 }, (_, index) => ({
+    name: "branch-" + page + "-" + index,
+    commit: { sha: String(page).repeat(40), commit: { committer: { date: createdAt } } },
+  }));
+  const { adapters, calls } = fixture({
+    ingestionStore: store,
+    maxPaginationPages: 1,
+    fetchImpl: async (url, init) => {
+      calls.fetch.push({ url: String(url), init });
+      const page = Number(new URL(String(url)).searchParams.get("page") ?? "1");
+      return new Response(JSON.stringify(dataForPage(page)), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  const firstTask = makeTask("github", "github.branches.read", "repository", "owner/repo", "task-cursor-first");
+  const first = await adapters.github.read(makeInput(firstTask));
+  assert.equal(first.status, "completed");
+  assert.equal(first.pagination.hasMore, true);
+  assert.equal(first.pagination.nextCursor, store.cursorRef);
+  assert.equal(first.pagination.cursorState, "CURSOR_ADVANCED");
+  assert.equal(store.calls.commit.length, 1);
+  assert.equal(store.calls.commit[0].page, 1);
+  assert.equal(store.snapshot().currentPage, 2);
+
+  // Simulate process restart / lost in-memory cursor pointer. The server-side store
+  // finds the same bound cursor from source identity and request-shape digest.
+  const resumedTask = makeTask("github", "github.branches.read", "repository", "owner/repo", "task-cursor-resumed");
+  const resumed = await adapters.github.read(makeInput(resumedTask));
+  assert.equal(resumed.status, "completed");
+  assert.equal(resumed.pagination.page, 2);
+  assert.equal(resumed.pagination.hasMore, false);
+  assert.equal(resumed.pagination.cursorState, "CURSOR_COMPLETED");
+  assert.equal(store.calls.find.length, 2);
+  assert.equal(store.calls.create.length, 1);
+  assert.equal(store.calls.commit.length, 2);
+  assert.equal(store.calls.commit[1].page, 2);
+  assert.equal(store.calls.commit[1].nextPage, null);
+  assert.equal(store.snapshot().state, "CURSOR_COMPLETED");
+  assert.equal(calls.fetch.length, 2);
+  assert.match(calls.fetch[1].url, /page=2/);
+});
+
+test("durable cursor replay with a changed target fails before provider network access", async () => {
+  const store = durableCursorStore();
+  const { adapters, calls } = fixture({
+    ingestionStore: store,
+    maxPaginationPages: 1,
+    fetchImpl: async () => new Response(JSON.stringify(Array(30).fill({ name: "main" })), {
+      status: 200, headers: { "content-type": "application/json" },
+    }),
+  });
+  const firstTask = makeTask("github", "github.branches.read", "repository", "owner/repo", "task-cursor-target");
+  const first = await adapters.github.read(makeInput(firstTask));
+  assert.equal(first.pagination.hasMore, true);
+  const altered = makeTask("github", "github.branches.read", "repository", "owner/other", "task-cursor-altered");
+  const alteredInput = makeInput(altered);
+  alteredInput.payload = { ...alteredInput.payload, cursorRef: store.cursorRef, continuationOf: firstTask.task_id };
+  const rejected = await adapters.github.read(alteredInput);
+  assert.equal(rejected.code, "CURSOR_INVALID");
+  assert.equal(calls.fetch.length, 1);
+});
+
+test("evidence persistence failure never advances durable cursor and releases it retryably", async () => {
+  const store = durableCursorStore();
+  const { adapters } = fixture({
+    ingestionStore: store,
+    evidenceStore: { appendReadEvidence: async () => { throw new Error("private storage detail"); } },
+    fetchImpl: async () => new Response(JSON.stringify(Array(30).fill({ name: "main" })), {
+      status: 200, headers: { "content-type": "application/json" },
+    }),
+  });
+  const task = makeTask("github", "github.branches.read", "repository", "owner/repo", "task-cursor-evidence-fail");
+  await assert.rejects(() => adapters.github.read(makeInput(task)), error =>
+    error.code === "READ_EVIDENCE_PERSISTENCE_FAILED" && error.retryable === true);
+  assert.equal(store.calls.commit.length, 0);
+  assert.equal(store.calls.release.length, 1);
+  assert.equal(store.calls.release[0].state, "CURSOR_RETRYABLE");
+  assert.equal(store.calls.failures.length, 1);
+});
+
+test("result persistence failure never advances durable cursor after evidence write", async () => {
+  const store = durableCursorStore();
+  const { adapters, calls } = fixture({
+    ingestionStore: store,
+    resultStore: { putReadResult: async () => { throw new Error("private result store detail"); } },
+    fetchImpl: async () => new Response(JSON.stringify(Array(30).fill({ name: "main" })), {
+      status: 200, headers: { "content-type": "application/json" },
+    }),
+  });
+  const task = makeTask("github", "github.branches.read", "repository", "owner/repo", "task-cursor-result-fail");
+  await assert.rejects(() => adapters.github.read(makeInput(task)), error =>
+    error.code === "READ_RESULT_PERSISTENCE_FAILED" && error.retryable === true);
+  assert.equal(calls.evidence.length, 1);
+  assert.equal(store.calls.commit.length, 0);
+  assert.equal(store.calls.release.length, 1);
+  assert.equal(store.calls.release[0].state, "CURSOR_RETRYABLE");
+});
+
+test("legacy numeric page cursor is rejected when durable cursor storage is enabled", async () => {
+  const store = durableCursorStore();
+  const { adapters, calls } = fixture({ ingestionStore: store });
+  const task = makeTask("github", "github.branches.read", "repository", "owner/repo", "task-cursor-legacy");
+  task.constraints.page = 2;
+  const result = await adapters.github.read(makeInput(task));
+  assert.equal(result.code, "READ_PAGINATION_NUMERIC_CURSOR_DISABLED");
+  assert.equal(calls.fetch.length, 0);
+});
+
+
+test("HTTP Retry-After metadata is bounded and propagated as a retry scheduling hint", async () => {
+  const { adapters } = fixture({
+    fetchImpl: async () => new Response("{}", {
+      status: 429,
+      headers: { "content-type": "application/json", "retry-after": "5" },
+    }),
+  });
+  const task = makeTask("github", "github.repository.read", "repository", "owner/repo", "task-retry-after");
+  await assert.rejects(adapters.github.read(makeInput(task)), error =>
+    error.code === "PROVIDER_RETRYABLE_HTTP_STATUS" &&
+    error.retryable === true &&
+    error.retryAfterMs === 5000);
+});
+
+test("HTTP-date Retry-After is clamped to one hour and uses the injected trusted clock", async () => {
+  const { adapters } = fixture({
+    now: () => Date.parse(createdAt),
+    fetchImpl: async () => new Response("{}", {
+      status: 429,
+      headers: {
+        "content-type": "application/json",
+        "retry-after": "Wed, 02 Dec 2026 03:00:00 GMT",
+      },
+    }),
+  });
+  const task = makeTask("github", "github.repository.read", "repository", "owner/repo", "task-retry-after-date");
+  await assert.rejects(adapters.github.read(makeInput(task)), error =>
+    error.code === "PROVIDER_RETRYABLE_HTTP_STATUS" &&
+    error.retryAfterMs === 3_600_000);
+});

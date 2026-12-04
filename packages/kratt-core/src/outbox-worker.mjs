@@ -3,6 +3,13 @@ import { performance } from "node:perf_hooks";
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
 const ERROR_CODE = /^[A-Z0-9_:-]{1,96}$/;
 const DURABLE_RECEIPT = /^sha256:[a-f0-9]{64}$/;
+const TERMINAL_ERRORS = new Set([
+  "PROVIDER_AUTHORIZATION_FAILED", "PROVIDER_RESOURCE_NOT_FOUND", "PROVIDER_REQUEST_REJECTED",
+  "PROVIDER_CONTENT_TYPE_INVALID", "PROVIDER_RESPONSE_INVALID", "PROVIDER_PAGINATION_RESPONSE_INVALID",
+  "PROVIDER_PAGINATION_LINK_INVALID", "READ_AUTHORIZATION_DENIED", "READ_OPERATION_UNSUPPORTED",
+  "READ_TARGET_INVALID", "PRINCIPAL_BINDING_INVALID", "IDEMPOTENCY_KEY_MISMATCH",
+  "PROVIDER_NOT_CONNECTED", "PROVIDER_NOT_AUTHENTICATED", "PROVIDER_CREDENTIAL_UNAVAILABLE",
+]);
 
 function taskCorrelationId(item) {
   const value = item?.correlation_id ?? item?.payload?.correlation_id ?? item?.payload?.task?.task_id ?? item?.payload?.task_id;
@@ -24,7 +31,12 @@ export function createOutboxWorker({
   workerId,
   actorId,
   maxAttempts = 8,
-  telemetry
+  telemetry,
+  now = () => new Date(),
+  random = Math.random,
+  retryBaseMs = 1_000,
+  retryMaxMs = 3_600_000,
+  retryJitterRatio = 0.2,
 } = {}) {
   if (!store || typeof store.claimOutbox !== "function" ||
       typeof store.finishOutbox !== "function" || typeof store.retryOutbox !== "function") {
@@ -41,6 +53,56 @@ export function createOutboxWorker({
       (typeof telemetry.recordSecurityEvent !== "function" ||
        typeof telemetry.observe !== "function")) {
     throw new TypeError("OUTBOX_TELEMETRY_INVALID");
+  }
+  if (typeof now !== "function" || typeof random !== "function" ||
+      !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 32 ||
+      !Number.isSafeInteger(retryBaseMs) || retryBaseMs < 50 || retryBaseMs > 60_000 ||
+      !Number.isSafeInteger(retryMaxMs) || retryMaxMs < retryBaseMs || retryMaxMs > 3_600_000 ||
+      typeof retryJitterRatio !== "number" || !Number.isFinite(retryJitterRatio) ||
+      retryJitterRatio < 0 || retryJitterRatio > 0.5) {
+    throw new TypeError("OUTBOX_RETRY_POLICY_INVALID");
+  }
+
+  function retryAtFor(item, retryAfterMs = null) {
+    const current = now();
+    const currentMs = current instanceof Date ? current.getTime()
+      : typeof current === "number" ? current : Date.parse(current);
+    if (!Number.isFinite(currentMs)) throw new TypeError("OUTBOX_RETRY_CLOCK_INVALID");
+    const attempt = Number.isSafeInteger(item?.attempts) && item.attempts > 0 ? item.attempts : 1;
+    const exponential = Math.min(retryMaxMs, retryBaseMs * (2 ** Math.min(attempt - 1, 20)));
+    const sample = random();
+    if (typeof sample !== "number" || !Number.isFinite(sample) || sample < 0 || sample > 1) {
+      throw new TypeError("OUTBOX_RETRY_RANDOM_INVALID");
+    }
+    const factor = 1 - retryJitterRatio + (2 * retryJitterRatio * sample);
+    let delay = Math.min(retryMaxMs, Math.round(exponential * factor));
+    if (Number.isSafeInteger(retryAfterMs) && retryAfterMs >= 0) {
+      delay = Math.min(retryMaxMs, Math.max(delay, Math.min(retryAfterMs, retryMaxMs)));
+    }
+    return new Date(currentMs + delay).toISOString();
+  }
+
+  function isRetryable(error, code) {
+    if (error?.retryable === true) return true;
+    if (error?.retryable === false || TERMINAL_ERRORS.has(code)) return false;
+    return true;
+  }
+
+  async function recordTerminalFailure(item, code, duration) {
+    const finished = await store.finishOutbox({
+      outboxId: item.outbox_id,
+      leaseToken: item.lease_token,
+      actorId,
+      taskId: item.payload?.task?.task_id ?? item.payload?.task_id,
+      outcome: { status: "FAILED", audit_result: { status: "failed", code } },
+    });
+    observe(duration, "failed", code);
+    if (!finished?.ok) {
+      emit("worker.lease_failed", item, "failed", "OUTBOX_LEASE_LOST", duration);
+      return { outbox_id: item.outbox_id, status: "LEASE_LOST", code };
+    }
+    emit("dispatch.failed", item, "failed", code, duration, finished.durable_receipt);
+    return { outbox_id: item.outbox_id, status: "RECORDED", code };
   }
 
   function emit(name, item, outcome, reason, durationMs = null, durableReceipt = null) {
@@ -81,7 +143,8 @@ export function createOutboxWorker({
           outboxId: item.outbox_id,
           leaseToken: item.lease_token,
           errorCode: "PROVIDER_ADAPTER_UNAVAILABLE",
-          maxAttempts
+          maxAttempts,
+          retryAt: retryAtFor(item),
         });
         emit("dispatch.failed", item, "failed", "PROVIDER_ADAPTER_UNAVAILABLE");
         results.push({ outbox_id: item.outbox_id, status: "RETRY_SCHEDULED", retry });
@@ -149,18 +212,27 @@ export function createOutboxWorker({
       } catch (error) {
         const duration = performance.now() - started;
         const errorCode = normalizedErrorCode(error?.code, "PROVIDER_DISPATCH_FAILED");
+        if (!isRetryable(error, errorCode)) {
+          results.push(await recordTerminalFailure(item, errorCode, duration));
+          continue;
+        }
         const retry = await store.retryOutbox({
           outboxId: item.outbox_id,
           leaseToken: item.lease_token,
           errorCode,
-          maxAttempts
+          maxAttempts,
+          retryAt: retryAtFor(item, error?.retryAfterMs ?? null),
         });
         observe(duration, "failed", errorCode);
         const eventName = ["PROVIDER_TIMEOUT", "ETIMEDOUT", "ETIMED_OUT", "REQUEST_TIMEOUT"].includes(errorCode)
           ? "provider.timeout"
           : "dispatch.failed";
         emit(eventName, item, "failed", eventName === "provider.timeout" ? "PROVIDER_TIMEOUT" : errorCode, duration);
-        results.push({ outbox_id: item.outbox_id, status: "RETRY_SCHEDULED", retry, code: errorCode });
+        results.push({
+          outbox_id: item.outbox_id,
+          status: retry?.reason === "LEASE_LOST" ? "LEASE_LOST" : "RETRY_SCHEDULED",
+          retry, code: errorCode,
+        });
       }
     }
 

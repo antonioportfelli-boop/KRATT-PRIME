@@ -155,13 +155,22 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
    return{ok:true,durable_receipt:"sha256:"+audit.hash};
   });
  }
- async function retryOutbox({outboxId,leaseToken,errorCode,maxAttempts=8}={}){
-  if(!validId(outboxId)||typeof leaseToken!=="string"||!/^[A-Z0-9_:-]{1,96}$/.test(errorCode??"")||!Number.isInteger(maxAttempts)||maxAttempts<1||maxAttempts>32)return{ok:false,reason:"OUTBOX_RETRY_INPUT_INVALID"};
-  const at=clock().toISOString();return tx(pool,async c=>{
+ async function retryOutbox({outboxId,leaseToken,errorCode,maxAttempts=8,retryAt=null}={}){
+  if(!validId(outboxId)||typeof leaseToken!=="string"||!/^[A-Z0-9_:-]{1,96}$/.test(errorCode??"")||
+   !Number.isInteger(maxAttempts)||maxAttempts<1||maxAttempts>32||
+   (retryAt!==null&&!validTime(retryAt)))return{ok:false,reason:"OUTBOX_RETRY_INPUT_INVALID"};
+  const at=clock().toISOString();
+  if(retryAt!==null&&(Date.parse(retryAt)<Date.parse(at)||Date.parse(retryAt)>Date.parse(at)+3600000))
+   return{ok:false,reason:"OUTBOX_RETRY_SCHEDULE_OUT_OF_RANGE"};
+  return tx(pool,async c=>{
    const q=await c.query("SELECT attempts FROM kratt_dispatch_outbox WHERE outbox_id=$1 AND status='LEASED' AND lease_token=$2 AND lease_until>clock_timestamp() FOR UPDATE",[outboxId,leaseToken]);
-   if(q.rowCount!==1)return{ok:false,reason:"LEASE_LOST"};const attempts=Number(q.rows[0].attempts),terminal=attempts>=maxAttempts,delay=Math.min(3600,2**Math.min(attempts,10)),available=new Date(Date.parse(at)+delay*1000).toISOString();
+   if(q.rowCount!==1)return{ok:false,reason:"LEASE_LOST"};
+   const attempts=Number(q.rows[0].attempts),terminal=attempts>=maxAttempts;
+   const delay=Math.min(3600,2**Math.min(attempts,10));
+   const available=retryAt??new Date(Date.parse(at)+delay*1000).toISOString();
    await c.query("UPDATE kratt_dispatch_outbox SET status=$1,available_at=$2,last_error_code=$3,lease_owner=NULL,lease_token=NULL,lease_until=NULL,updated_at=$4 WHERE outbox_id=$5",
-    [terminal?"DEAD":"PENDING",available,errorCode,at,outboxId]);return{ok:true,terminal,attempts,retry_at:terminal?null:available};
+    [terminal?"DEAD":"PENDING",available,errorCode,at,outboxId]);
+   return{ok:true,terminal,attempts,retry_at:terminal?null:available};
   });
  }
  async function cancelTask({taskId,actorId}={}){
