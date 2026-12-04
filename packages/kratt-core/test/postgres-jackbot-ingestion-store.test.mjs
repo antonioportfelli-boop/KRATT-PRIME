@@ -78,7 +78,7 @@ function fakePool() {
       }] };
     }
 
-    if (statement.startsWith("SELECT *, expires_at <= clock_timestamp()"))
+    if (statement.startsWith("SELECT *, expires_at <= clock_timestamp()")) {
       if (!state.cursor || state.cursor.cursor_hash !== values[0]) return { rowCount: 0, rows: [] };
       const row = {
         ...state.cursor,
