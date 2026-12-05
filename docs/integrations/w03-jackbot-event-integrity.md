@@ -33,3 +33,9 @@ The focused test suite covers concurrent first writes, conflicting concurrent re
 The W03 branch also adds a composition test using the existing `createJackbotPostgresProviderHost` → `createJackbotIntelligenceService` → `createJackbotEventStore` and `createJackbotEcosystemGraph` contracts. The test backs the event, graph and report stores with a shared real local `PrimeStore` journal, executes the provider host with deterministic test adapters, verifies that 12 metadata events are persisted before the 12 signed test ACKs complete, reconstructs the services from a new PrimeStore instance, and confirms all 12 events and graph nodes are recovered.
 
 This is an internal durable integration test. Provider HTTP/authentication and outbox operations remain deterministic fixtures; it does not claim authenticated live GitHub/GitLab connectivity, multi-process PostgreSQL locking for the JACKBOT event journal, or production readiness.
+
+## Compatibility, ownership and rollback
+
+Existing producer evidence or correlation changes under the same event identity may surface as conflicts; reconcile these intentionally rather than weakening the acceptance rule. A single active owner per event journal remains required. W01 owns execution/transport, W02 owns analysis, and W03 owns the interoperability integrity check; this work does not activate W01/W02 transport or supersede their contracts.
+
+Rollback through normal review. No schema change, migration, journal rewrite or destructive action is required. Preserve the journal and investigate any integrity conflict separately. Production rollout requires independent review, existing provider replay compatibility and staging evidence.
