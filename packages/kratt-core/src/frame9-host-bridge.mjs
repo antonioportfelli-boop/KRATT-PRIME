@@ -90,19 +90,19 @@ export async function readFrame9HostSnapshot({ token, port=8769, timeoutMs=3000,
     const req=http.request({hostname:'127.0.0.1',port,path:'/v1/snapshot',method:'GET',
       agent:false,headers:{Authorization:'Bearer '+token,Accept:'application/json'}},res=>{
       if(res.statusCode!==200 || !/^application\/json(?:\s*;|$)/i.test(res.headers['content-type']??'')){
-        res.destroy();reject(new Error('FRAME9_HTTP_REJECTED'));return;
+        reject(new Error('FRAME9_HTTP_REJECTED'));res.destroy();return;
       }
       let size=0;const chunks=[];
       res.on('data',chunk=>{
         size+=chunk.length;
-        if(size>MAX_BYTES){res.destroy();reject(new Error('FRAME9_RESPONSE_LIMIT'));}
+        if(size>MAX_BYTES){reject(new Error('FRAME9_RESPONSE_LIMIT'));res.destroy();}
         else chunks.push(chunk);
       });
       res.on('end',()=>resolve(Buffer.concat(chunks).toString('utf8')));
       res.on('error',()=>reject(new Error('FRAME9_RESPONSE_ERROR')));
       res.on('aborted',()=>reject(new Error('FRAME9_RESPONSE_ABORTED')));
     });
-    const timer=setTimeout(()=>{req.destroy();reject(new Error('FRAME9_TIMEOUT'));},timeoutMs);
+    const timer=setTimeout(()=>{reject(new Error('FRAME9_TIMEOUT'));req.destroy();},timeoutMs);
     req.on('close',()=>clearTimeout(timer));
     req.on('error',()=>reject(new Error('FRAME9_TRANSPORT_ERROR')));
     req.end();
