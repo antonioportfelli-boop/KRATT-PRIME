@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PrimeStore } from '../../kratt-core/src/prime-store.mjs';
 import { createJackbotEventStore } from '../src/jackbot-event-store.mjs';
 
 function memoryStore() {
@@ -166,4 +170,22 @@ test('W03 event store validates exact data descriptors before reading input', as
   Object.defineProperty(hidden, 'extra', { value: true });
   await assert.rejects(events.append(hidden), /JACKBOT_EVENT_SCHEMA_INVALID/);
   assert.equal((await events.list()).total, 0);
+});
+
+test('W03 event store real PrimeStore concurrent writes survive restart with one receipt', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'jackbot-event-w03-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'events.jsonl');
+  const journal = new PrimeStore({ path });
+  const events = createJackbotEventStore({ store: journal });
+  const results = await Promise.all(Array.from({ length: 20 }, (_, i) =>
+    events.append({ ...event, receivedAt: new Date(Date.parse(time) + i * 1000).toISOString() })));
+  assert.equal(results.filter(result => !result.duplicate).length, 1);
+  assert.ok(results.every(result => result.event.receivedAt === time));
+  const verified = await journal.verify();
+  assert.equal(verified.ok, true);
+  assert.equal(verified.count, 1);
+  const reopened = createJackbotEventStore({ store: new PrimeStore({ path }) });
+  assert.deepEqual((await reopened.list()).items, [results[0].event]);
+  await assert.rejects(reopened.append({ ...event, evidenceRef: 'evidence:changed' }), /JACKBOT_EVENT_ID_COLLISION/);
 });
