@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createAgentExchange } from '../src/jackbot-agent-exchange.mjs';
+const request = () => ({repository:'owner/repo',sourceSha:'a'.repeat(40),objective:'Review',agents:{architect:'a',auditor:'b',challenger:'c'},ttlMs:1000});
+const report = (verdict='PASS') => ({sourceSha:'a'.repeat(40),verdict,summary:'Review result',evidenceRefs:['test:1']});
+const setup = () => {let clock=1;const s=createAgentExchange({authorize:()=>true,now:()=>clock});const {taskId}=s.create('owner',request());return {s,taskId,expire:()=>clock=1001};};
+test('default denies',()=>assert.throws(()=>createAgentExchange().create('owner',request()),/DENIED/));
+test('distinct roles',()=>{const r=request();r.agents.auditor='a';assert.throws(()=>createAgentExchange({authorize:()=>true}).create('owner',r),/INVALID_REQUEST/);});
+test('inbox isolation',()=>{const {s,taskId}=setup();assert.throws(()=>s.inbox('owner',taskId));s.submit('a',taskId,report('PROPOSE'));assert.equal(s.inbox('b',taskId).reports,undefined);});
+test('reject stale SHA and reviewer proposal',()=>{const {s,taskId}=setup();assert.throws(()=>s.submit('b',taskId,{...report(),sourceSha:'b'.repeat(40)}));assert.throws(()=>s.submit('b',taskId,report('PROPOSE')));});
+test('reject self approval and empty evidence',()=>{const {s,taskId}=setup();assert.throws(()=>s.submit('a',taskId,report()));assert.throws(()=>s.submit('b',taskId,{...report(),evidenceRefs:[]}));});
+test('replay protection',()=>{const {s,taskId}=setup();s.submit('b',taskId,report());assert.equal(s.submit('b',taskId,report()).status,'DUPLICATE');assert.throws(()=>s.submit('b',taskId,report('FAIL')),/CONFLICTING_REPLAY/);});
+test('review is non-authoritative',()=>{const {s,taskId}=setup();s.submit('a',taskId,report('PROPOSE'));s.submit('b',taskId,report());s.submit('c',taskId,report());const r=s.review('owner',taskId);assert.equal(r.status,'READY_FOR_HUMAN_REVIEW');assert.equal(r.authority,'NONE');assert.equal(r.evidenceVerification,'NOT_RUN');assert.throws(()=>s.review('a',taskId));});
+test('negative verdict and expiry',()=>{const {s,taskId,expire}=setup();s.submit('b',taskId,report('FAIL'));assert.equal(s.review('owner',taskId).status,'REQUIRES_REVIEW');expire();assert.equal(s.review('owner',taskId).status,'EXPIRED');assert.throws(()=>s.inbox('c',taskId));});
