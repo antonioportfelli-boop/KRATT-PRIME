@@ -12,7 +12,7 @@ const bounded = (v,n) => typeof v === 'string' && v.trim().length > 0 && v.lengt
 const copy = v => structuredClone(v);
 
 // Trusted host supplies principal and synchronous authorization. No HTTP exposure.
-export function createAgentExchange({ authorize = () => false, now = Date.now, maxTasks = 50 } = {}) {
+export function createAgentExchange({ authorize = () => false, now = Date.now, maxTasks = 50, newTaskId = randomUUID } = {}) {
   if (!Number.isSafeInteger(maxTasks) || maxTasks < 1 || maxTasks > 1000) fail('INVALID_CAPACITY');
   const tasks = new Map(), journal = [];
   const gate = (principal, action, target) => {
@@ -34,7 +34,8 @@ export function createAgentExchange({ authorize = () => false, now = Date.now, m
         !Number.isSafeInteger(request.ttlMs) || request.ttlMs < 1 || request.ttlMs > 86400000) fail('INVALID_REQUEST');
     gate(principal,'create',request);
     if (tasks.size >= maxTasks) fail('CAPACITY');
-    const taskId = randomUUID(), expiresAt = time() + request.ttlMs;
+    const taskId = newTaskId(), expiresAt = time() + request.ttlMs;
+    if (typeof taskId !== 'string' || !id.test(taskId) || tasks.has(taskId) || !Number.isSafeInteger(expiresAt)) fail('INVALID_TASK_ID_OR_TIME');
     const task = { taskId, owner: principal, ...copy(request), expiresAt, reports: {} };
     tasks.set(taskId,task); record('CREATED',taskId,hash(request));
     return {taskId,expiresAt,authority:'NONE'};
@@ -53,7 +54,7 @@ export function createAgentExchange({ authorize = () => false, now = Date.now, m
         report.sourceSha !== work.sourceSha || !bounded(report.summary,8000) ||
         !['PROPOSE','PASS','FAIL','INSUFFICIENT_EVIDENCE'].includes(report.verdict) ||
         !Array.isArray(report.evidenceRefs) || report.evidenceRefs.length > 20 ||
-        !report.evidenceRefs.every(v => bounded(v,512)) ||
+        ![...report.evidenceRefs].every(v => bounded(v,512)) ||
         (report.verdict === 'PASS' && (!report.evidenceRefs.length || work.role === 'architect')) ||
         (work.role !== 'architect' && report.verdict === 'PROPOSE')) fail('INVALID_REPORT');
     const normalized = {sourceSha:report.sourceSha,verdict:report.verdict,summary:report.summary,evidenceRefs:[...report.evidenceRefs]};
