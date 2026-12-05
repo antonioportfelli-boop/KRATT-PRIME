@@ -47,9 +47,11 @@ function normalizeEvent(input) {
     'occurredAt', 'observedAt', 'receivedAt', 'correlationId', 'actorRef',
     'resourceRef', 'payloadDigest', 'evidenceRef', 'sourceUrl', 'classification',
   ];
-  if (!record(input) || Object.keys(input).length !== keys.length ||
-      Object.keys(input).some(key => !keys.includes(key)) ||
-      keys.some(key => !Object.hasOwn(input, key))) {
+  if (!record(input) || Reflect.ownKeys(input).length !== keys.length ||
+      keys.some(key => {
+        const descriptor = Object.getOwnPropertyDescriptor(input, key);
+        return !descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable;
+      })) {
     throw new TypeError('JACKBOT_EVENT_SCHEMA_INVALID');
   }
   if (input.schemaVersion !== 'jackbot-event/v1' ||
@@ -111,45 +113,92 @@ export function createJackbotEventStore({ store, now = () => new Date().toISOStr
   }
 
   let opened = false;
-  const events = new Map();
+  let events = new Map();
+  // One instance owns its in-memory index. Serialize open and mutations to
+  // prevent two appends from both observing a missing event.
+  let tail = Promise.resolve();
+  function serialize(operation) {
+    const result = tail.then(operation);
+    tail = result.catch(() => {});
+    return result;
+  }
+
+  // Delivery can be observed or received again at a different time. No
+  // other normalized metadata may change under the same event identity.
+  function sameEvent(a, b) {
+    return Object.keys(a).every(key =>
+      key === 'observedAt' || key === 'receivedAt' || a[key] === b[key]);
+  }
   const eventKey = event => event.provider + '|' + event.sourceId + '|' + event.eventId;
   const storageId = event => 'jackbot-event-' + hash(eventKey(event)).slice(0, 48);
 
-  async function open() {
-    if (opened) return snapshot();
-    await store.open();
+  async function rebuildIndex() {
     const entries = await store.readAll();
+    if (!Array.isArray(entries)) throw new Error('JACKBOT_EVENT_STORE_READ_FAILED');
+    const restored = new Map();
     for (const entry of entries) {
       if (entry.key !== STORE_KEY) continue;
       const event = normalizeEvent(entry.value);
       const key = eventKey(event);
-      const previous = events.get(key);
-      if (previous && previous.payloadDigest !== event.payloadDigest) throw new Error('JACKBOT_EVENT_STORE_COLLISION');
-      events.set(key, event);
+      const previous = restored.get(key);
+      if (previous && !sameEvent(previous, event)) throw new Error('JACKBOT_EVENT_STORE_COLLISION');
+      // Preserve the first durably recorded observation.
+      if (!previous) restored.set(key, event);
     }
+    return restored;
+  }
+
+  async function ensureOpen() {
+    if (opened) return snapshot();
+    await store.open();
+    // A failed recovery must never publish a partial index.
+    events = await rebuildIndex();
     opened = true;
     return snapshot();
   }
 
+  function open() {
+    return serialize(ensureOpen);
+  }
+
   async function append(input) {
-    if (!opened) await open();
+    // Validate and copy before waiting in the queue.
     const event = normalizeEvent(input);
-    const key = eventKey(event);
-    const previous = events.get(key);
-    if (previous) {
-      if (previous.payloadDigest !== event.payloadDigest || previous.eventType !== event.eventType) {
-        throw new Error('JACKBOT_EVENT_ID_COLLISION');
+    return serialize(async () => {
+      await ensureOpen();
+      const key = eventKey(event);
+      const previous = events.get(key);
+      if (previous) {
+        if (!sameEvent(previous, event)) throw new Error('JACKBOT_EVENT_ID_COLLISION');
+        return Object.freeze({ status: 'OK', duplicate: true, event: previous });
       }
-      return Object.freeze({ status: 'OK', duplicate: true, event });
-    }
-    const result = await store.put({
-      idempotencyKey: storageId(event),
-      key: STORE_KEY,
-      value: event,
+      try {
+        const result = await store.put({
+          idempotencyKey: storageId(event),
+          key: STORE_KEY,
+          value: event,
+        });
+        if (!result || result.ok !== true || typeof result.duplicate !== 'boolean')
+          throw new Error('JACKBOT_EVENT_PERSIST_FAILED');
+        if (result.duplicate) {
+          // Storage-level idempotency alone cannot prove what was persisted.
+          const restored = await rebuildIndex();
+          const persisted = restored.get(key);
+          if (!persisted) throw new Error('JACKBOT_EVENT_DUPLICATE_UNCONFIRMED');
+          if (!sameEvent(persisted, event)) throw new Error('JACKBOT_EVENT_ID_COLLISION');
+          events = restored;
+          return Object.freeze({ status: 'OK', duplicate: true, event: persisted });
+        }
+        events.set(key, event);
+        return Object.freeze({ status: 'OK', duplicate: false, event });
+      } catch (error) {
+        // An uncertain write may have committed. Require verified recovery
+        // before serving another read or making another append.
+        opened = false;
+        events = new Map();
+        throw error;
+      }
     });
-    if (!result || result.ok !== true) throw new Error('JACKBOT_EVENT_PERSIST_FAILED');
-    events.set(key, event);
-    return Object.freeze({ status: 'OK', duplicate: result.duplicate === true, event });
   }
 
   async function appendBatch(batch) {
@@ -165,7 +214,7 @@ export function createJackbotEventStore({ store, now = () => new Date().toISOStr
   }
 
   async function list({ limit = 50, cursor = null, provider = null, sourceId = null, eventType = null, since = null, until = null } = {}) {
-    if (!opened) await open();
+    await open();
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > maxPageSize) throw new TypeError('JACKBOT_EVENT_PAGE_SIZE_INVALID');
     if (provider !== null && (typeof provider !== 'string' || !/^[a-z][a-z0-9_-]{1,31}$/.test(provider))) throw new TypeError('JACKBOT_EVENT_PROVIDER_FILTER_INVALID');
     if (sourceId !== null && (typeof sourceId !== 'string' || !REF.test(sourceId))) throw new TypeError('JACKBOT_EVENT_SOURCE_FILTER_INVALID');
