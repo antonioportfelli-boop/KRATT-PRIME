@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { parseSpectrumFrame, spectrumDisplayBands, type SpectrumFrame } from '../packages/kratt-core/src/audio-spectrum.mjs'
 
 const ACCENT = '#A855F7'
 const FOOTER =
@@ -37,6 +38,10 @@ export default function App() {
   const [mode, setMode] = useState<Mode>('bars')
   const [armed, setArmed] = useState(false)
   const [playing, setPlaying] = useState(true)
+  const [importedFrame, setImportedFrame] = useState<SpectrumFrame | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+  const importedBandsRef = useRef<Float32Array | null>(null)
+  const importRevision = useRef(0)
   const barsRef = useRef<Float32Array>(new Float32Array(64).fill(0.12))
   const modeRef = useRef(mode)
   const armedRef = useRef(armed)
@@ -187,7 +192,8 @@ export default function App() {
       if (!running) return
       const w = canvas.clientWidth
       const h = canvas.clientHeight
-      const t = (now - t0) / 1000
+      const imported = importedBandsRef.current
+      const t = imported ? 0 : (now - t0) / 1000
       const m = modeRef.current
       const isArmed = armedRef.current
       const isPlaying = playingRef.current
@@ -215,7 +221,10 @@ export default function App() {
       const bars = barsRef.current
       for (let i = 0; i < bars.length; i++) {
         let target: number
-        if (!isArmed) {
+        if (imported) {
+          bars[i] = imported[i]
+          continue
+        } else if (!isArmed) {
           target = 0.06 + 0.04 * Math.abs(Math.sin(t * 0.4 + i * 0.12))
         } else if (!isPlaying) {
           target = bars[i] * 0.88
@@ -252,6 +261,31 @@ export default function App() {
     }
   }, [])
 
+  const clearSpectrum = () => {
+    importRevision.current++
+    importedBandsRef.current = null
+    setImportedFrame(null)
+    setImportError(null)
+    setArmed(false)
+    setPlaying(false)
+  }
+
+  const importSpectrum = async (file: File) => {
+    const revision = ++importRevision.current
+    setImportError(null)
+    try {
+      if (file.size > 8192) throw new Error('Spectrum file exceeds 8 KiB')
+      const frame = parseSpectrumFrame(await file.text())
+      if (revision !== importRevision.current) return
+      importedBandsRef.current = spectrumDisplayBands(frame)
+      setImportedFrame(frame)
+      setArmed(true)
+      setPlaying(true)
+    } catch {
+      if (revision === importRevision.current) setImportError('Invalid or oversized spectrum frame; previous view unchanged.')
+    }
+  }
+
   const armStage = () => {
     setArmed(true)
     setPlaying(true)
@@ -280,6 +314,15 @@ export default function App() {
           >
             {armed ? 'Stage armed' : 'Arm stage'}
           </button>
+          <label className="rounded border border-white/15 px-2.5 py-1.5 text-white/70 cursor-pointer focus-within:ring-2 focus-within:ring-purple-400">
+            Import spectrum JSON
+            <input type="file" accept=".json,application/json" className="sr-only" onChange={(event) => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ''
+              if (file) void importSpectrum(file)
+            }} />
+          </label>
+          {importedFrame && <button type="button" onClick={clearSpectrum} className="rounded border border-white/15 px-2.5 py-1.5 text-white/70">Clear spectrum</button>}
           {armed && (
             <button
               type="button"
@@ -326,20 +369,22 @@ export default function App() {
         </div>
       </div>
 
+      {importError && <p role="alert" className="px-4 py-2 text-sm text-red-300">{importError}</p>}
       <main className="flex-1 relative min-h-[320px]">
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" aria-hidden="true" />
         <div className="absolute right-4 bottom-4 rounded-md border border-border bg-black/70 px-3 py-2 font-mono text-[11px] text-white/60 backdrop-blur max-w-xs">
           <div>
             Mode: <span style={{ color: ACCENT }}>{mode}</span>
             <span className="text-white/25 mx-1.5">·</span>
-            {armed ? (playing ? 'live' : 'paused') : 'idle'}
+            {importedFrame ? 'imported snapshot' : armed ? (playing ? 'demo' : 'paused') : 'idle'}
           </div>
-          <div className="text-white/35 mt-1">Simulated spectrum — no mic required</div>
+          <div className="text-white/50 mt-1">{importedFrame ? `Declared source: ${importedFrame.source} · ${importedFrame.sampleRateHz} Hz · UNVERIFIED · offline snapshot` : 'Simulated spectrum — no mic required'}</div>
+          {importedFrame && <div className="text-white/50 mt-1">{importedFrame.capturedAt} · no live connection</div>}
         </div>
       </main>
 
       <footer className="border-t border-border px-4 py-2 font-mono text-[9px] tracking-wide text-white/35 overflow-x-auto whitespace-nowrap">
-        {FOOTER} | DEMO SHELL
+        {FOOTER} | {importedFrame ? 'OFFLINE SPECTRUM REVIEW' : 'DEMO SHELL'}
       </footer>
     </div>
   )
