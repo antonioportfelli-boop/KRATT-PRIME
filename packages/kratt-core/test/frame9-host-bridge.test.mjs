@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { normalizeFrame9Snapshot, frame9ObservationEvent, readFrame9HostSnapshot } from '../src/frame9-host-bridge.mjs';
+import { normalizeFrame9Snapshot, frame9ObservationEvent, readFrame9HostSnapshot, readFrame9HostEvent } from '../src/frame9-host-bridge.mjs';
 import { proposeComputeRoute } from '../src/hardware-capabilities.mjs';
 const now=Date.parse('2026-12-05T12:00:00Z');
 const token='a'.repeat(32);
@@ -59,4 +59,17 @@ test('W03 rejects redirect and excessive response',async t=>{
  await assert.rejects(readFrame9HostSnapshot({token,port:redirect,authorize:()=>true}),/HTTP_REJECTED/);
  const large=await withServer(t,(_req,res)=>{res.writeHead(200,{'Content-Type':'application/json'});res.end('x'.repeat(70000));});
  await assert.rejects(readFrame9HostSnapshot({token,port:large,authorize:()=>true}),/RESPONSE_LIMIT/);
+});
+
+test('W03 authenticated probe response becomes a fabric event without re-reading raw data',async t=>{
+ let requests=0;
+ const port=await withServer(t,(req,res)=>{requests++;assert.equal(req.url,'/v1/snapshot');
+ res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(fixture()));});
+ const metadata={eventId:'obs-1',correlationId:'task-1',nodeId:'local-node',agentId:'host-agent',sequence:1};
+ const options={token,port,now:()=>now,authorize:()=>true};
+ await assert.rejects(readFrame9HostEvent(options,{...metadata,sequence:0}),/METADATA/);assert.equal(requests,0);
+ await assert.rejects(readFrame9HostEvent({...options,authorize:()=>false},metadata),/DENIED/);assert.equal(requests,0);
+ const event=await readFrame9HostEvent(options,metadata);
+ assert.deepEqual(event,frame9ObservationEvent(fixture(),metadata,{now}));assert.equal(requests,1);
+ assert.equal(event.payload.authority,'NONE');assert.equal(event.payload.verification,'UNVERIFIED');
 });
