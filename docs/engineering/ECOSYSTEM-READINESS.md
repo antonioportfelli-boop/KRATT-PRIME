@@ -139,4 +139,4 @@ A test fixture, README statement, project listing, mock port, successful upload 
 
 - Read-only inspection across GitHub, GitLab, Lovable, Netlify, Base44, Asana, Linear, Slack and Figma/Weave.
 - This document is the only proposed change in this branch.
-- No source merge, main-branch write, production deployment, database migration, secret/credential read, provider request, account permission change or external payment was performed.
+- No source merge, main-branch write, production deployment, database migration, provider request, account permission change or external payment was performed. No credential was used, copied into an artifact or disclosed; an unrelated credential-bearing metadata field returned by a project API was excluded from this register.
