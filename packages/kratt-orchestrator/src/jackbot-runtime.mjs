@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
+
 const SCHEMA = "kratt-jackbot-runtime/v1";
 const STORE_KEY = "jackbot-runtime-state";
+const DELIVERY_KEY = "jackbot-runtime-delivery-envelope-v1";
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
 const CURSOR = /^[A-Za-z0-9._:/+=@-]{1,2048}$/;
 const DIGEST = /^sha256:[a-f0-9]{64}$/;
@@ -120,6 +123,26 @@ function normalizeEvent(event, binding, observedAt) {
   });
 }
 
+function deliveryStorageId(bindingId, eventId) {
+  const digest = createHash("sha256").update(JSON.stringify([bindingId, eventId])).digest("hex");
+  return "jackbot-delivery-envelope-" + digest;
+}
+
+function readDeliveryPin(entry) {
+  const value = entry.value;
+  if (!hasExactKeys(value, ["bindingId", "connectionId", "sourceRef", "observedAt", "event"]) ||
+      typeof value.bindingId !== "string" || !ID.test(value.bindingId) ||
+      typeof value.connectionId !== "string" || !ID.test(value.connectionId) ||
+      typeof value.sourceRef !== "string" || !value.sourceRef || value.sourceRef.length > 512 ||
+      !validTime(value.observedAt)) throw new Error("JACKBOT_DELIVERY_PIN_INVALID");
+  const eventType = Object.getOwnPropertyDescriptor(value.event ?? {}, "eventType")?.value;
+  const event = normalizeEvent(value.event, { eventTypes: [eventType] }, value.observedAt);
+  if (entry.id !== deliveryStorageId(value.bindingId, event.eventId)) {
+    throw new Error("JACKBOT_DELIVERY_PIN_ID_MISMATCH");
+  }
+  return freeze({ ...value, event });
+}
+
 function normalizeBatch(value, binding, maxEvents) {
   if (!hasExactKeys(value, ["events", "nextCursor", "observedAt"]) ||
       !Array.isArray(value.events) || value.events.length > maxEvents ||
@@ -177,6 +200,7 @@ export function createJackbotRuntime({
   }
 
   let state = null;
+  let deliveryPins = new Map();
   let opened = false;
   let opening = null;
   let timer = null;
@@ -205,6 +229,35 @@ export function createJackbotRuntime({
     return updated;
   }
 
+  async function pinDelivery(binding, connection, event, observedAt) {
+    const id = deliveryStorageId(binding.bindingId, event.eventId);
+    let pin = deliveryPins.get(id);
+    if (!pin) {
+      const candidate = readDeliveryPin({ id, value: {
+        bindingId: binding.bindingId, connectionId: connection.connectionId,
+        sourceRef: binding.sourceRef, observedAt, event,
+      } });
+      const stored = await store.put({ idempotencyKey: id, key: DELIVERY_KEY, value: candidate });
+      if (stored?.ok !== true || typeof stored.duplicate !== "boolean") {
+        throw new Error("JACKBOT_DELIVERY_PIN_UNCONFIRMED");
+      }
+      if (!stored.duplicate) {
+        pin = candidate;
+      } else {
+        // A prior write may have committed without returning acknowledgement.
+        const matches = (await store.readAll()).filter(entry => entry.key === DELIVERY_KEY && entry.id === id);
+        if (matches.length !== 1) throw new Error("JACKBOT_DELIVERY_PIN_UNCONFIRMED");
+        pin = readDeliveryPin(matches[0]);
+      }
+    }
+    if (pin.bindingId !== binding.bindingId || pin.connectionId !== connection.connectionId ||
+        pin.sourceRef !== binding.sourceRef || pin.event.eventId !== event.eventId ||
+        pin.event.eventType !== event.eventType || pin.event.correlationId !== event.correlationId ||
+        pin.event.occurredAt !== event.occurredAt) throw new Error("JACKBOT_DELIVERY_PIN_CONFLICT");
+    deliveryPins.set(id, pin);
+    return pin.event;
+  }
+
   async function open() {
     if (opened) return snapshot();
     if (opening) return opening;
@@ -212,6 +265,12 @@ export function createJackbotRuntime({
       await fabric.open();
       await store.open();
       const entries = await store.readAll();
+      const recoveredPins = new Map();
+      for (const entry of entries) {
+        if (entry.key !== DELIVERY_KEY) continue;
+        if (recoveredPins.has(entry.id)) throw new Error("JACKBOT_DELIVERY_PIN_COLLISION");
+        recoveredPins.set(entry.id, readDeliveryPin(entry));
+      }
       const latest = [...entries].reverse().find(entry => entry.key === STORE_KEY);
       if (latest) {
         state = validateState(latest.value);
@@ -226,6 +285,7 @@ export function createJackbotRuntime({
         if (!stored || stored.ok !== true) throw new Error("JACKBOT_RUNTIME_INITIALIZE_FAILED");
         state = validateState(first);
       }
+      deliveryPins = recoveredPins;
       opened = true;
       return snapshot();
     })();
@@ -300,7 +360,8 @@ export function createJackbotRuntime({
     }
   }
 
-  async function deliverEvent(binding, connection, event, observedAt, summary) {
+  async function deliverEvent(binding, connection, observedEvent, observedAt, summary) {
+    let event = observedEvent;
     const attemptKey = binding.bindingId + ":" + event.eventId;
     const existing = fabric.snapshot().deliveries.find(item =>
       item.bindingId === binding.bindingId && item.eventId === event.eventId && item.outcome === "ACKED"
@@ -320,6 +381,15 @@ export function createJackbotRuntime({
     await persist({ ...state, attempts: { ...state.attempts, [attemptKey]: attempt } });
 
     const idempotencyKey = "jackbot:" + binding.bindingId + ":" + event.eventId;
+    try {
+      // Per-read evidence can change when an upstream row is polled again.
+      // Only the envelope first acknowledged by the journal may be delivered.
+      event = await pinDelivery(binding, connection, observedEvent, observedAt);
+    } catch {
+      summary.failures += 1;
+      summary.lastError = "DELIVERY_ENVELOPE_UNCONFIRMED";
+      return false;
+    }
     let receipt = null;
     let verified = false;
     try {

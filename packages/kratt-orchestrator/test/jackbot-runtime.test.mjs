@@ -1,9 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PrimeStore } from "../../kratt-core/src/prime-store.mjs";
 import {
   createInMemoryJackbotFabricStore,
   createJackbotIntegrationFabric,
 } from "../src/jackbot-integration-fabric.mjs";
+import { createJackbotEventStore } from "../src/jackbot-event-store.mjs";
 import { createJackbotRuntime } from "../src/jackbot-runtime.mjs";
 
 const now = "2026-12-03T16:00:00.000Z";
@@ -266,4 +271,79 @@ test("runtime coalesces overlapping run requests", async () => {
   assert.equal(a.status, "OK");
   assert.equal(b.status, "OK");
   assert.equal(polls, 3);
+});
+
+test("durable delivery pin survives restart and prevents overlapping provider reads from rewriting replay", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "jackbot-delivery-pin-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "runtime.jsonl");
+  const ledgerPath = join(dir, "events.jsonl");
+  const firstLedger = createJackbotEventStore({ store: new PrimeStore({ path: ledgerPath }) });
+  function appendToLedger(ledger, { event }) {
+    return ledger.append({
+      ...event, schemaVersion: "jackbot-event/v1", provider: "github",
+      sourceId: "synthetic/kratt", repositoryId: "synthetic/kratt",
+      observedAt: now, receivedAt: now, actorRef: null, resourceRef: "event:" + event.eventId,
+      sourceUrl: null, classification: "PRIVATE_METADATA",
+    });
+  }
+  const attempts = [];
+  const first = fixture({
+    store: new PrimeStore({ path }),
+    deliverySink: { async publish(message) {
+      attempts.push(message);
+      assert.equal((await appendToLedger(firstLedger, message)).duplicate, false);
+      throw new Error("lost downstream ACK");
+    } },
+  });
+  await first.runtime.open();
+  const firstResult = await first.runtime.runOnce();
+  assert.equal(firstResult.delivered, 0);
+  assert.equal(attempts.length, 1);
+
+  const store = new PrimeStore({ path });
+  const replayLedger = createJackbotEventStore({ store: new PrimeStore({ path: ledgerPath }) });
+  const second = createJackbotRuntime({
+    store, fabric: first.fabric, now: () => now,
+    pollBinding: async input => ({
+      events: input.bindingId === "github-kratt-to-jackbot" ? [{
+        ...makeEvent(), payloadDigest: "sha256:" + "b".repeat(64),
+        evidenceRef: "evidence:subsequent-provider-response",
+      }] : [],
+      nextCursor: "cursor-next", observedAt: now,
+    }),
+    deliverySink: { async publish(message) {
+      attempts.push(message);
+      assert.equal((await appendToLedger(replayLedger, message)).duplicate, true);
+      return { status: "ACCEPTED", evidenceRef: "evidence:ack", issuedAt: now, signature: "a".repeat(64) };
+    } },
+    verifyDeliveryEvidence: async (receipt, receiptContext) =>
+      receipt.evidenceRef === "evidence:ack" && receiptContext.event.evidenceRef === makeEvent().evidenceRef,
+  });
+  await second.open();
+  const secondResult = await second.runOnce();
+  assert.equal(secondResult.delivered, 1);
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[1], attempts[0]);
+  assert.equal((await replayLedger.list()).total, 1);
+  assert.equal((await store.readAll()).filter(entry => entry.key === "jackbot-runtime-delivery-envelope-v1").length, 1);
+  assert.equal(first.fabric.snapshot().deliveries.filter(d => d.outcome === "ACKED").length, 1);
+});
+
+test("storage duplicate without a persisted delivery pin never reaches the sink", async () => {
+  const store = createInMemoryJackbotFabricStore();
+  const { runtime, calls } = fixture({
+    store: {
+      open: () => store.open(),
+      readAll: () => store.readAll(),
+      put: input => input.key === "jackbot-runtime-delivery-envelope-v1"
+        ? Promise.resolve({ ok: true, duplicate: true })
+        : store.put(input),
+    },
+  });
+  await runtime.open();
+  const result = await runtime.runOnce();
+  assert.equal(result.status, "DEGRADED");
+  assert.equal(result.lastError, "DELIVERY_ENVELOPE_UNCONFIRMED");
+  assert.equal(calls.publishes.length, 0);
 });
