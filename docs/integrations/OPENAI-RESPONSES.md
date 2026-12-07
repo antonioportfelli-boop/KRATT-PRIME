@@ -24,3 +24,21 @@ GOLIATH OS -> PROMETHEUS -> KRATT TaskEnvelope/outbox -> CERBERUS admission -> P
 `node --test packages/kratt-orchestrator/test/openai-responses-contract.test.mjs`
 
 The existing repository-wide test glob includes this test. Test fixtures never contact a provider.
+
+## Phase 2 — host-owned inference adapter (opt-in source implementation)
+
+`createGovernedOpenAIInferenceAdapter` in `packages/kratt-orchestrator/src/adapters/openai-governed-inference.mjs` implements the existing outbox worker dispatch shape. It is not registered in the current production composition, and the GET-only registry stays blocked. The new POST boundary defaults disabled and requires all trusted host ports. No global fetch or secret access is performed when disabled.
+
+| Port | Required host responsibility |
+|---|---|
+| verifyOutboxIntent | Existing PostgreSQL outbox lease/task verifier, with recheck before POST and outcome |
+| loadInput | Principal-bound authorized input retrieval; task constraint inputDigest binds the complete serialized request |
+| authorizeInference | CERBERUS/PROMETHEUS host decision bound to exact task, request, principal and provider account; enforce classification, rate and policy |
+| reserveAndClaim | PANDORA durable worst-case monetary reservation plus permanent single-attempt fence, atomic under current lease; never regrant after timeout/crash |
+| resolveCredential | Server-side account-bound OPENAI_API_KEY resolution after reservation; no prompt or credential persistence |
+| commitVerifiedOutcome | Existing durable result/evidence storage, PANDORA usage settlement and TÖEPÄRA verification; return a bound digest only after completion |
+| markUncertain | Hold the reservation and reconcile by idempotency key; never automatically resend |
+
+The host must implement these ports against its actual canonical durable stores before setting enabled=true. A mock host is not PANDORA or CERBERUS integration evidence. The outbox worker can retry after a crash, but a correctly implemented permanent attempt fence denies another POST. The current generic outbox audit stores status/code, not the inference receipt digest; the host must retain the bound receipt independently in its existing evidence store. No new database or alternative ledger is created. Production lease duration must exceed the network deadline plus host processing margin. Host ports must enforce their own deadlines and transactional semantics. Failure after claim is conservatively uncertain, including pre-network credential failure. Do not equate transport timeouts with an absence of charges.
+
+Tests use an injected mock fetch and mock trusted ports. They exercise success, denial, replay, concurrency, evidence failure and response bounds, not actual external authorization or durable storage.
