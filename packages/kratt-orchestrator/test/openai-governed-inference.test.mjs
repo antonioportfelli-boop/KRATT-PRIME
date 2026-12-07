@@ -66,6 +66,28 @@ test("ambiguous network error holds permanent claim and no second POST",async()=
  assert.ok(trace.includes("uncertain"));
  await adapter.dispatch(dispatchInput);assert.equal(calls,1);
 });
+test("lost reservation response is treated as uncertain and cannot trigger a second POST",async()=>{
+ let committed=false, reservationCalls=0;
+ const {trace,adapter}=host({reserveAndClaim:async b=>{
+  reservationCalls++;
+  if(!committed){committed=true;throw new Error("response lost after durable commit");}
+  return {status:"REPLAY"};
+ }});
+ assert.deepEqual(await adapter.dispatch(dispatchInput),{status:"failed",code:"OPENAI_RECONCILIATION_REQUIRED"});
+ assert.ok(trace.includes("uncertain"));
+ assert.ok(!trace.includes("credential"));
+ assert.ok(!trace.includes("fetch"));
+ assert.equal((await adapter.dispatch(dispatchInput)).code,"OPENAI_RESERVATION_OR_REPLAY_DENIED");
+ assert.equal(reservationCalls,2);
+ assert.equal(trace.filter(x=>x==="fetch").length,0);
+});
+test("malformed claimed reservation is reconciled, not classified as a safe denial",async()=>{
+ const {trace,adapter}=host({reserveAndClaim:async()=>({status:"CLAIMED",idempotencyKey:"wrong"})});
+ assert.deepEqual(await adapter.dispatch(dispatchInput),{status:"failed",code:"OPENAI_RECONCILIATION_REQUIRED"});
+ assert.ok(trace.includes("uncertain"));
+ assert.ok(!trace.includes("credential"));
+ assert.ok(!trace.includes("fetch"));
+});
 test("evidence failure is not completion; oversized body is blocked",async()=>{
  const evidence=host({commitVerifiedOutcome:async()=>({status:"VERIFIED"})});
  assert.equal((await evidence.adapter.dispatch(dispatchInput)).code,"OPENAI_RECONCILIATION_REQUIRED");
