@@ -119,13 +119,30 @@ export function createOutboxWorker({
               },
             }
           : { status: "FAILED", audit_result: { status: "invalid_result" } };
-        const finished = await store.finishOutbox({
-          outboxId: item.outbox_id,
-          leaseToken: item.lease_token,
-          actorId,
-          taskId: item.payload?.task?.task_id ?? item.payload?.task_id,
-          outcome
-        });
+        // Finalization may have committed even if the acknowledgement was lost.
+        // Do not turn an outcome-store failure into an immediate provider retry.
+        let finished;
+        try {
+          finished = await store.finishOutbox({
+            outboxId: item.outbox_id,
+            leaseToken: item.lease_token,
+            actorId,
+            taskId: item.payload?.task?.task_id ?? item.payload?.task_id,
+            outcome
+          });
+          if (finished?.ok !== true && !(finished?.ok === false && finished.reason === "LEASE_LOST")) {
+            finished = null;
+          }
+        } catch {
+          finished = null;
+        }
+        if (!finished) {
+          const code = "OUTBOX_FINALIZATION_UNCONFIRMED";
+          observe(duration, "failed", code);
+          emit("dispatch.failed", item, "failed", code, duration);
+          results.push({ outbox_id: item.outbox_id, status: "FINALIZATION_UNCONFIRMED", code });
+          continue;
+        }
         const reason = valid
           ? (failureCode ?? (result.status === "completed" ? "PROVIDER_RESULT_COMPLETED" : "PROVIDER_RESULT_ACCEPTED"))
           : "INVALID_PROVIDER_RESULT";
