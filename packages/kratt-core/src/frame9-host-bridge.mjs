@@ -60,11 +60,14 @@ export function normalizeFrame9Snapshot(input, { now = Date.now(), maxAgeMs = 60
 }
 
 /** Host supplies observation source and IDs; no identity is inferred from probe JSON. */
-export function frame9ObservationEvent(input, metadata, clock) {
+function validateEventMetadata(metadata) {
   if (!exact(metadata,['eventId','correlationId','nodeId','agentId','sequence']) ||
       !['eventId','correlationId','nodeId','agentId'].every(k=>safeId(metadata[k])) ||
       !Number.isSafeInteger(metadata.sequence) || metadata.sequence<1) fail('FRAME9_EVENT_METADATA');
-  const observation=normalizeFrame9Snapshot(input,clock);
+  return Object.freeze({...metadata});
+}
+
+function buildObservationEvent(observation, metadata) {
   const event=validateFabricEvent({
     schema_version:FABRIC_EVENT_SCHEMA,event_id:metadata.eventId,
     event_type:'frame9.host.observed',
@@ -75,6 +78,19 @@ export function frame9ObservationEvent(input, metadata, clock) {
   });
   if(!event.ok) fail('FRAME9_EVENT_INVALID');
   return event.value;
+}
+
+/** Normalize an offline snapshot and construct its review-only event. */
+export function frame9ObservationEvent(input, metadata, clock) {
+  const ids=validateEventMetadata(metadata);
+  return buildObservationEvent(normalizeFrame9Snapshot(input,clock),ids);
+}
+
+/** Read the real local probe and emit the same versioned event in one operation. */
+export async function readFrame9HostEvent(options, metadata) {
+  const ids=validateEventMetadata(metadata);
+  const observation=await readFrame9HostSnapshot(options);
+  return buildObservationEvent(observation,ids);
 }
 
 /** Explicit trusted-host opt-in. Fixed loopback path; no proxy, redirect or arbitrary URL. */
