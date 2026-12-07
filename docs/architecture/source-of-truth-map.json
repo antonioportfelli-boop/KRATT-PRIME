@@ -1,0 +1,303 @@
+{
+  "schema": "3xtrinity-source-of-truth/v1",
+  "canonicalRepository": null,
+  "verifiedAt": "2026-12-07T23:56:46Z",
+  "scope": "Pinned KRATT PRIME trees and selected paths; not an exhaustive ecosystem inventory.",
+  "repositories": [
+    {
+      "id": "personal",
+      "identity": "antonioportfelli-boop/KRATT-PRIME",
+      "owner": "antonioportfelli-boop",
+      "defaultBranch": "main",
+      "sha": "f7177fa0ccffa0da7dbb66ad8da9c2b4ccecc146",
+      "productBoundary": "KRATT core and orchestration, JACKBOT, Console, AURA browser shell and GOLIATH specimen",
+      "workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/goliath-kernel.yml",
+        ".github/workflows/kratt-core-tests.yml",
+        ".github/workflows/kratt-hardening.yml",
+        ".github/workflows/kratt-performance.yml",
+        ".github/workflows/kratt-prime-5x-runtime-v3.yml",
+        ".github/workflows/linux-operations-tests.yml",
+        ".github/workflows/npm-audit-preview.yml",
+        ".github/workflows/wave8-p0-dependency-promotion.yml"
+      ],
+      "ci": [
+        {
+          "id": 47815405350,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": "organization",
+      "identity": "3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME",
+      "owner": "3XTRINITY-CORPORATION-AND-SOFTWARE",
+      "defaultBranch": "main",
+      "sha": "e0f1510e4aec2c2437404b7c88030a189fb5a340",
+      "productBoundary": "AURA browser product and additive local KRATT runtime",
+      "workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/durable-evidence-projection.yml",
+        ".github/workflows/goliath-kernel.yml",
+        ".github/workflows/goliath-numeric-hardening.yml",
+        ".github/workflows/hardware-runtime-tests.yml",
+        ".github/workflows/kernel-first-evidence-runtime.yml",
+        ".github/workflows/kratt-core-tests.yml",
+        ".github/workflows/kratt-prime-5x-runtime-v3.yml",
+        ".github/workflows/linux-operations-hardening.yml",
+        ".github/workflows/linux-operations-tests.yml",
+        ".github/workflows/local-evidence-operator.yml",
+        ".github/workflows/node-runtime-profile.yml",
+        ".github/workflows/persisted-evidence-reflection.yml",
+        ".github/workflows/phase11-phase-upgrade-engine.yml",
+        ".github/workflows/repository-index-eck.yml",
+        ".github/workflows/telegram-ci.yml",
+        ".github/workflows/trusted-wave-gates.yml",
+        ".github/workflows/wave-progression.yml",
+        ".github/workflows/word-semantic-model.yml",
+        ".github/workflows/worker-leases.yml",
+        ".github/workflows/worker-proposals.yml",
+        ".github/workflows/wp10-scale-optimization.yml"
+      ],
+      "ci": [
+        {
+          "id": 46233431476,
+          "conclusion": "failure"
+        },
+        {
+          "id": 46233431446,
+          "conclusion": "failure"
+        }
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "task-contract",
+      "kind": "SHARED_CONTRACT",
+      "path": "packages/kratt-core/src/contracts.mjs",
+      "blobs": {
+        "personal": "1d22b0c6cd0a3932d8e7a259133f2ac1051d4e55",
+        "organization": "c1d92a296272e3ae19d775f2f3042c2651685759"
+      },
+      "dependsOn": [],
+      "contract": "kratt-prime/v0.1",
+      "equivalence": "DIVERGENT_BLOBS"
+    },
+    {
+      "id": "prime-store",
+      "kind": "DUPLICATE_CANDIDATE",
+      "path": "packages/kratt-core/src/prime-store.mjs",
+      "blobs": {
+        "personal": "5086be8aa36c4baab3c7e4c89bca491dfe6faf7e",
+        "organization": "7deaa92577ff9cc0c43dceab6f39532dc670ec80"
+      },
+      "dependsOn": [],
+      "contract": null,
+      "equivalence": "DIVERGENT_BLOBS"
+    },
+    {
+      "id": "outbox",
+      "kind": "DUPLICATE_CANDIDATE",
+      "path": "packages/kratt-core/src/postgres-outbox-store.mjs",
+      "blobs": {
+        "personal": "4bc883436a72331c6b0ef4a08370e1f393722aa5",
+        "organization": "680d045950682f8626d5c43b00d366b1806116b9"
+      },
+      "dependsOn": [
+        "task-contract"
+      ],
+      "contract": null,
+      "equivalence": "DIVERGENT_BLOBS"
+    },
+    {
+      "id": "evidence",
+      "kind": "SHARED_CONTRACT",
+      "path": "packages/kratt-runtime/src/durable-evidence.mjs",
+      "blobs": {
+        "personal": "4160304c87d12cf8fb372f5823f37431424038ad",
+        "organization": "4160304c87d12cf8fb372f5823f37431424038ad"
+      },
+      "dependsOn": [
+        "prime-store"
+      ],
+      "contract": "kratt-durable-evidence/v1",
+      "equivalence": "IDENTICAL_BLOB"
+    },
+    {
+      "id": "lease",
+      "kind": "SHARED_CONTRACT",
+      "path": "packages/kratt-runtime/src/worker-lease-coordinator.mjs",
+      "blobs": {
+        "personal": "3558181612b60f9e7eaf1cc3554755227af93a78",
+        "organization": "3558181612b60f9e7eaf1cc3554755227af93a78"
+      },
+      "dependsOn": [
+        "prime-store"
+      ],
+      "contract": "kratt-worker-lease/v1",
+      "equivalence": "IDENTICAL_BLOB"
+    },
+    {
+      "id": "jackbot-event-store",
+      "kind": "ADAPTER",
+      "path": "packages/kratt-orchestrator/src/jackbot-event-store.mjs",
+      "blobs": {
+        "personal": "0392a7c4374d4cbeaed2bd10b8b8b8ec10376952",
+        "organization": null
+      },
+      "dependsOn": [
+        "prime-store"
+      ],
+      "contract": "jackbot-event/v1",
+      "equivalence": "ONE_REPOSITORY_ONLY"
+    },
+    {
+      "id": "provider-host",
+      "kind": "ADAPTER",
+      "path": "packages/kratt-orchestrator/src/jackbot-provider-host.mjs",
+      "blobs": {
+        "personal": "26487b3049986970c18941aa4db27f4f5be741f5",
+        "organization": null
+      },
+      "dependsOn": [
+        "outbox"
+      ],
+      "contract": null,
+      "equivalence": "ONE_REPOSITORY_ONLY"
+    },
+    {
+      "id": "aura",
+      "kind": "PRODUCT_SHELL",
+      "path": "src/App.tsx",
+      "blobs": {
+        "personal": "b97a5391bd8313393c206a2faa943a084cc3ba82",
+        "organization": "b7ed009d0643c957a4d211b0d2dd324d44e29147"
+      },
+      "dependsOn": [],
+      "contract": null,
+      "equivalence": "DIVERGENT_BLOBS"
+    },
+    {
+      "id": "console",
+      "kind": "PRODUCT_SHELL",
+      "path": "products/kratt-prime-console/index.html",
+      "blobs": {
+        "personal": "25bd80c8c37a667703a9021c8d87a70f776c3155",
+        "organization": null
+      },
+      "dependsOn": [],
+      "contract": null,
+      "equivalence": "ONE_REPOSITORY_ONLY"
+    },
+    {
+      "id": "goliath-specimen",
+      "kind": "EXPERIMENTAL",
+      "path": "packages/goliath-kernel/Cargo.toml",
+      "blobs": {
+        "personal": "dbb067afa39cc6a5acd5e3c6bfe9f90266f72ec3",
+        "organization": "dbb067afa39cc6a5acd5e3c6bfe9f90266f72ec3"
+      },
+      "dependsOn": [],
+      "contract": null,
+      "equivalence": "IDENTICAL_BLOB"
+    }
+  ],
+  "pullRequests": [
+    {
+      "number": 98,
+      "head": "408bdc31c07bdbfe018e455cf5b1060a90946cb7",
+      "draft": true,
+      "ahead": 4,
+      "behind": 11,
+      "ci": [
+        {
+          "id": 47582098418,
+          "conclusion": "success"
+        },
+        {
+          "id": 47582098419,
+          "conclusion": "success"
+        },
+        {
+          "id": 47582098433,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "number": 100,
+      "head": "4bd2dc40171f4f0230ccb8ef0597df4f77560516",
+      "draft": true,
+      "ahead": 6,
+      "behind": 0,
+      "ci": [
+        {
+          "id": 47935667531,
+          "conclusion": "success"
+        },
+        {
+          "id": 47935667480,
+          "conclusion": "success"
+        },
+        {
+          "id": 47935667558,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "number": 101,
+      "head": "260a1a03f91c35868f6ad5f2bb8ca443714c2f95",
+      "draft": true,
+      "ahead": 2,
+      "behind": 0,
+      "ci": [
+        {
+          "id": 47937105664,
+          "conclusion": "success"
+        },
+        {
+          "id": 47937105649,
+          "conclusion": "success"
+        },
+        {
+          "id": 47937105626,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "number": 102,
+      "head": "421196bdd69929ecd7601f36c1ded6a5a399e3e4",
+      "draft": true,
+      "ahead": 1,
+      "behind": 0,
+      "ci": [
+        {
+          "id": 47949119340,
+          "conclusion": "success"
+        },
+        {
+          "id": 47949119366,
+          "conclusion": "success"
+        },
+        {
+          "id": 47949119380,
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "deploymentBindings": [
+    {
+      "platform": "Netlify",
+      "site": "kratt-fabric",
+      "previousDeployId": "6b0bbd5d59c844d81da81c8d",
+      "sourceCommit": null,
+      "status": "UNVERIFIED",
+      "evidence": "Previously observed API-upload; no Git commit, not refreshed in this session."
+    }
+  ]
+}
