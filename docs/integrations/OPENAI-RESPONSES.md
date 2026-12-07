@@ -46,3 +46,11 @@ Tests use an injected mock fetch and mock trusted ports. They exercise success, 
 ## Ambiguous reservation responses
 
 The adapter treats the call to `reserveAndClaim` as a point of uncertainty. If the call throws after the database commits, or returns an unknown/malformed result, the adapter records a reconciliation request and does not resolve a credential or send a POST. The durable host implementation must make the task/idempotency claim permanent and unique: a repeated claim after a lost response must return `REPLAY` (or an explicit denial), never a second `CLAIMED` result. `markUncertain` must hold any reservation until an operator or trusted reconciler resolves the outcome. A local mock test cannot establish these database guarantees.
+
+Focused deterministic contract check:
+
+```sh
+node --test packages/kratt-orchestrator/test/openai-responses-contract.test.mjs packages/kratt-orchestrator/test/openai-governed-inference.test.mjs
+```
+
+The repository CI additionally runs the full KRATT core and orchestration test globs, typecheck and build on Node 22.
