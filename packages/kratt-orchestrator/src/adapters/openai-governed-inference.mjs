@@ -56,7 +56,7 @@ export function createGovernedOpenAIInferenceAdapter(options = {}) {
 
   async function dispatch({payload, idempotencyKey, execution} = {}) {
     if (!enabled) return fail("OPENAI_INFERENCE_DISABLED");
-    let binding, reservationId, claimed = false;
+    let binding, reservationId, claimed = false, claimAttempted = false;
     try {
       const checked = validateTaskEnvelope(payload?.task);
       if (!checked.ok) return fail("OPENAI_TASK_INVALID");
@@ -96,12 +96,20 @@ export function createGovernedOpenAIInferenceAdapter(options = {}) {
       binding = Object.freeze({...binding, accountRef:authorization.accountRef, authorizationRef:authorization.authorizationRef});
       // This call is the durable point of no return. Even uncertain commit must
       // not be retried by this adapter. Port must validate active lease and approval.
+      // Crossing this call is a point of uncertainty: a durable transaction may
+      // commit even when its response is lost. Never classify a thrown/malformed
+      // result as safely pre-dispatch; reconcile against the permanent claim fence.
+      claimAttempted = true;
       const claim = await ports.reserveAndClaim(binding);
-      if (claim?.status !== "CLAIMED" || claim.idempotencyKey !== idempotencyKey ||
-          claim.requestDigest !== binding.requestDigest || !validId(claim.reservationId))
+      if (claim?.status === "DENIED" || claim?.status === "REPLAY")
         return fail("OPENAI_RESERVATION_OR_REPLAY_DENIED");
+      if (claim?.status !== "CLAIMED")
+        throw new Error("RESERVATION_OUTCOME_UNCERTAIN");
       claimed = true;
       reservationId = claim.reservationId;
+      if (claim.idempotencyKey !== idempotencyKey ||
+          claim.requestDigest !== binding.requestDigest || !validId(reservationId))
+        throw new Error("RESERVATION_BINDING_UNCERTAIN");
       binding = Object.freeze({...binding, reservationId});
       const key = await ports.resolveCredential(Object.freeze({principalRef, accountRef:binding.accountRef,
         provider:"openai", authorizationRef:binding.authorizationRef, reservationId}));
@@ -127,9 +135,15 @@ export function createGovernedOpenAIInferenceAdapter(options = {}) {
           !DIGEST.test(receipt.receiptDigest ?? "")) throw new Error("EVIDENCE");
       return Object.freeze({status:"completed", provider_reference:result.responseId, result_digest:receipt.receiptDigest});
     } catch {
-      if (claimed) {
-        try { await ports.markUncertain(Object.freeze({binding, reservationId, code:"OPENAI_RECONCILIATION_REQUIRED"})); }
-        catch { /* permanent durable claim still prevents a second POST */ }
+      if (claimAttempted) {
+        try {
+          await ports.markUncertain(Object.freeze({
+            binding, reservationId: reservationId ?? null,
+            claimState: claimed ? "CLAIMED" : "UNKNOWN",
+            idempotencyKey: binding?.idempotencyKey ?? idempotencyKey ?? null,
+            code:"OPENAI_RECONCILIATION_REQUIRED",
+          }));
+        } catch { /* never retry; the durable reservation/claim must be reconciled */ }
         return fail("OPENAI_RECONCILIATION_REQUIRED");
       }
       return fail("OPENAI_PRE_DISPATCH_BLOCKED");
