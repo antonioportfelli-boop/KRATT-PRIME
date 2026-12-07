@@ -5,6 +5,7 @@ import {
   getRemoteMcpAdapterSpecs,
 } from "./remote-mcp-bridge.mjs";
 import { getRemoteMcpProviderInfo } from "./remote-mcp-readonly.mjs";
+import { OPENAI_RESPONSES_SPEC } from "./openai-responses-contract.mjs";
 
 const SOURCE_REVISION = "8d49c5c3bc79bb3c77539c15430aa0ec565c5006";
 
@@ -151,6 +152,50 @@ export function listProviderCapabilityRecords() {
       adapterId: spec.adapterId, ...item,
     })));
   }
+
+  // OpenAI inference is a billable POST, not a READ capability.
+  // Keep the existing GET-only admission rule intact; no transport is registered.
+  const openai = providerFor(OPENAI_RESPONSES_SPEC.providerId);
+  const openaiCapability = {
+    capabilityId: OPENAI_RESPONSES_SPEC.capabilityId,
+    operation: "INFERENCE",
+    permissionLevel: "BLOCKED",
+    executionStatus: "BLOCKED_BY_GET_ONLY_POLICY",
+    httpMethod: "POST",
+    endpoint: OPENAI_RESPONSES_SPEC.endpoint,
+    authorizationRequirements: [
+      "request-bound-authorization", "principal-and-provider-binding",
+      "outbox-intent-verification", "explicit-inference-admission",
+      "durable-budget-reservation",
+    ],
+    evidenceRequirements: [
+      "request-fingerprint", "response-digest", "provider-usage",
+      "persisted-execution-evidence", "trusted-evidence-verification",
+    ],
+    reason: "Billable inference requires a distinct authorized POST boundary.",
+    source: {
+      type: "source-inspection",
+      revision: null,
+      inspectedOn: null,
+      liveVerifiedAt: null,
+      verificationKind: "SOURCE_CODE_ONLY",
+      files: ["packages/kratt-orchestrator/src/adapters/openai-responses-contract.mjs"],
+    },
+  };
+  openai.adapters.push({
+    adapterId: OPENAI_RESPONSES_SPEC.adapterId,
+    transportId: "openai-responses-https",
+    authMethod: "host-credential-resolver",
+    adapterStatus: "CONTRACT_ONLY_POLICY_BLOCKED",
+    httpMethod: "POST",
+    endpoint: OPENAI_RESPONSES_SPEC.endpoint,
+    permissionLevel: "BLOCKED",
+    blockReason: "GET_ONLY_NETWORK_POLICY",
+    sourceFiles: ["packages/kratt-orchestrator/src/adapters/openai-responses-contract.mjs"],
+    capabilities: [openaiCapability],
+    writeCapabilities: [],
+  });
+  openai.capabilities.push({ adapterId: OPENAI_RESPONSES_SPEC.adapterId, ...openaiCapability });
 
   return freezeDeep([...providers.values()].map((provider) => {
     const hasExecutableAdapter = provider.adapters.some((item) =>
