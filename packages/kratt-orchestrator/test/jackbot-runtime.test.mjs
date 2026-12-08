@@ -347,3 +347,22 @@ test("storage duplicate without a persisted delivery pin never reaches the sink"
   assert.equal(result.lastError, "DELIVERY_ENVELOPE_UNCONFIRMED");
   assert.equal(calls.publishes.length, 0);
 });
+
+test("runtime refuses to backfill an unpinned legacy attempt from a different observation", async () => {
+  const store = createInMemoryJackbotFabricStore();
+  const first = fixture({ store });
+  await first.runtime.open();
+  const [initial] = await store.readAll();
+  await store.put({
+    key: initial.key, idempotencyKey: "jackbot-runtime-2",
+    value: { ...initial.value, revision: 2, attempts: { "github-kratt-to-jackbot:workflow-100": 1 } },
+  });
+  const next = fixture({ store, fabric: first.fabric });
+  await next.runtime.open();
+  const result = await next.runtime.runOnce();
+  assert.equal(result.status, "DEGRADED");
+  assert.equal(result.lastError, "DELIVERY_ENVELOPE_UNCONFIRMED");
+  assert.equal(next.calls.publishes.length, 0);
+  assert.equal(next.runtime.snapshot().summary.cursors, 2);
+  assert.equal((await store.readAll()).filter(entry => entry.key === "jackbot-runtime-delivery-envelope-v1").length, 0);
+});

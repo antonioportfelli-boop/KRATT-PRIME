@@ -229,9 +229,17 @@ export function createJackbotRuntime({
     return updated;
   }
 
-  async function pinDelivery(binding, connection, event, observedAt) {
+  async function pinDelivery(binding, connection, event, observedAt, previousAttempt) {
     const id = deliveryStorageId(binding.bindingId, event.eventId);
+    async function recoverPin() {
+      const matches = (await store.readAll()).filter(entry => entry.key === DELIVERY_KEY && entry.id === id);
+      if (matches.length !== 1) throw new Error("JACKBOT_DELIVERY_PIN_UNCONFIRMED");
+      return readDeliveryPin(matches[0]);
+    }
     let pin = deliveryPins.get(id);
+    // Legacy attempts without an original pin must go to reconciliation.
+    // Never recreate their envelope from a newly observed provider response.
+    if (!pin && previousAttempt > 0) pin = await recoverPin();
     if (!pin) {
       const candidate = readDeliveryPin({ id, value: {
         bindingId: binding.bindingId, connectionId: connection.connectionId,
@@ -245,9 +253,7 @@ export function createJackbotRuntime({
         pin = candidate;
       } else {
         // A prior write may have committed without returning acknowledgement.
-        const matches = (await store.readAll()).filter(entry => entry.key === DELIVERY_KEY && entry.id === id);
-        if (matches.length !== 1) throw new Error("JACKBOT_DELIVERY_PIN_UNCONFIRMED");
-        pin = readDeliveryPin(matches[0]);
+        pin = await recoverPin();
       }
     }
     if (pin.bindingId !== binding.bindingId || pin.connectionId !== connection.connectionId ||
@@ -378,18 +384,17 @@ export function createJackbotRuntime({
       return false;
     }
     const attempt = previousAttempt + 1;
-    await persist({ ...state, attempts: { ...state.attempts, [attemptKey]: attempt } });
-
     const idempotencyKey = "jackbot:" + binding.bindingId + ":" + event.eventId;
     try {
       // Per-read evidence can change when an upstream row is polled again.
       // Only the envelope first acknowledged by the journal may be delivered.
-      event = await pinDelivery(binding, connection, observedEvent, observedAt);
+      event = await pinDelivery(binding, connection, observedEvent, observedAt, previousAttempt);
     } catch {
       summary.failures += 1;
       summary.lastError = "DELIVERY_ENVELOPE_UNCONFIRMED";
       return false;
     }
+    await persist({ ...state, attempts: { ...state.attempts, [attemptKey]: attempt } });
     let receipt = null;
     let verified = false;
     try {
