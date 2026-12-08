@@ -12,12 +12,12 @@ The personal and organization KRATT PRIME repositories are separate, actively di
 
 | Repository | Observed main SHA | Files | Current role | Classification |
 |---|---|---:|---|---|
-| [Personal KRATT-PRIME](https://github.com/antonioportfelli-boop/KRATT-PRIME) | `3101cd6e5dea975f97659955afc4389ee5011c91` | 378 | Engineering workspace candidate with core/runtime/orchestrator and local console | UNVERIFIED |
+| [Personal KRATT-PRIME](https://github.com/antonioportfelli-boop/KRATT-PRIME) | `e0116b1eefc37df2c13f9b906e58c0b383eb5893` | 383 | Engineering workspace candidate with core/runtime/orchestrator and local console | UNVERIFIED |
 | [Organization KRATT-PRIME](https://github.com/3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME) | `e0f1510e4aec2c2437404b7c88030a189fb5a340` | 342 | AURA visualizer product shell with additive KRATT runtime | PRODUCT_SHELL |
 
 ## Exact file comparison
 
-The recursive Git trees were inspected at the exact main heads above. There were **178 common relative paths**: **120 identical blobs** and **58 different blobs**. The personal repository has **200 personal-only paths**; the organization repository has **164 organization-only paths**.
+The recursive Git trees were inspected at the exact main heads above. There were **178 common relative paths**: **120 identical blobs** and **58 different blobs**. The personal repository has **205 personal-only paths**; the organization repository has **164 organization-only paths**.
 
 Important divergences include:
 
@@ -88,3 +88,8 @@ The personal mainline now contains `packages/kratt-orchestrator/src/host/openai-
 - **RELEASE READY** requires independent review, source provenance, security gates and explicit release approval.
 
 The ecosystem is not currently INTEGRATION VERIFIED or RELEASE READY.
+
+
+## Post-merge refresh
+
+PR #110 merged at `d5d6a6a2498f66b6d447c47c33d76e7096c6c6db`; PR #111 merged at `e0116b1eefc37df2c13f9b906e58c0b383eb5893`, now current personal main. The full recursive tree comparison was rerun: personal main has 383 files, organization main 342; 178 common paths include 120 identical and 58 divergent blobs. Main push CI #48061758894 passed typecheck/build. No permanent canonical repository is declared.

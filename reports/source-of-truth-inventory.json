@@ -13,9 +13,9 @@
       "name": "KRATT-PRIME",
       "full_name": "antonioportfelli-boop/KRATT-PRIME",
       "default_branch": "main",
-      "observed_head": "3101cd6e5dea975f97659955afc4389ee5011c91",
-      "tree_entries": 434,
-      "file_count": 378,
+      "observed_head": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
+      "tree_entries": 439,
+      "file_count": 383,
       "role_statement": "README describes this repository as the KRATT PRIME engineering workspace, with core/runtime/orchestrator and a separate console; it also explicitly records the divergent personal/organization history.",
       "classification": "UNVERIFIED",
       "status": "READ_VERIFIED",
@@ -23,7 +23,19 @@
         "isolated_branch_write_verified": true,
         "branch": "feat/w03-jackbot-event-integrity-reconciled-2026-12-08",
         "commit": "b4e5f450fb7a747743b1231c08ce55c380a9416a",
-        "draft_pr": 110
+        "draft_pr": 110,
+        "latest_merged_prs": [
+          {
+            "number": 110,
+            "merge_commit": "d5d6a6a2498f66b6d447c47c33d76e7096c6c6db",
+            "merged_at": "2026-12-08T12:37:47Z"
+          },
+          {
+            "number": 111,
+            "merge_commit": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
+            "merged_at": "2026-12-08T12:38:40Z"
+          }
+        ]
       },
       "limitations": [
         "No permanent canonical promotion decision.",
@@ -55,12 +67,12 @@
   ],
   "repository_comparison": {
     "totals": {
-      "personal_files": 378,
+      "personal_files": 383,
       "organization_files": 342,
       "common_relative_paths": 178,
       "identical_blobs": 120,
       "diverged_blobs": 58,
-      "personal_only_paths": 200,
+      "personal_only_paths": 205,
       "organization_only_paths": 164
     },
     "common_files": [
@@ -1247,6 +1259,10 @@
         "blob_sha": "1d773091ad19c15e8f9a12e07af2cfa9caa3403e"
       },
       {
+        "path": "docs/architecture/REPOSITORY-DIVERGENCE-REPORT.md",
+        "blob_sha": "a6c8543f3c103ab0453d1c1d45ac7d50378e58ec"
+      },
+      {
         "path": "docs/architecture/SIPA-11-MIRROR-CONTRACTS.md",
         "blob_sha": "0e355d0167ded181ead9c21bc466a69addeceeef"
       },
@@ -1269,6 +1285,10 @@
       {
         "path": "docs/architecture/SMF-01-TEST-MATRIX.md",
         "blob_sha": "9e04b9178c7ff146f4650ba8cdfbaa3a65d2295e"
+      },
+      {
+        "path": "docs/architecture/SOURCE-OF-TRUTH-MAP.md",
+        "blob_sha": "57155fd5011bb6efd4656f0c6d6669110a6b46f0"
       },
       {
         "path": "docs/architecture/WP-01-APPROVAL-EVIDENCE-ENGINE-V1.md",
@@ -1341,6 +1361,10 @@
       {
         "path": "docs/integrations/w03-frame9-host-bridge.md",
         "blob_sha": "cc15c8610b8161b2049f34ac528de166f680b121"
+      },
+      {
+        "path": "docs/integrations/w03-jackbot-event-integrity.md",
+        "blob_sha": "489d283e18d4c3a636abac786b6d331a61c60464"
       },
       {
         "path": "docs/integrations/w03-steel-aura-spectrum.md",
@@ -1704,7 +1728,7 @@
       },
       {
         "path": "packages/kratt-orchestrator/src/jackbot-event-store.mjs",
-        "blob_sha": "0392a7c4374d4cbeaed2bd10b8b8b8ec10376952"
+        "blob_sha": "c2686fa69b0ed67efea9a3e4f5c9fdd4544ab3b9"
       },
       {
         "path": "packages/kratt-orchestrator/src/jackbot-host-readiness.mjs",
@@ -1796,7 +1820,7 @@
       },
       {
         "path": "packages/kratt-orchestrator/test/jackbot-event-store.test.mjs",
-        "blob_sha": "c47521d11ab9feae144787d543477ac84252cc55"
+        "blob_sha": "322e8091ae6a2f695bc81242532db75b6e9de476"
       },
       {
         "path": "packages/kratt-orchestrator/test/jackbot-host-readiness.test.mjs",
@@ -1824,7 +1848,7 @@
       },
       {
         "path": "packages/kratt-orchestrator/test/jackbot-provider-host.test.mjs",
-        "blob_sha": "8f4eb9e35b3487b13cfd1072ab453f37525e88d0"
+        "blob_sha": "da7b53d84dc266bad17d6fada629d1b2d9ea874a"
       },
       {
         "path": "packages/kratt-orchestrator/test/jackbot-report-engine.test.mjs",
@@ -1887,6 +1911,10 @@
         "blob_sha": "e0b305005a95a6bb8e8e7a55bdae2b7d549adeab"
       },
       {
+        "path": "packages/kratt-orchestrator/test/source-of-truth-inventory.test.mjs",
+        "blob_sha": "7c383545dee37975cb55fd2a0ad195a266d6ebac"
+      },
+      {
         "path": "packages/kratt-orchestrator/test/steel-jackbot-transport.test.mjs",
         "blob_sha": "fd3b726079ab76277eae6a76ffb0c74778a94484"
       },
@@ -1933,6 +1961,10 @@
       {
         "path": "reports/SELF-REPAIR-RESULTS.md",
         "blob_sha": "518c35b253ae2305328a4a3bfad8b991b9398c70"
+      },
+      {
+        "path": "reports/source-of-truth-inventory.json",
+        "blob_sha": "dece53f871df92441541b4c6830a7f76ad18bb44"
       }
     ],
     "organization_only_files": [
@@ -2592,7 +2624,8 @@
         "path": "scripts/wave10-verify-runtime-observatory.mjs",
         "blob_sha": "b11c44785e4eed5d6b09684d5fc6bdc7e08b67ae"
       }
-    ]
+    ],
+    "note": "Post-merge refresh after PR #110 and #111; full recursive trees re-read."
   },
   "component_inventory": [
     {
@@ -2716,8 +2749,8 @@
       },
       {
         "number": 110,
-        "state": "OPEN",
-        "draft": true,
+        "state": "CLOSED",
+        "draft": false,
         "head": "b4e5f450fb7a747743b1231c08ce55c380a9416a",
         "branch": "feat/w03-jackbot-event-integrity-reconciled-2026-12-08",
         "next_action": "Independent review; do not merge automatically.",
@@ -2727,7 +2760,10 @@
           "hardening": 47981408641,
           "governed_inference_durability": 47981408952,
           "all": "SUCCESS"
-        }
+        },
+        "merged": true,
+        "merged_at": "2026-12-08T12:37:47Z",
+        "merge_commit_sha": "d5d6a6a2498f66b6d447c47c33d76e7096c6c6db"
       }
     ],
     "gitlab": {
@@ -2790,6 +2826,17 @@
           }
         }
       ]
+    },
+    "current_personal_main": {
+      "branch": "main",
+      "sha": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
+      "push_ci": {
+        "run_id": 48061758894,
+        "conclusion": "success",
+        "jobs": [
+          "typecheck + build (22.x)"
+        ]
+      }
     }
   },
   "host_composition": {
