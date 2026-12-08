@@ -83,3 +83,43 @@ test('proxy, accessor and unmodeled proof data never reach the verifier', async 
     assert.equal((await verify({ ...input, candidate })).code, 'OUTCOME_PROOF_INVALID');
   }
 });
+
+test('durable adapter verifies an independently signed card after restart, not lookalike evidence', async t => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { generateKeyPairSync, sign } = await import('node:crypto');
+  const { DurableEvidenceRepository } = await import('../../kratt-runtime/src/durable-evidence.mjs');
+  const { createDurableOutboxEvidenceAdapter, OUTBOX_ATTESTATION_SCHEMA } =
+    await import('../../kratt-runtime/src/durable-outbox-evidence-adapter.mjs');
+  const dir = await mkdtemp(join(tmpdir(), 'kratt-outcome-evidence-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'ledger.jsonl');
+  const input = fixture();
+  const rootId = 'mission:one', branchId = 'verified:branch', verifierId = 'independent:fixture';
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519'); // ephemeral fixture, never persisted
+  const digest = computeEvidenceCardDigest({
+    schemaVersion: OUTBOX_ATTESTATION_SCHEMA, rootId, branchId, verifierId,
+    evidenceId: input.candidate.evidenceId, bindingDigest: input.candidate.bindingDigest,
+  });
+  const signature = sign(null, Buffer.from(digest, 'utf8'), privateKey).toString('hex');
+  const writer = new DurableEvidenceRepository({ path });
+  const card = await writer.append({
+    rootId, branchId, eventId: input.candidate.evidenceId,
+    eventType: 'outbox.outcome.verified', actorId: verifierId, subject: input.task.task_id,
+    occurredAt: '2026-12-07T12:00:01Z', decision: 'VERIFIED', sourceRef: null,
+    artifactDigest: input.expected.responseDigest, metadata: { bindingDigest: input.candidate.bindingDigest, signature },
+  });
+  assert.equal(card.ok, true, card.reason);
+  input.candidate.evidenceDigest = card.card.contentDigest;
+  const repository = new DurableEvidenceRepository({ path });
+  const verify = key => createVerifiedOutboxOutcomeVerifier({
+    verifyEvidence: createDurableOutboxEvidenceAdapter({ repository, verifierId, trustedKey: key, rootId, branchId }),
+  });
+  assert.equal((await verify(publicKey)(input)).ok, true);
+  assert.equal((await verify(generateKeyPairSync('ed25519').publicKey)(input)).code, 'OUTCOME_EVIDENCE_UNVERIFIED');
+  assert.equal((await verify(publicKey)({ ...input, candidate: { ...input.candidate, evidenceDigest: sha('0') } })).code,
+    'OUTCOME_EVIDENCE_UNVERIFIED');
+  assert.equal((await verify(publicKey)({ ...input, candidate: { ...input.candidate, evidenceId: 'evidence:missing' } })).code,
+    'OUTCOME_EVIDENCE_UNVERIFIED');
+});
