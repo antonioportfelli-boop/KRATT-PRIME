@@ -1,0 +1,9 @@
+# JACKBOT provider replay: pin the delivery envelope
+
+A fresh provider GET can return a different collection digest and per-read evidence reference for the same normalized row. Keep those reads in their existing evidence pipeline. Replaying a delivery sends the first acknowledged envelope under the same binding and event ID; it does not replace that envelope or assert equivalence of the provider responses.
+
+The host-owned runtime journal receives one append-only metadata pin before recording the first attempt or publishing, using a binding/event key derived from the structured pair. Recovery validates the pin and its storage key. A duplicate acknowledgement without a persisted matching pin cannot publish. On re-observation, connection, source, event type, correlation and occurrence time must match. The existing receipt verifier still runs and must verify the actual pinned envelope. No runtime snapshot schema is changed, and no new database, retention deletion, write-capable transport or provider is enabled.
+
+This closes the fresh **re-observed row** case. Previously attempted but unpinned rows fail closed and must be reconciled; the runtime does not backfill them from a new response. This slice does not scan or drain pins for rows no longer returned by the provider. Expect growth in the existing append-only journal; use its archive procedures, not auto-delete. The single active owner and at-least-once sink contract remain. Require staging proof before activation and never claim distributed exactly-once delivery.
+
+The combined candidate also checks duplicate acknowledgements of runtime-state revisions against the persisted snapshot before advancing in-memory state. Route canonical provider events through one active binding per source and event type until overlapping-binding ownership is explicitly resolved.
