@@ -29,7 +29,7 @@ test('neither divergent KRATT PRIME repository is silently promoted', () => {
   for (const repository of inventory.repositories) {
     assert.equal(repository.default_branch, 'main');
     assert.match(repository.observed_head, /^[a-f0-9]{40}$/);
-    assert.equal(repository.classification, 'UNVERIFIED'.includes(repository.classification) ? 'UNVERIFIED' : repository.classification);
+    assert.ok(allowedClassifications.has(repository.classification), repository.full_name);
     assert.ok(repository.file_count > 0);
   }
 });
