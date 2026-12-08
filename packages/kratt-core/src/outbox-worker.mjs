@@ -126,16 +126,21 @@ export function createOutboxWorker({
           taskId: item.payload?.task?.task_id ?? item.payload?.task_id,
           outcome
         });
-        const reason = valid
+        // A lost commit acknowledgement can leave the adapter uncertain after an atomic
+        // completion. Only a bound durable success receipt can correct that observation.
+        const alreadyCompleted = finished.ok && finished.recorded_status === "COMPLETED" &&
+          DURABLE_RECEIPT.test(finished.durable_receipt ?? "");
+        const completed = alreadyCompleted || outcomeStatus === "COMPLETED";
+        const reason = alreadyCompleted ? "PROVIDER_RESULT_COMPLETED" : valid
           ? (failureCode ?? (result.status === "completed" ? "PROVIDER_RESULT_COMPLETED" : "PROVIDER_RESULT_ACCEPTED"))
           : "INVALID_PROVIDER_RESULT";
-        observe(duration, outcomeStatus === "COMPLETED" ? "completed" : "failed", reason);
+        observe(duration, completed ? "completed" : "failed", reason);
 
         if (!finished.ok) {
           emit("worker.lease_failed", item, "failed", "OUTBOX_LEASE_LOST", duration);
           emit("lease.fenced", item, "failed", "OUTBOX_LEASE_LOST", duration);
           results.push({ outbox_id: item.outbox_id, status: "LEASE_LOST" });
-        } else if (outcomeStatus === "COMPLETED") {
+        } else if (completed) {
           if (DURABLE_RECEIPT.test(finished.durable_receipt ?? "")) {
             emit("dispatch.completed", item, "completed", reason, duration, finished.durable_receipt);
             results.push({ outbox_id: item.outbox_id, status: "RECORDED" });

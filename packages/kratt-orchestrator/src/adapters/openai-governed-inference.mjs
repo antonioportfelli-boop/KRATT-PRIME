@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { validateTaskEnvelope } from "../../../kratt-core/src/contracts.mjs";
 import { canonicalTaskDigest } from "../../../kratt-core/src/policy.mjs";
 import { prepareOpenAIResponsesRequest, parseOpenAIResponsesResult, OPENAI_RESPONSES_SPEC } from "./openai-responses-contract.mjs";
@@ -56,7 +57,7 @@ export function createGovernedOpenAIInferenceAdapter(options = {}) {
 
   async function dispatch({payload, idempotencyKey, execution} = {}) {
     if (!enabled) return fail("OPENAI_INFERENCE_DISABLED");
-    let binding, reservationId, claimed = false, claimAttempted = false;
+    let binding, reservationId, claimAttempted = false, providerRequestId = null;
     try {
       const checked = validateTaskEnvelope(payload?.task);
       if (!checked.ok) return fail("OPENAI_TASK_INVALID");
@@ -93,7 +94,18 @@ export function createGovernedOpenAIInferenceAdapter(options = {}) {
           authorization.taskDigest !== taskDigest || authorization.principalRef !== principalRef ||
           !validId(authorization.accountRef) || !validId(authorization.authorizationRef))
         return fail("OPENAI_ADMISSION_DENIED");
-      binding = Object.freeze({...binding, accountRef:authorization.accountRef, authorizationRef:authorization.authorizationRef});
+      if (!Number.isSafeInteger(authorization.inputTokenCeiling) || authorization.inputTokenCeiling < 1)
+        return fail("OPENAI_ADMISSION_DENIED");
+      binding = Object.freeze({...binding, accountRef:authorization.accountRef, authorizationRef:authorization.authorizationRef,
+        inputTokenCeiling:authorization.inputTokenCeiling, clientRequestId:randomUUID()});
+      let key;
+      try {
+        key = await ports.resolveCredential(Object.freeze({principalRef, accountRef:binding.accountRef,
+          provider:"openai", authorizationRef:binding.authorizationRef}));
+      } catch { return fail("OPENAI_CREDENTIAL_UNAVAILABLE"); }
+      if (typeof key !== "string" || key.length < 16 || key.length > 1024 || !/^[\x21-\x7e]+$/.test(key))
+        return fail("OPENAI_CREDENTIAL_UNAVAILABLE");
+      if (await ports.verifyOutboxIntent(intent) !== true) return fail("OPENAI_LEASE_LOST_PRE_CLAIM");
       // This call is the durable point of no return. Even uncertain commit must
       // not be retried by this adapter. Port must validate active lease and approval.
       // Crossing this call is a point of uncertainty: a durable transaction may
@@ -105,22 +117,20 @@ export function createGovernedOpenAIInferenceAdapter(options = {}) {
         return fail("OPENAI_RESERVATION_OR_REPLAY_DENIED");
       if (claim?.status !== "CLAIMED")
         throw new Error("RESERVATION_OUTCOME_UNCERTAIN");
-      claimed = true;
-      reservationId = claim.reservationId;
-      if (claim.idempotencyKey !== idempotencyKey ||
-          claim.requestDigest !== binding.requestDigest || !validId(reservationId))
+      if (claim.idempotencyKey !== idempotencyKey || claim.clientRequestId !== binding.clientRequestId ||
+          claim.requestDigest !== binding.requestDigest || !validId(claim.reservationId))
         throw new Error("RESERVATION_BINDING_UNCERTAIN");
+      reservationId = claim.reservationId;
       binding = Object.freeze({...binding, reservationId});
-      const key = await ports.resolveCredential(Object.freeze({principalRef, accountRef:binding.accountRef,
-        provider:"openai", authorizationRef:binding.authorizationRef, reservationId}));
-      if (typeof key !== "string" || key.length < 16 || key.length > 1024 || !/^[\x21-\x7e]+$/.test(key))
-        throw new Error("CREDENTIAL");
       if (await ports.verifyOutboxIntent(intent) !== true) throw new Error("LEASE");
       const signal = AbortSignal.timeout(timeoutMs);
       // One network attempt, fixed endpoint, no redirects and no tools.
       const response = await fetchImpl(endpoint, {method:"POST", redirect:"error", signal,
-        headers:{"Authorization":"Bearer " + key, "Content-Type":"application/json", "Accept":"application/json"},
+        headers:{"Authorization":"Bearer " + key, "Content-Type":"application/json", "Accept":"application/json",
+          "X-Client-Request-Id":binding.clientRequestId},
         body:request.body});
+      const traceId = response.headers?.get("x-request-id");
+      if (validId(traceId)) providerRequestId = traceId;
       if (!response.ok) {
         void response.body?.cancel().catch(() => {});
         throw new Error("HTTP");
@@ -129,8 +139,8 @@ export function createGovernedOpenAIInferenceAdapter(options = {}) {
         {expectedModel:binding.model,maxOutputTokens:binding.maxOutputTokens});
       if (signal.aborted || await ports.verifyOutboxIntent(intent) !== true) throw new Error("LEASE");
       // The durable host must store output separately and verify evidence before returning.
-      const receipt = await ports.commitVerifiedOutcome(Object.freeze({binding, result}));
-      if (receipt?.status !== "VERIFIED" || receipt.requestDigest !== binding.requestDigest ||
+      const receipt = await ports.commitVerifiedOutcome(Object.freeze({binding, result, providerRequestId}));
+      if (receipt?.status !== "VERIFIED" || receipt.clientRequestId !== binding.clientRequestId || receipt.requestDigest !== binding.requestDigest ||
           receipt.responseDigest !== result.responseDigest || receipt.reservationId !== reservationId ||
           !DIGEST.test(receipt.receiptDigest ?? "")) throw new Error("EVIDENCE");
       return Object.freeze({status:"completed", provider_reference:result.responseId, result_digest:receipt.receiptDigest});
@@ -139,7 +149,7 @@ export function createGovernedOpenAIInferenceAdapter(options = {}) {
         try {
           await ports.markUncertain(Object.freeze({
             binding, reservationId: reservationId ?? null,
-            claimState: claimed ? "CLAIMED" : "UNKNOWN",
+            claimState: reservationId ? "CLAIMED" : "UNKNOWN", providerRequestId,
             idempotencyKey: binding?.idempotencyKey ?? idempotencyKey ?? null,
             code:"OPENAI_RECONCILIATION_REQUIRED",
           }));

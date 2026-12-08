@@ -22,13 +22,13 @@ function host(overrides={}) {
   verifyOutboxIntent:async()=>{trace.push("lease");return true;},
   loadInput:async()=>input,
   authorizeInference:async b=>({decision:"ALLOW",requestDigest:b.requestDigest,taskDigest:b.taskDigest,
-    principalRef:b.principalRef,accountRef:"account",authorizationRef:"authorization"}),
+    principalRef:b.principalRef,inputTokenCeiling:32,accountRef:"account",authorizationRef:"authorization"}),
   reserveAndClaim:async b=>{trace.push("reserve");if(claimed)return {status:"REPLAY"};claimed=true;
-    return {status:"CLAIMED",idempotencyKey:b.idempotencyKey,requestDigest:b.requestDigest,reservationId:"reservation"};},
+    return {status:"CLAIMED",clientRequestId:b.clientRequestId,idempotencyKey:b.idempotencyKey,requestDigest:b.requestDigest,reservationId:"reservation"};},
   resolveCredential:async()=>{trace.push("credential");return "mock-key-not-real-123";},
   fetchImpl:async(url,init)=>{trace.push("fetch");assert.equal(url,"https://api.openai.com/v1/responses");
     assert.equal(init.redirect,"error");assert.equal(init.method,"POST");assert.equal(init.body,request.body);return response();},
-  commitVerifiedOutcome:async({binding,result})=>{trace.push("commit");return {status:"VERIFIED",requestDigest:binding.requestDigest,
+  commitVerifiedOutcome:async({binding,result})=>{trace.push("commit");return {status:"VERIFIED",clientRequestId:binding.clientRequestId,requestDigest:binding.requestDigest,
     responseDigest:result.responseDigest,reservationId:binding.reservationId,receiptDigest:"sha256:"+"a".repeat(64)};},
   markUncertain:async()=>{trace.push("uncertain");},...overrides};
  return {trace,adapter:createGovernedOpenAIInferenceAdapter(options)};
@@ -39,7 +39,7 @@ test("disabled by default and incomplete host composition denied",async()=>{
 });
 test("authorized one-attempt transport returns only verified receipt",async()=>{
  const {trace,adapter}=host(); const result=await adapter.dispatch(dispatchInput);
- assert.equal(result.status,"completed"); assert.deepEqual(trace,["lease","reserve","credential","lease","fetch","lease","commit"]);
+ assert.equal(result.status,"completed"); assert.deepEqual(trace,["lease","credential","lease","reserve","lease","fetch","lease","commit"]);
  assert.equal(Object.hasOwn(result,"outputText"),false);
  assert.equal((await adapter.dispatch(dispatchInput)).code,"OPENAI_RESERVATION_OR_REPLAY_DENIED");
  assert.equal(trace.filter(x=>x==="fetch").length,1);
@@ -52,13 +52,13 @@ test("wrong principal, input digest or lease never reserves",async()=>{
  assert.equal((await denied.adapter.dispatch(dispatchInput)).code,"OPENAI_INTENT_DENIED");
  assert.deepEqual(denied.trace,[]);
 });
-test("policy and budget denial never resolve a key or fetch",async()=>{
+test("policy denial prevents credential resolution and budget denial prevents dispatch",async()=>{
  const denied=host({authorizeInference:async()=>({decision:"DENY"})});
  assert.equal((await denied.adapter.dispatch(dispatchInput)).code,"OPENAI_ADMISSION_DENIED");
  assert.deepEqual(denied.trace,["lease"]);
  const budget=host({reserveAndClaim:async()=>({status:"DENIED"})});
  assert.equal((await budget.adapter.dispatch(dispatchInput)).code,"OPENAI_RESERVATION_OR_REPLAY_DENIED");
- assert.deepEqual(budget.trace,["lease"]);
+ assert.deepEqual(budget.trace,["lease","credential","lease"]);
 });
 test("ambiguous network error holds permanent claim and no second POST",async()=>{
  let calls=0; const {trace,adapter}=host({fetchImpl:async()=>{calls++;throw new Error("secret upstream error");}});
@@ -75,7 +75,7 @@ test("lost reservation response is treated as uncertain and cannot trigger a sec
  }});
  assert.deepEqual(await adapter.dispatch(dispatchInput),{status:"failed",code:"OPENAI_RECONCILIATION_REQUIRED"});
  assert.ok(trace.includes("uncertain"));
- assert.ok(!trace.includes("credential"));
+ assert.ok(trace.includes("credential"));
  assert.ok(!trace.includes("fetch"));
  assert.equal((await adapter.dispatch(dispatchInput)).code,"OPENAI_RESERVATION_OR_REPLAY_DENIED");
  assert.equal(reservationCalls,2);
@@ -85,7 +85,7 @@ test("malformed claimed reservation is reconciled, not classified as a safe deni
  const {trace,adapter}=host({reserveAndClaim:async()=>({status:"CLAIMED",idempotencyKey:"wrong"})});
  assert.deepEqual(await adapter.dispatch(dispatchInput),{status:"failed",code:"OPENAI_RECONCILIATION_REQUIRED"});
  assert.ok(trace.includes("uncertain"));
- assert.ok(!trace.includes("credential"));
+ assert.ok(trace.includes("credential"));
  assert.ok(!trace.includes("fetch"));
 });
 test("evidence failure is not completion; oversized body is blocked",async()=>{
@@ -99,4 +99,28 @@ test("concurrent delivery admits only one claim",async()=>{
  const {trace,adapter}=host();const results=await Promise.all([adapter.dispatch(dispatchInput),adapter.dispatch(dispatchInput)]);
  assert.equal(results.filter(x=>x.status==="completed").length,1);
  assert.equal(trace.filter(x=>x==="fetch").length,1);
+});
+test("a mismatched claim trace never reaches transport or uses a foreign reservation in reconciliation",async()=>{
+ let observed;
+ const {trace,adapter}=host({reserveAndClaim:async b=>({status:"CLAIMED",clientRequestId:"wrong",reservationId:"foreign",
+   requestDigest:b.requestDigest,idempotencyKey:b.idempotencyKey}),markUncertain:async event=>{observed=event;}});
+ assert.equal((await adapter.dispatch(dispatchInput)).code,"OPENAI_RECONCILIATION_REQUIRED");
+ assert.equal(observed.reservationId,null);
+ assert.equal(observed.claimState,"UNKNOWN");
+ assert.match(observed.binding.clientRequestId,/^[0-9a-f-]{36}$/);
+ assert.ok(!trace.includes("fetch"));
+});
+
+test("HTTP failure carries only a bounded provider trace into reconciliation",async()=>{
+ for(const [value,expected] of [["req_123","req_123"],["x".repeat(256),null]]) {
+   let event,clientId;
+   const {adapter}=host({fetchImpl:async(_url,init)=>{
+     clientId=init.headers["X-Client-Request-Id"];
+     return new Response("untrusted upstream body",{status:503,headers:{"x-request-id":value}});
+   },markUncertain:async entry=>{event=entry;}});
+   assert.equal((await adapter.dispatch(dispatchInput)).code,"OPENAI_RECONCILIATION_REQUIRED");
+   assert.equal(event.providerRequestId,expected);
+   assert.equal(event.binding.clientRequestId,clientId);
+   assert.ok(!JSON.stringify(event).includes("upstream body"));
+ }
 });
