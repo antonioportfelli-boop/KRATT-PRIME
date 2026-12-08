@@ -1,0 +1,2937 @@
+{
+  "schema_version": "3xtrinity.source-of-truth-inventory.v1",
+  "observed_at": "2026-12-08",
+  "policy": {
+    "permanent_canonical_repository": null,
+    "decision": "NOT_DECLARED",
+    "note": "The personal and organization repositories have divergent Git histories and overlapping but non-identical source trees. Repository size or commit count is not a promotion criterion. Do not mirror, overwrite or migrate history without a separately reviewed ADR."
+  },
+  "repositories": [
+    {
+      "id": "kratt-prime-personal",
+      "owner": "antonioportfelli-boop",
+      "name": "KRATT-PRIME",
+      "full_name": "antonioportfelli-boop/KRATT-PRIME",
+      "default_branch": "main",
+      "observed_head": "3101cd6e5dea975f97659955afc4389ee5011c91",
+      "tree_entries": 434,
+      "file_count": 378,
+      "role_statement": "README describes this repository as the KRATT PRIME engineering workspace, with core/runtime/orchestrator and a separate console; it also explicitly records the divergent personal/organization history.",
+      "classification": "UNVERIFIED",
+      "status": "READ_VERIFIED",
+      "write_evidence": {
+        "isolated_branch_write_verified": true,
+        "branch": "feat/w03-jackbot-event-integrity-reconciled-2026-12-08",
+        "commit": "b4e5f450fb7a747743b1231c08ce55c380a9416a",
+        "draft_pr": 110
+      },
+      "limitations": [
+        "No permanent canonical promotion decision.",
+        "Main was not modified by this work.",
+        "No production release or authenticated external product connection implied."
+      ]
+    },
+    {
+      "id": "kratt-prime-organization",
+      "owner": "3XTRINITY-CORPORATION-AND-SOFTWARE",
+      "name": "KRATT-PRIME",
+      "full_name": "3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME",
+      "default_branch": "main",
+      "observed_head": "e0f1510e4aec2c2437404b7c88030a189fb5a340",
+      "tree_entries": 399,
+      "file_count": 342,
+      "role_statement": "README identifies the repository primarily as the AURA visualizer program with an additive KRATT runtime boundary; it also contains substantive KRATT Core modules.",
+      "classification": "PRODUCT_SHELL",
+      "status": "READ_VERIFIED",
+      "write_evidence": {
+        "isolated_branch_write_verified": false
+      },
+      "limitations": [
+        "Separate history; not a mirror of the personal repository.",
+        "Contains overlapping KRATT Core paths with non-identical implementations.",
+        "No promotion or merge was performed."
+      ]
+    }
+  ],
+  "repository_comparison": {
+    "totals": {
+      "personal_files": 378,
+      "organization_files": 342,
+      "common_relative_paths": 178,
+      "identical_blobs": 120,
+      "diverged_blobs": 58,
+      "personal_only_paths": 200,
+      "organization_only_paths": 164
+    },
+    "common_files": [
+      {
+        "path": ".dockerignore",
+        "personal_blob_sha": "c88ad45567be6e0f53252d9fb4e2d2210e52e835",
+        "organization_blob_sha": "c88ad45567be6e0f53252d9fb4e2d2210e52e835",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": ".env.wave8.example",
+        "personal_blob_sha": "35b78cb6ed12a3d5d5e71e4476782e7c8d572a17",
+        "organization_blob_sha": "cf8d8c8e78f6616584e7cda2d7b398869db883f2",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": ".github/workflows/ci.yml",
+        "personal_blob_sha": "d7268b29657c3ad85170e69105b247236b92d442",
+        "organization_blob_sha": "79578b04a377f8964d6a26c242d121b689335447",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": ".github/workflows/goliath-kernel.yml",
+        "personal_blob_sha": "4e944e25f712659e0a05c23914d09c01d5f21a1a",
+        "organization_blob_sha": "eada5dd0d9e44e4608bfbfc5ae614e37b11bfa55",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": ".github/workflows/kratt-core-tests.yml",
+        "personal_blob_sha": "610244ed743cd53241e2d5337365782280f58936",
+        "organization_blob_sha": "31f00d2a406d451a6ab1d1bb5105757a8ab8a559",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": ".github/workflows/kratt-prime-5x-runtime-v3.yml",
+        "personal_blob_sha": "d5636aa04ad346ac32540dfbaed1951391756191",
+        "organization_blob_sha": "1206ce6b37e5b310e1cdc3850c8f4c5fcf79ca3d",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": ".github/workflows/linux-operations-tests.yml",
+        "personal_blob_sha": "a6cc93267d8ebd214d4df6739f58944966927370",
+        "organization_blob_sha": "1f84aa90ce326982a9b117cb0e75f9533b3fae60",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": ".gitignore",
+        "personal_blob_sha": "f92a38d6a453977d685cf78412acdf332c00adcc",
+        "organization_blob_sha": "28f80fa0d63370284ec8955c4c8ce1a7e1c024a3",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": ".nvmrc",
+        "personal_blob_sha": "2bd5a0a98a36cc08ada88b804d3be047e6aa5b8a",
+        "organization_blob_sha": "2bd5a0a98a36cc08ada88b804d3be047e6aa5b8a",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "Dockerfile.wave8-staging",
+        "personal_blob_sha": "21e928c8995e13a3eb3835664c891059026049d9",
+        "organization_blob_sha": "21e928c8995e13a3eb3835664c891059026049d9",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "LICENSE",
+        "personal_blob_sha": "b74423f1445ac508a25ee2f9e07f810bf39ea3ee",
+        "organization_blob_sha": "b74423f1445ac508a25ee2f9e07f810bf39ea3ee",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "README.md",
+        "personal_blob_sha": "4ed1b45cf78e8bdede41dc28e1e908f9b7dc0d44",
+        "organization_blob_sha": "0580d907b328d65d0e2cc8112561cdfa3be35281",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/AUTHORIZED-DISPATCH.md",
+        "personal_blob_sha": "ca3a8514f90712e28f7609e3e4130b6fb66281eb",
+        "organization_blob_sha": "ca3a8514f90712e28f7609e3e4130b6fb66281eb",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/INTEGRATION-GOVERNANCE.md",
+        "personal_blob_sha": "2987a05742293faf517e83a992b2b6740bbd3753",
+        "organization_blob_sha": "a54340758627fe3939bba18a1288f59ab64b7a9e",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/INTEGRATION-ROADMAP-2026-10-31.md",
+        "personal_blob_sha": "06d40754362990530f5115850e10e6882fcb654a",
+        "organization_blob_sha": "06d40754362990530f5115850e10e6882fcb654a",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/MASTER-DEVELOPMENT-ROADMAP-v3.md",
+        "personal_blob_sha": "e08dee75c7669f8a5da250fa5cc1025eafa96566",
+        "organization_blob_sha": "e08dee75c7669f8a5da250fa5cc1025eafa96566",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/MOTLEMINe-v1.md",
+        "personal_blob_sha": "e9f16e70dd47630073b1afc835c27da0e8e0484b",
+        "organization_blob_sha": "e9f16e70dd47630073b1afc835c27da0e8e0484b",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/POSTGRES-OUTBOX-RUNTIME.md",
+        "personal_blob_sha": "668993e6ad0da7138db40ac98348a21e0122b42f",
+        "organization_blob_sha": "668993e6ad0da7138db40ac98348a21e0122b42f",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/SQLITE-COMMAND-STORE.md",
+        "personal_blob_sha": "5a36ea9e1a99d1c2f0f6f5e51f6e3a72f640d105",
+        "organization_blob_sha": "5a36ea9e1a99d1c2f0f6f5e51f6e3a72f640d105",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/THREAT-MODEL.md",
+        "personal_blob_sha": "591b3e2431f4b8b870f182b4cbd70c27b8c95ee6",
+        "organization_blob_sha": "591b3e2431f4b8b870f182b4cbd70c27b8c95ee6",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/WAVE5-ASYNC-TRUSTED-RUNTIME.md",
+        "personal_blob_sha": "eb2518f1251ade0beba1ded185aa97d0f19cf7be",
+        "organization_blob_sha": "eb2518f1251ade0beba1ded185aa97d0f19cf7be",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/WAVE6-COMPETITIVE-INTELLIGENCE.md",
+        "personal_blob_sha": "78ba8887959ffa01c0c66a1a317a41987ae6f7c3",
+        "organization_blob_sha": "78ba8887959ffa01c0c66a1a317a41987ae6f7c3",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/WAVE7-TELEGRAM-COMPETITIVE-INGESTION.md",
+        "personal_blob_sha": "d1e9af57db04d1d8b2530aaaa7c47c94e2cb31c3",
+        "organization_blob_sha": "d1e9af57db04d1d8b2530aaaa7c47c94e2cb31c3",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/WAVE8-LIVE-STAGING-RUNBOOK.md",
+        "personal_blob_sha": "b752426df9a78c7337e57b5aa7b99a153706148c",
+        "organization_blob_sha": "557ef3919deba04e110d8bfd2c713f310a0f70f3",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/WAVE8-STAGING-RUNTIME.md",
+        "personal_blob_sha": "ea9bb08c3bc5c228c6d259605c1635aad709d72d",
+        "organization_blob_sha": "ea9bb08c3bc5c228c6d259605c1635aad709d72d",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/WP-01-AUTHORIZATION-HARDENING.md",
+        "personal_blob_sha": "9f119380724a21fc05c55c0c9d3a35b9832a658c",
+        "organization_blob_sha": "51960aeb0e232321d21c3cfb74b395e5c468d433",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/agents/AGENT-RUNTIME.md",
+        "personal_blob_sha": "c9fe04a87e0b929541e1b98098f372d495b86962",
+        "organization_blob_sha": "c9fe04a87e0b929541e1b98098f372d495b86962",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/architecture/KRATT-CONSTRUCTION-PROTOCOL-V1.md",
+        "personal_blob_sha": "1338b1b6e1ff6881c9fe436b1783a67e3b9126db",
+        "organization_blob_sha": "3e3ccc7231887ef96d1582aca4d7afe40281611a",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/architecture/SOURCE-OF-TRUTH.md",
+        "personal_blob_sha": "9747b5d0af7fd94b6b9271d3fc73edb362b44dae",
+        "organization_blob_sha": "762802b9045df9e99faab79ef0bdd5b7da6d9dc0",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/architecture/SYSTEM-ARCHITECTURE.md",
+        "personal_blob_sha": "44e2cac6922cb4af5dfa3fb2b9ac6fb93ce5eff3",
+        "organization_blob_sha": "c6e77089055c44f58758fb84203e295e53b62eed",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/design/industrial-night-ui-spec.md",
+        "personal_blob_sha": "e35e6de4f18578437980b0a1c67e8ec635268f01",
+        "organization_blob_sha": "e35e6de4f18578437980b0a1c67e8ec635268f01",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/engineering/2026-11-05-build-roadmap.md",
+        "personal_blob_sha": "690f969e2b6d8ada83faf59baeab23e9053b20f0",
+        "organization_blob_sha": "690f969e2b6d8ada83faf59baeab23e9053b20f0",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/engineering/2026-11-05-source-reconciliation.md",
+        "personal_blob_sha": "ab7a76f86002bf92cf266d6041f1e4e44747e761",
+        "organization_blob_sha": "ab7a76f86002bf92cf266d6041f1e4e44747e761",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/engineering/CI-STATUS.md",
+        "personal_blob_sha": "713bf14e9cb0418abffa4ac0e515fa980132993f",
+        "organization_blob_sha": "713bf14e9cb0418abffa4ac0e515fa980132993f",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/engineering/REPOSITORY-SOURCE-OF-TRUTH-AUDIT-2026-11-07.md",
+        "personal_blob_sha": "e2574d7b014075f72f7072801d3fa0dc0d66ab63",
+        "organization_blob_sha": "e2574d7b014075f72f7072801d3fa0dc0d66ab63",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/engineering/TEST-STRATEGY.md",
+        "personal_blob_sha": "e9dcf2155df602d1727a27c6b6803705ab7d13f7",
+        "organization_blob_sha": "e9dcf2155df602d1727a27c6b6803705ab7d13f7",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/hardware-runtime-validation.md",
+        "personal_blob_sha": "332172c44fb9bb9f2a0b45592efe374975d60f54",
+        "organization_blob_sha": "f301a8334c615e15d269d11e4e1d2a2167c541f9",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/integrations/PLUGIN-CONTRACTS.md",
+        "personal_blob_sha": "ea742948996dbdf00afae788c3a4afcda11440b8",
+        "organization_blob_sha": "ea742948996dbdf00afae788c3a4afcda11440b8",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/integrations/TELEGRAM-ADAPTER.md",
+        "personal_blob_sha": "7f28e7b4f59c2eeafe94b6f0c7874f318affae32",
+        "organization_blob_sha": "7f28e7b4f59c2eeafe94b6f0c7874f318affae32",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/memory/MEMORY-ARCHITECTURE.md",
+        "personal_blob_sha": "5ac488a9c3a98fd53c8018e3af9136284ae245b5",
+        "organization_blob_sha": "5ac488a9c3a98fd53c8018e3af9136284ae245b5",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/reference-screenshots/README.md",
+        "personal_blob_sha": "8d6fd4f0c6834b6e74489cf626d76a82794d19e6",
+        "organization_blob_sha": "8d6fd4f0c6834b6e74489cf626d76a82794d19e6",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/reference-screenshots/demo-bars.png",
+        "personal_blob_sha": "0fb8b425e8fb5ffe9c950cf26b36384d8e368580",
+        "organization_blob_sha": "0fb8b425e8fb5ffe9c950cf26b36384d8e368580",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/reference-screenshots/demo-bloom.png",
+        "personal_blob_sha": "af27f7f6ccecad3c902f0ba9eb090edf605f7aa9",
+        "organization_blob_sha": "af27f7f6ccecad3c902f0ba9eb090edf605f7aa9",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/reference-screenshots/demo-ember.png",
+        "personal_blob_sha": "3673ef83d409ee1099c82706d3e10cb5a267baa1",
+        "organization_blob_sha": "3673ef83d409ee1099c82706d3e10cb5a267baa1",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/reference-screenshots/demo-ring.png",
+        "personal_blob_sha": "842c17940bc20e47393b8c032e7fbafe26b29781",
+        "organization_blob_sha": "842c17940bc20e47393b8c032e7fbafe26b29781",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/reference-screenshots/demo-wave.png",
+        "personal_blob_sha": "8ada73486133dc251087436c8fa039a2e3877d51",
+        "organization_blob_sha": "8ada73486133dc251087436c8fa039a2e3877d51",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/runtime/5X-RUNTIME-RESEARCH-DECISIONS.md",
+        "personal_blob_sha": "6a4d5354b195d36f51e4860b3a6a4ae53f6d6e46",
+        "organization_blob_sha": "16dd99f432ed56fa0e5885e4b94b4ba78843601e",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/runtime/HARDWARE-AWARE-RUNTIME-V0.2.0.md",
+        "personal_blob_sha": "8f3e8149bf12e646845791ed5e049d307f803d12",
+        "organization_blob_sha": "8f3e8149bf12e646845791ed5e049d307f803d12",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/runtime/KRATT-PRIME-5X-RUNTIME-V3.md",
+        "personal_blob_sha": "574eecb51250320434cc8a95311603f4c3882a05",
+        "organization_blob_sha": "f2421a518984ffd4f401f472f01345af70772012",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "docs/runtime/LINUX-OPERATIONS-INTELLIGENCE.md",
+        "personal_blob_sha": "0d5cdbb33d15422daa7157e28fd1d62c5b1d3d5d",
+        "organization_blob_sha": "0d5cdbb33d15422daa7157e28fd1d62c5b1d3d5d",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/runtime/README.md",
+        "personal_blob_sha": "9dcc6a1b0cc6fbe2c52acb2b9322353139871009",
+        "organization_blob_sha": "9dcc6a1b0cc6fbe2c52acb2b9322353139871009",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/runtime/WORKER-LEASES-FENCING-V1.md",
+        "personal_blob_sha": "3176d84e158f3b5e1d67220c01170eea3fd16d7e",
+        "organization_blob_sha": "3176d84e158f3b5e1d67220c01170eea3fd16d7e",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/security/AUTHORIZATION-MODEL.md",
+        "personal_blob_sha": "ff0885e3b2c94d49cedcd3fd98cd00347e39d99a",
+        "organization_blob_sha": "ff0885e3b2c94d49cedcd3fd98cd00347e39d99a",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/security/KEY-MANAGEMENT.md",
+        "personal_blob_sha": "cfbb82bad62d1ff626ba3bf26cfdb30553287195",
+        "organization_blob_sha": "cfbb82bad62d1ff626ba3bf26cfdb30553287195",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/security/THREAT-MODEL.md",
+        "personal_blob_sha": "d183f9fec82df9543e478de39da5b7f43fa6f27b",
+        "organization_blob_sha": "d183f9fec82df9543e478de39da5b7f43fa6f27b",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "docs/storage/DURABLE-EVIDENCE-PROJECTION-V1.md",
+        "personal_blob_sha": "da1f8fd8a5e6c1c64a815b640f5ccf7af901328b",
+        "organization_blob_sha": "da1f8fd8a5e6c1c64a815b640f5ccf7af901328b",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "index.html",
+        "personal_blob_sha": "bb471ab22ae872bc0a705bb7b6dcf9c80e8a8e42",
+        "organization_blob_sha": "bb471ab22ae872bc0a705bb7b6dcf9c80e8a8e42",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "package-lock.json",
+        "personal_blob_sha": "f91703ba43024a755d6416e670b6e356fdd1ebda",
+        "organization_blob_sha": "adb151771bb94dde089813a5773fae95c801635e",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "package.json",
+        "personal_blob_sha": "656449524c782bafcf67c265a08ec373cb8f0d31",
+        "organization_blob_sha": "2e5a073c522e0b2f647980637fa72435ab441ae6",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/goliath-kernel/Cargo.lock",
+        "personal_blob_sha": "bffdfd710f5e1ec8ce0b0cefc6c8f079117a5ace",
+        "organization_blob_sha": "bffdfd710f5e1ec8ce0b0cefc6c8f079117a5ace",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/goliath-kernel/Cargo.toml",
+        "personal_blob_sha": "dbb067afa39cc6a5acd5e3c6bfe9f90266f72ec3",
+        "organization_blob_sha": "dbb067afa39cc6a5acd5e3c6bfe9f90266f72ec3",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/goliath-kernel/README.md",
+        "personal_blob_sha": "2b263364dd75d329a2a08a9d1548d37b8fe59b66",
+        "organization_blob_sha": "697806ea84c1c4fc4ccc6e92351e7f64f48fee00",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/goliath-kernel/bpf/goliath_xdp.c",
+        "personal_blob_sha": "0746214308b8762923bf28970d03e88e49026450",
+        "organization_blob_sha": "0746214308b8762923bf28970d03e88e49026450",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/goliath-kernel/docs/EBPF-PREFLIGHT.md",
+        "personal_blob_sha": "9b892a360588f75b4d1bdbd72c346af47cb41957",
+        "organization_blob_sha": "9b892a360588f75b4d1bdbd72c346af47cb41957",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/goliath-kernel/scripts/ebpf-preflight.sh",
+        "personal_blob_sha": "72ea370e83697b1854eab154182d94995ede86e8",
+        "organization_blob_sha": "72ea370e83697b1854eab154182d94995ede86e8",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/goliath-kernel/src/lib.rs",
+        "personal_blob_sha": "383d4ec1db9b3ed7ccd98d7af390f93ebacce726",
+        "organization_blob_sha": "3abf9b93e53a8c2bc7ca8df3fc91e944dd495edb",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/migrations/0001_postgres_outbox.sql",
+        "personal_blob_sha": "1e44a7027a501d1e8f1fe12158d52d379c7022ab",
+        "organization_blob_sha": "14cfdc1625325a70f5efa8d6f18f4ca3c9bdf307",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/migrations/0002_competitive_intel_snapshots.sql",
+        "personal_blob_sha": "86e1a263fa382ea79274ebca18748c8d302002d6",
+        "organization_blob_sha": "86e1a263fa382ea79274ebca18748c8d302002d6",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/migrations/0003_telegram_ingress_rate_limits.sql",
+        "personal_blob_sha": "82462621705d42a6980038a8afda14c4590ac0a2",
+        "organization_blob_sha": "562115c02eefbff5eafb1c0fcb7fe7fe7e252997",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/adapter-registry.mjs",
+        "personal_blob_sha": "b3ee8cb1af7cec94920db78cbbf34b076ffac0e6",
+        "organization_blob_sha": "b3ee8cb1af7cec94920db78cbbf34b076ffac0e6",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/adaptive-bootstrap.mjs",
+        "personal_blob_sha": "5c23bca458168faffebfe6df6a0ec8db66a94ad3",
+        "organization_blob_sha": "9daf09f973e2a22d79e8bb496ae044e31975720f",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/agent-registry.mjs",
+        "personal_blob_sha": "cdb2e0d7f8740f9d0f711543cffaa1cda8cb0cab",
+        "organization_blob_sha": "cdb2e0d7f8740f9d0f711543cffaa1cda8cb0cab",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/arthause-pipeline.mjs",
+        "personal_blob_sha": "9253e6fe6a9a9dd49d99f47ac02b49808817520a",
+        "organization_blob_sha": "9253e6fe6a9a9dd49d99f47ac02b49808817520a",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/async-trusted-runtime.mjs",
+        "personal_blob_sha": "b977805200ae5b1b6f603fd6e55883a8bc8e4479",
+        "organization_blob_sha": "b977805200ae5b1b6f603fd6e55883a8bc8e4479",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/authorized-dispatch.mjs",
+        "personal_blob_sha": "b742edc968898ad3b309adfa80746f470ddd7f59",
+        "organization_blob_sha": "e11b320703fe58cebb2949b122ff68acc947eb4d",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/competitive-intelligence-engine.mjs",
+        "personal_blob_sha": "93c00c8f74eb6c0a99df03adefd60ff1e7f4846e",
+        "organization_blob_sha": "93c00c8f74eb6c0a99df03adefd60ff1e7f4846e",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/competitive-signal-parser.mjs",
+        "personal_blob_sha": "99ae6118a43c0a8c39312996b602d5d326eb2d31",
+        "organization_blob_sha": "99ae6118a43c0a8c39312996b602d5d326eb2d31",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/competitive-staging-config.mjs",
+        "personal_blob_sha": "4220975343c237226d46e1e0b34a08465b38c5d7",
+        "organization_blob_sha": "4220975343c237226d46e1e0b34a08465b38c5d7",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/competitive-staging-runtime.mjs",
+        "personal_blob_sha": "67484dc5e9678d125ce009953c12befa828d46e6",
+        "organization_blob_sha": "67484dc5e9678d125ce009953c12befa828d46e6",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/construction-execution-ledger.mjs",
+        "personal_blob_sha": "02e1db3488425d53b38a19da67d33578c2b6edf6",
+        "organization_blob_sha": "c2093ce437f623f8a4e1342aeddbb37227f0b44a",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/construction-protocol.mjs",
+        "personal_blob_sha": "391081914b50f2f47f5d7c4abb8f95e52f686876",
+        "organization_blob_sha": "391081914b50f2f47f5d7c4abb8f95e52f686876",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/contracts.mjs",
+        "personal_blob_sha": "1d22b0c6cd0a3932d8e7a259133f2ac1051d4e55",
+        "organization_blob_sha": "c1d92a296272e3ae19d775f2f3042c2651685759",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/evidence-ledger.mjs",
+        "personal_blob_sha": "6acf5e16bf84e86a7c1c54d278ca207094b2b626",
+        "organization_blob_sha": "6acf5e16bf84e86a7c1c54d278ca207094b2b626",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/hardware-capabilities.mjs",
+        "personal_blob_sha": "ab918d1ae3241fe08e5d560d70f7b3bd20e9cca6",
+        "organization_blob_sha": "5e7a371b0537eb73bd3e83dbcb8ada5128d5e9dd",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/linux-diagnostics-cli.mjs",
+        "personal_blob_sha": "1bb8ea5eeba4e275a40279054c4d21eda4de7732",
+        "organization_blob_sha": "1bb8ea5eeba4e275a40279054c4d21eda4de7732",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/linux-operations.mjs",
+        "personal_blob_sha": "0e9f3617def5e32f4ded9fcfa20fe4697c2ab8a0",
+        "organization_blob_sha": "b4ec9b7ade79677c921aac8bad9676dbd68edb9c",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/memory-ledger.mjs",
+        "personal_blob_sha": "d9f83da261187e64fe53e1e602dfdafe2b69b4c1",
+        "organization_blob_sha": "d9f83da261187e64fe53e1e602dfdafe2b69b4c1",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/metrics.mjs",
+        "personal_blob_sha": "2ee60b5402be923e28099f1b55aa867457b55ecb",
+        "organization_blob_sha": "920947b929712b1211f2c9759aff461fcaafe59b",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/motlemine-engine.mjs",
+        "personal_blob_sha": "b02418b8dc5de5cb35f87423f6c9e5a21ba96b13",
+        "organization_blob_sha": "1ae7f56cc49c3cad1dd68dc3619842c39dfd02b6",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/outbox-worker.mjs",
+        "personal_blob_sha": "718eee3640b71325a2646cded38a9d5a165f3d6c",
+        "organization_blob_sha": "e2f91d2c114e7faa368966dc494a364c34a592bd",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/policy-router.mjs",
+        "personal_blob_sha": "deb5e06abbe809a2706adf01d2ea10801dda03e6",
+        "organization_blob_sha": "deb5e06abbe809a2706adf01d2ea10801dda03e6",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/policy.mjs",
+        "personal_blob_sha": "3e68882967db780018089b6fd4982550a18f8ac0",
+        "organization_blob_sha": "2beee01e01154cf91dfb3aa610e38b5ff32ff1f0",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/postgres-competitive-snapshot-store.mjs",
+        "personal_blob_sha": "f1eca361f95358fe58e6323052d1a5c34026e6b5",
+        "organization_blob_sha": "9d531993615ea35472fa85c0c53bbcb729457b3f",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/postgres-outbox-store.mjs",
+        "personal_blob_sha": "d3dfa059f4e8e824b8f4237060f08c7e78b9e6b4",
+        "organization_blob_sha": "680d045950682f8626d5c43b00d366b1806116b9",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/postgres-telegram-ingress-rate-limiter.mjs",
+        "personal_blob_sha": "23784c5d3494631371e6d84a93296e476dbfec0f",
+        "organization_blob_sha": "f30737221b2f850c7f3c12bd894b5714ad1fb714",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/prime-store.mjs",
+        "personal_blob_sha": "5086be8aa36c4baab3c7e4c89bca491dfe6faf7e",
+        "organization_blob_sha": "7deaa92577ff9cc0c43dceab6f39532dc670ec80",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/provider-catalog.mjs",
+        "personal_blob_sha": "edb43840c845854bb6bede58558d5e61931d938c",
+        "organization_blob_sha": "edb43840c845854bb6bede58558d5e61931d938c",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/runtime-orchestrator.mjs",
+        "personal_blob_sha": "6349c747a6b39f09dfd19ed9b8a885225be4b496",
+        "organization_blob_sha": "6349c747a6b39f09dfd19ed9b8a885225be4b496",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/saga.mjs",
+        "personal_blob_sha": "07b5b8169e1b2ed8f2fe1140a56c2dcb8e9fbcf7",
+        "organization_blob_sha": "07b5b8169e1b2ed8f2fe1140a56c2dcb8e9fbcf7",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/sqlite-command-store.mjs",
+        "personal_blob_sha": "f35dc26d40d00c72c5a9d420f0e104c1840a60bf",
+        "organization_blob_sha": "f35dc26d40d00c72c5a9d420f0e104c1840a60bf",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/sqlite-nonce-store.mjs",
+        "personal_blob_sha": "6cf39ac7bc7f43bcbe84484b8ea6f94abecf0a83",
+        "organization_blob_sha": "6cf39ac7bc7f43bcbe84484b8ea6f94abecf0a83",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/steel-factory-protocol-adapter.mjs",
+        "personal_blob_sha": "97fba5ed982ca8bdffb578b03452175e3f0cb4bc",
+        "organization_blob_sha": "97fba5ed982ca8bdffb578b03452175e3f0cb4bc",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/telegram-adapter.mjs",
+        "personal_blob_sha": "db102e2a71adee99b0d02bf32f46ccda3ff9b74e",
+        "organization_blob_sha": "db102e2a71adee99b0d02bf32f46ccda3ff9b74e",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/telegram-competitive-ingestion.mjs",
+        "personal_blob_sha": "5a36b027ee326574f225b3d43586d0cfee5282ed",
+        "organization_blob_sha": "5a36b027ee326574f225b3d43586d0cfee5282ed",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/template-registry.mjs",
+        "personal_blob_sha": "d8d9a3eaea7929dbeef694f1cce580eeb9ee979c",
+        "organization_blob_sha": "d8d9a3eaea7929dbeef694f1cce580eeb9ee979c",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/trusted-runtime.mjs",
+        "personal_blob_sha": "fab3304d647634362cf32187e1d89d94a3a67fb5",
+        "organization_blob_sha": "2762d5c53a95491800bbfc5dd67dee22bcb0472d",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/src/workflow-orchestrator.mjs",
+        "personal_blob_sha": "88c4a08162805689f4b4e80dd4e37c552fca3b8c",
+        "organization_blob_sha": "320e34e93b35b4b04934f434ca51499a4c5820f1",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/arthause-pipeline.test.mjs",
+        "personal_blob_sha": "6dee3f24e4628549aea3e4c8dae7a62983aaf6e7",
+        "organization_blob_sha": "6dee3f24e4628549aea3e4c8dae7a62983aaf6e7",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/async-trusted-runtime.test.mjs",
+        "personal_blob_sha": "dfc62a257f5d8e42dab055ad5eb619e2b1011907",
+        "organization_blob_sha": "e58430f6e54997e9506b66644bd01bbda00ed3c0",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/authorized-dispatch.test.mjs",
+        "personal_blob_sha": "a8f7c219e0618383c392ab6cf8123ca76393a750",
+        "organization_blob_sha": "d527244d05c95a557697e7e394e91e7e322a64a2",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/competitive-intelligence-engine.test.mjs",
+        "personal_blob_sha": "d11dea0aeacb74e6fb1aa4f9424d1f08c1453c37",
+        "organization_blob_sha": "d11dea0aeacb74e6fb1aa4f9424d1f08c1453c37",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/competitive-staging-runtime.test.mjs",
+        "personal_blob_sha": "731e5b82a44d36677239a02ac3d9a551880c51d3",
+        "organization_blob_sha": "731e5b82a44d36677239a02ac3d9a551880c51d3",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/construction-protocol.test.mjs",
+        "personal_blob_sha": "02cfdf37416181eed555a0179200c86a77b1b91c",
+        "organization_blob_sha": "02cfdf37416181eed555a0179200c86a77b1b91c",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/core.test.mjs",
+        "personal_blob_sha": "465fee872e3a244e252e2fda50c4cb290a5c3ea5",
+        "organization_blob_sha": "e0b055f49ffa4801f13825d4e8898956538abc9f",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/hardware-capabilities.test.mjs",
+        "personal_blob_sha": "da95b09b6602dfc41ce8786b754c363c31663e26",
+        "organization_blob_sha": "bc8dfeb147931e8e7e3cbc39ad03501fbe72969e",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/hardware-runtime-boundaries.test.mjs",
+        "personal_blob_sha": "2f85bf2dadf132f890dd6b8534df075fa259b606",
+        "organization_blob_sha": "2f85bf2dadf132f890dd6b8534df075fa259b606",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/linux-operations.test.mjs",
+        "personal_blob_sha": "d848995ac56321e2fece08f089bca80607a80f2e",
+        "organization_blob_sha": "596841f2021bd451aa47e7831487b95d7a8535fa",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/motlemine-engine.test.mjs",
+        "personal_blob_sha": "17b0050d976284b04aa18b859093f364c4d99341",
+        "organization_blob_sha": "94246e802d01295260825fc6d16fd179a18cd785",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/outbox-worker.test.mjs",
+        "personal_blob_sha": "e6231ebcd6126bfbbf81634b9cf2669ecfc621df",
+        "organization_blob_sha": "db94dd31746fd5fd23a9402f999121cb66555276",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/policy-router.test.mjs",
+        "personal_blob_sha": "2db7e5fe0adde8ce4d8dfbee3afc36cb06cce135",
+        "organization_blob_sha": "2db7e5fe0adde8ce4d8dfbee3afc36cb06cce135",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/postgres-competitive-snapshot-store.test.mjs",
+        "personal_blob_sha": "f6692aef3d82a66cbcf36dc9e462136320c5b73c",
+        "organization_blob_sha": "f6692aef3d82a66cbcf36dc9e462136320c5b73c",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/postgres-outbox-contract.test.mjs",
+        "personal_blob_sha": "79f78ba5e07e6f2eb75683a40017768dfcd68308",
+        "organization_blob_sha": "e9352ee0df20baac9f410edb580e3c8630613344",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/postgres-outbox-store.test.mjs",
+        "personal_blob_sha": "e386fd34074cc8c80bce0b2dcebd0b70e90d461c",
+        "organization_blob_sha": "4592c896523acda61c762ab87d6437f5c5569ac7",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/postgres-telegram-ingress-rate-limiter.test.mjs",
+        "personal_blob_sha": "f016347861aa9e1b4e50d8b75073f053f877e807",
+        "organization_blob_sha": "f016347861aa9e1b4e50d8b75073f053f877e807",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/prime-store.test.mjs",
+        "personal_blob_sha": "59ffa0974e58582420f92622d812b3a9b6f4a90e",
+        "organization_blob_sha": "863e038e3c5c3e103bbb245dda1d45fc0ffa1dab",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/runtime-v3.test.mjs",
+        "personal_blob_sha": "48cc90481b8ef86d7dbe808adb1aa2cb0e80f0a4",
+        "organization_blob_sha": "c5968d404d8f97610361c566413e2c4de6e1a7a8",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/sqlite-command-store.test.mjs",
+        "personal_blob_sha": "ae69724198bc0fe09feb8d758d4d53ca845bee66",
+        "organization_blob_sha": "ae69724198bc0fe09feb8d758d4d53ca845bee66",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/steel-factory-protocol-adapter.test.mjs",
+        "personal_blob_sha": "7f14908710e532d94a0c57feb427c50002c521e0",
+        "organization_blob_sha": "7f14908710e532d94a0c57feb427c50002c521e0",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/telegram-adapter.test.mjs",
+        "personal_blob_sha": "27bec6e55d80d53511ccf97c1341032e7b43278e",
+        "organization_blob_sha": "27bec6e55d80d53511ccf97c1341032e7b43278e",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/telegram-competitive-ingestion.test.mjs",
+        "personal_blob_sha": "35b3a6b3f1c4049268321dd861808b3601ec32f9",
+        "organization_blob_sha": "35b3a6b3f1c4049268321dd861808b3601ec32f9",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/wave8-live-connectors.test.mjs",
+        "personal_blob_sha": "5d9af4911f18f5ff0b41cef547db7345620ee655",
+        "organization_blob_sha": "4b2196c6f5a9af6ecf88dc6348d7a2a37d091b24",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-core/test/wave8-staging-server.test.mjs",
+        "personal_blob_sha": "b3cebdc0538d8f89e75c16b904f759269dcdda57",
+        "organization_blob_sha": "e5f8906a3e56f41be52cd0b788b89cfdb75bd901",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/telegram-competitive-webhook-handler.mjs",
+        "personal_blob_sha": "ef69b2ceeedfcf1557ba7ac031498aa547d5bae0",
+        "organization_blob_sha": "ef69b2ceeedfcf1557ba7ac031498aa547d5bae0",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/wave8-live-connectors.mjs",
+        "personal_blob_sha": "0fdc5ff5318cfd9fd3a09d9e1dbf9f39cc335103",
+        "organization_blob_sha": "cb4784841511c0de684e19f52651e5e3d81943b9",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/wave8-server.mjs",
+        "personal_blob_sha": "cd4993d889b5ea2eb60056d4ead73613fba3a333",
+        "organization_blob_sha": "247c258702bb15ea6a97683dbcc2142335325f02",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/telegram-competitive-webhook-handler.test.mjs",
+        "personal_blob_sha": "165b7a641242fb3653b4c906ff1431add6aa76b3",
+        "organization_blob_sha": "165b7a641242fb3653b4c906ff1431add6aa76b3",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-runtime/src/durable-evidence.mjs",
+        "personal_blob_sha": "4160304c87d12cf8fb372f5823f37431424038ad",
+        "organization_blob_sha": "4160304c87d12cf8fb372f5823f37431424038ad",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-runtime/src/errors.mjs",
+        "personal_blob_sha": "8bb28bf57397391592d713f57f7895c57ddce6d9",
+        "organization_blob_sha": "8bb28bf57397391592d713f57f7895c57ddce6d9",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-runtime/src/evidence-kernel.mjs",
+        "personal_blob_sha": "af3dcbaaf31e6d3d7037967062a4e4e124d5436f",
+        "organization_blob_sha": "af3dcbaaf31e6d3d7037967062a4e4e124d5436f",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "packages/kratt-runtime/src/worker-lease-coordinator.mjs",
+        "personal_blob_sha": "3558181612b60f9e7eaf1cc3554755227af93a78",
+        "organization_blob_sha": "3558181612b60f9e7eaf1cc3554755227af93a78",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "programs/README.md",
+        "personal_blob_sha": "5221c327a9f39ae2e13aa543697e5987371b63fa",
+        "organization_blob_sha": "5221c327a9f39ae2e13aa543697e5987371b63fa",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "programs/android/README.md",
+        "personal_blob_sha": "17720b9c897eedf7542b15789186c53ed97613bf",
+        "organization_blob_sha": "17720b9c897eedf7542b15789186c53ed97613bf",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "programs/os/README.md",
+        "personal_blob_sha": "d5a2954742186c4a90c56937a35347038f4ba84a",
+        "organization_blob_sha": "d5a2954742186c4a90c56937a35347038f4ba84a",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "programs/web/README.md",
+        "personal_blob_sha": "920573dff74bcb896a8689946a1a160d6ae17dbe",
+        "organization_blob_sha": "920573dff74bcb896a8689946a1a160d6ae17dbe",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "public/favicon.svg",
+        "personal_blob_sha": "fde7be28307e33fcdf2f5f209e7717098aeffbd7",
+        "organization_blob_sha": "fde7be28307e33fcdf2f5f209e7717098aeffbd7",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "scripts/pack-deploy.mjs",
+        "personal_blob_sha": "860be94d894a1f7fff98a46d750ea22951bbc25e",
+        "organization_blob_sha": "860be94d894a1f7fff98a46d750ea22951bbc25e",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "scripts/wave8-apply-migration.mjs",
+        "personal_blob_sha": "4c2d3ec5d99d32a77431c0430eb636f26359f5dc",
+        "organization_blob_sha": "79e5b529dab927f472154ea3c320079ed49a1a78",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "scripts/wave8-check-connections.mjs",
+        "personal_blob_sha": "c0abf8c2ad727e3742b53306bc27b77bf1ed4964",
+        "organization_blob_sha": "0a8c7d85ef24349f012ca680dd38594d9a487340",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "scripts/wave8-configure-webhook.mjs",
+        "personal_blob_sha": "9b492dccfb32ee9f05f63a68e06231f3b89950ff",
+        "organization_blob_sha": "9b492dccfb32ee9f05f63a68e06231f3b89950ff",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "src/App.tsx",
+        "personal_blob_sha": "b97a5391bd8313393c206a2faa943a084cc3ba82",
+        "organization_blob_sha": "b7ed009d0643c957a4d211b0d2dd324d44e29147",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "src/index.css",
+        "personal_blob_sha": "c800a2370a45be274ccb63cfd69d63dcee58a06e",
+        "organization_blob_sha": "c800a2370a45be274ccb63cfd69d63dcee58a06e",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "src/main.tsx",
+        "personal_blob_sha": "d7d798e967e56011526cd5f208fb68879a168ae1",
+        "organization_blob_sha": "d7d798e967e56011526cd5f208fb68879a168ae1",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "src/vite-env.d.ts",
+        "personal_blob_sha": "11f02fe2a0061d6e6e1f271b21da95423b448b32",
+        "organization_blob_sha": "11f02fe2a0061d6e6e1f271b21da95423b448b32",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/README.md",
+        "personal_blob_sha": "962bfc3ae798ab08b211a2b9e062d3862d346011",
+        "organization_blob_sha": "962bfc3ae798ab08b211a2b9e062d3862d346011",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/index.html",
+        "personal_blob_sha": "bb471ab22ae872bc0a705bb7b6dcf9c80e8a8e42",
+        "organization_blob_sha": "bb471ab22ae872bc0a705bb7b6dcf9c80e8a8e42",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/package-lock.json",
+        "personal_blob_sha": "ed816bbfe13ea10c48f726be252fef9582dcae6e",
+        "organization_blob_sha": "f4d6f1dbd7c6e1baa4409002f9bcf0fac54b0d8e",
+        "state": "DIVERGED_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/package.json",
+        "personal_blob_sha": "3ba3012e1217884a0b84f59b99d17e64daf37131",
+        "organization_blob_sha": "3ba3012e1217884a0b84f59b99d17e64daf37131",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/public/favicon.svg",
+        "personal_blob_sha": "fde7be28307e33fcdf2f5f209e7717098aeffbd7",
+        "organization_blob_sha": "fde7be28307e33fcdf2f5f209e7717098aeffbd7",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/scripts/pack-deploy.mjs",
+        "personal_blob_sha": "860be94d894a1f7fff98a46d750ea22951bbc25e",
+        "organization_blob_sha": "860be94d894a1f7fff98a46d750ea22951bbc25e",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/src/App.tsx",
+        "personal_blob_sha": "bff5b3991bac4f2b29d920bb9b184e0299f52d7d",
+        "organization_blob_sha": "bff5b3991bac4f2b29d920bb9b184e0299f52d7d",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/src/index.css",
+        "personal_blob_sha": "4912a50eb7a51b43fbc98173549c4458643901d6",
+        "organization_blob_sha": "4912a50eb7a51b43fbc98173549c4458643901d6",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/src/lib/colorBank.ts",
+        "personal_blob_sha": "0e3ebbb461e96bed57ced79fe8e9f6084cea2839",
+        "organization_blob_sha": "0e3ebbb461e96bed57ced79fe8e9f6084cea2839",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/src/lib/download.ts",
+        "personal_blob_sha": "b3a32b04bfed0d0b5269bcb10cda4cd7b1c77c8d",
+        "organization_blob_sha": "b3a32b04bfed0d0b5269bcb10cda4cd7b1c77c8d",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/src/lib/memory.ts",
+        "personal_blob_sha": "729d4f1f5faa94b47377cf8bf5614a8f3bb0cf8a",
+        "organization_blob_sha": "729d4f1f5faa94b47377cf8bf5614a8f3bb0cf8a",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/src/lib/tracks.ts",
+        "personal_blob_sha": "a98888f67618c41c52fb3ef951529ff57c03dd7b",
+        "organization_blob_sha": "a98888f67618c41c52fb3ef951529ff57c03dd7b",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/src/lib/types.ts",
+        "personal_blob_sha": "c4c1c251bf7cb574f78420a2b92b6120240be20a",
+        "organization_blob_sha": "c4c1c251bf7cb574f78420a2b92b6120240be20a",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/src/main.tsx",
+        "personal_blob_sha": "d7d798e967e56011526cd5f208fb68879a168ae1",
+        "organization_blob_sha": "d7d798e967e56011526cd5f208fb68879a168ae1",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/src/vite-env.d.ts",
+        "personal_blob_sha": "11f02fe2a0061d6e6e1f271b21da95423b448b32",
+        "organization_blob_sha": "11f02fe2a0061d6e6e1f271b21da95423b448b32",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/tsconfig.app.json",
+        "personal_blob_sha": "9702f28ce89efd5f2996f4f552982bab78e47614",
+        "organization_blob_sha": "9702f28ce89efd5f2996f4f552982bab78e47614",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/tsconfig.json",
+        "personal_blob_sha": "d32ff682003e0ff5d8a6e6bb3663d4c35a45b116",
+        "organization_blob_sha": "d32ff682003e0ff5d8a6e6bb3663d4c35a45b116",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/tsconfig.node.json",
+        "personal_blob_sha": "7366cef322b20de942a2c6c6b87fab059935457d",
+        "organization_blob_sha": "7366cef322b20de942a2c6c6b87fab059935457d",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/vercel.json",
+        "personal_blob_sha": "0f32683a980f1a03be6c50ec86c476b762c756e6",
+        "organization_blob_sha": "0f32683a980f1a03be6c50ec86c476b762c756e6",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "trinitywayve-aura/vite.config.ts",
+        "personal_blob_sha": "e5f06dd24e8d2b129e3e59a72c836c08ada27a1c",
+        "organization_blob_sha": "e5f06dd24e8d2b129e3e59a72c836c08ada27a1c",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "tsconfig.app.json",
+        "personal_blob_sha": "9702f28ce89efd5f2996f4f552982bab78e47614",
+        "organization_blob_sha": "9702f28ce89efd5f2996f4f552982bab78e47614",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "tsconfig.json",
+        "personal_blob_sha": "d32ff682003e0ff5d8a6e6bb3663d4c35a45b116",
+        "organization_blob_sha": "d32ff682003e0ff5d8a6e6bb3663d4c35a45b116",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "tsconfig.node.json",
+        "personal_blob_sha": "7366cef322b20de942a2c6c6b87fab059935457d",
+        "organization_blob_sha": "7366cef322b20de942a2c6c6b87fab059935457d",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "vercel.json",
+        "personal_blob_sha": "0f32683a980f1a03be6c50ec86c476b762c756e6",
+        "organization_blob_sha": "0f32683a980f1a03be6c50ec86c476b762c756e6",
+        "state": "IDENTICAL_BLOB"
+      },
+      {
+        "path": "vite.config.ts",
+        "personal_blob_sha": "e5f06dd24e8d2b129e3e59a72c836c08ada27a1c",
+        "organization_blob_sha": "e5f06dd24e8d2b129e3e59a72c836c08ada27a1c",
+        "state": "IDENTICAL_BLOB"
+      }
+    ],
+    "personal_only_files": [
+      {
+        "path": ".github/workflows/governed-inference.yml",
+        "blob_sha": "b3f83928ee6e8f65a9d4f19456627cef26f32899"
+      },
+      {
+        "path": ".github/workflows/kratt-hardening.yml",
+        "blob_sha": "3bdac87b87756486200e4f4e042c91c9f8d9e586"
+      },
+      {
+        "path": ".github/workflows/kratt-performance.yml",
+        "blob_sha": "19162efda7eca19c07e88aca19cc4aaba196ccdd"
+      },
+      {
+        "path": ".github/workflows/npm-audit-preview.yml",
+        "blob_sha": "1866527b15cc706f45079574b89193c013d4e1cf"
+      },
+      {
+        "path": ".github/workflows/wave8-p0-dependency-promotion.yml",
+        "blob_sha": "515f75a026988bef519e2f9e3ad5dd242b85662c"
+      },
+      {
+        "path": "docs/CI-FAILURE-2026-11-17.md",
+        "blob_sha": "d04a79755a3db14a48053c6b7aa4c729abb710d1"
+      },
+      {
+        "path": "docs/INTEGRATION-GATEWAY.md",
+        "blob_sha": "9b220535a88b21c7586aa8b8a857af54cc794009"
+      },
+      {
+        "path": "docs/WAVE-3-FOUNDATION.md",
+        "blob_sha": "1e093827d9d81e2adbada5d6bef4efab89822930"
+      },
+      {
+        "path": "docs/architecture/2026-12-02-branch-and-pr-dependency-map.md",
+        "blob_sha": "7eaa7ad5ea8f478622a2878f71db718c2247681f"
+      },
+      {
+        "path": "docs/architecture/2026-12-02-ecosystem-integration-architecture.md",
+        "blob_sha": "95bb31d4367d48c8c47d662b7c1e5dff1b7651cd"
+      },
+      {
+        "path": "docs/architecture/2026-12-02-integration-readiness-register.md",
+        "blob_sha": "dc92a4b76b8bfc7a23454da14236b0c8bc5a31b4"
+      },
+      {
+        "path": "docs/architecture/2026-12-02-provider-adapter-contract.md",
+        "blob_sha": "84daf12110e117e2bed18d7514d4b08ed0624b0b"
+      },
+      {
+        "path": "docs/architecture/2026-12-02-repository-source-map.md",
+        "blob_sha": "c8c6c37de4c20b2e55ab7e0a2902643cdc109f29"
+      },
+      {
+        "path": "docs/architecture/2026-12-03-canonical-source-registry.md",
+        "blob_sha": "f65f7bc9eaa44cceb05deebcd2ec07e3fe26f739"
+      },
+      {
+        "path": "docs/architecture/2026-27-performance-security-hardening.md",
+        "blob_sha": "db2d71c928cb57d1a50bfc625a29cb8bc96f4d3d"
+      },
+      {
+        "path": "docs/architecture/3XT-FABRIC-CROSS-REPO-COMPATIBILITY-V1.md",
+        "blob_sha": "a9c523d1dabcf6468bab293050c251ff5038752b"
+      },
+      {
+        "path": "docs/architecture/3XTRINITY-PLATFORM-INTEGRATION-ROADMAP-V1.md",
+        "blob_sha": "37ec9ac5f3e9dbf54fa4e719cb7368c9207f05e9"
+      },
+      {
+        "path": "docs/architecture/3XTRINITY-PLATFORM-SOURCE-OF-TRUTH-V1.md",
+        "blob_sha": "ec05271ead23284f94a9fd4152fe00062ed49583"
+      },
+      {
+        "path": "docs/architecture/INTEGRATION-CAPABILITY-REGISTRY-V1-TEST-MATRIX.md",
+        "blob_sha": "e1e4cb9f6330de6e23a8afc884830da428f6ad69"
+      },
+      {
+        "path": "docs/architecture/INTEGRATION-CAPABILITY-REGISTRY-V1.md",
+        "blob_sha": "f1189eea1b6447ffd8fc7535427a8b2cc653bc3d"
+      },
+      {
+        "path": "docs/architecture/INTEGRATION-MAP.md",
+        "blob_sha": "ef7b08b59677410f744b1757014a4d867eaf559b"
+      },
+      {
+        "path": "docs/architecture/INVARIANT-REGISTER.md",
+        "blob_sha": "181630aceb210acc612c517e9c586b90495f7edb"
+      },
+      {
+        "path": "docs/architecture/JACKBOT-HOST-BOOTSTRAP-V1.3.md",
+        "blob_sha": "5ae2cc525ecfad002062d5ea9e7cfcd5f40ba6c0"
+      },
+      {
+        "path": "docs/architecture/JACKBOT-INTEGRATION-FABRIC.md",
+        "blob_sha": "50b961c2b11552a54db90863f01116ef3de46241"
+      },
+      {
+        "path": "docs/architecture/JACKBOT-PROVIDER-RUNTIME-V1.2.md",
+        "blob_sha": "9b0951fe2a9db33c733fffc05b26e84baa588ef0"
+      },
+      {
+        "path": "docs/architecture/JACKBOT-REALTIME-INTEGRATION-LOOP.md",
+        "blob_sha": "d2fc8eed348af56cc30eac61b544ca6728c3e93c"
+      },
+      {
+        "path": "docs/architecture/KRATT-GOVERNED-EXECUTION-BRIDGE-V1.md",
+        "blob_sha": "3fbedab5d3ca00f41296414c0fe1163ed1dce299"
+      },
+      {
+        "path": "docs/architecture/REMOTE-MCP-READONLY-BRIDGE-WAVE6.md",
+        "blob_sha": "1d773091ad19c15e8f9a12e07af2cfa9caa3403e"
+      },
+      {
+        "path": "docs/architecture/SIPA-11-MIRROR-CONTRACTS.md",
+        "blob_sha": "0e355d0167ded181ead9c21bc466a69addeceeef"
+      },
+      {
+        "path": "docs/architecture/SIPA-11-RUNTIME-INTEGRATION.md",
+        "blob_sha": "cf6e596237296377b0678e4a77665959bca5c0b9"
+      },
+      {
+        "path": "docs/architecture/SIPA-11-SEMANTIC-INTEGRITY.md",
+        "blob_sha": "dea631c22a04dc98e8da85a770a83db98a57ef70"
+      },
+      {
+        "path": "docs/architecture/SIPA-11-TEST-MATRIX.md",
+        "blob_sha": "dad2701d06fda1b3c4f8231a0cf5ecf0834e893c"
+      },
+      {
+        "path": "docs/architecture/SMF-01-SEMANTIC-MORPHOSIS-FABRIC.md",
+        "blob_sha": "170cf7ee969b443f9d91e47b374fddc04936ffd8"
+      },
+      {
+        "path": "docs/architecture/SMF-01-TEST-MATRIX.md",
+        "blob_sha": "9e04b9178c7ff146f4650ba8cdfbaa3a65d2295e"
+      },
+      {
+        "path": "docs/architecture/WP-01-APPROVAL-EVIDENCE-ENGINE-V1.md",
+        "blob_sha": "9e30d340f18f1eb322da0c1bb8b1c8c4b3c91643"
+      },
+      {
+        "path": "docs/architecture/WP-04-ADAPTER-CONTRACT-V1.md",
+        "blob_sha": "91a2f1e2d6d08663c4773f7f2da9ce703b193c66"
+      },
+      {
+        "path": "docs/architecture/WP-04-TRUST-BOUNDARY-MAP.md",
+        "blob_sha": "388ec321ab6ca7ef3709e3c4c83aa8af7ab7992d"
+      },
+      {
+        "path": "docs/architecture/adr/ADR-001-control-plane-data-plane-separation.md",
+        "blob_sha": "fdb143315aad0f8add7eddefefa8aaea1fbde5f8"
+      },
+      {
+        "path": "docs/architecture/adr/ADR-002-declarative-adapter-contract.md",
+        "blob_sha": "4e1e103093389ae582e4d1c72b7f22610021580f"
+      },
+      {
+        "path": "docs/architecture/ecosystem-repository-inventory.md",
+        "blob_sha": "4f03490add046b4dba3ae559309812d8df16128b"
+      },
+      {
+        "path": "docs/architecture/goliath-observability.md",
+        "blob_sha": "c6bebc29af2fcf30dadc772fee143b19ec0b51ae"
+      },
+      {
+        "path": "docs/architecture/kratt-source-of-truth-reconciliation-2026-12-02.md",
+        "blob_sha": "2eaaf63bb1a78073d3fd804a5d82f499371ec411"
+      },
+      {
+        "path": "docs/architecture/lovable-control-plane-integration-assessment-2026-12-02.md",
+        "blob_sha": "eb69920b82aab0d5015ce6a855c5ede799ff4594"
+      },
+      {
+        "path": "docs/architecture/wave4-1-runtime-integration.md",
+        "blob_sha": "59ccd825db568323a16f16b3e0802d6cc2ed9e2f"
+      },
+      {
+        "path": "docs/engineering/PR-STACK-RECONCILIATION-2026-12-03.md",
+        "blob_sha": "ba1f0ceb27a146cfc3b2e7b0a33e44d5a66569c8"
+      },
+      {
+        "path": "docs/forge/CONTROL-DESK-WAVE5-IMPLEMENTATION-CONTRACT.md",
+        "blob_sha": "3c94a8fc1ff7258845e43a4a1344ed995165ad48"
+      },
+      {
+        "path": "docs/forge/WAVE5-BRANCH-HANDOFF.md",
+        "blob_sha": "3476a8207decd2ca501b014ebfef4ecd3e5e1355"
+      },
+      {
+        "path": "docs/integrations/OPENAI-RESPONSES.md",
+        "blob_sha": "bc62c4ebb9638053f56cf7f0ca6143f646a0d9a1"
+      },
+      {
+        "path": "docs/integrations/STEEL-JACKBOT-INBOX-POSTGRES.sql",
+        "blob_sha": "89a4e4d5832e03fbbd13f9b3d6f060d6f97ae97e"
+      },
+      {
+        "path": "docs/integrations/frame9-kratt-conformance.md",
+        "blob_sha": "7b3e1505c06ea7a733630da36a89a3544fea55cb"
+      },
+      {
+        "path": "docs/integrations/steel-kratt-conformance.md",
+        "blob_sha": "101274da59fb4c05ca99c55af954757ad2fda1de"
+      },
+      {
+        "path": "docs/integrations/w03-frame9-host-bridge.md",
+        "blob_sha": "cc15c8610b8161b2049f34ac528de166f680b121"
+      },
+      {
+        "path": "docs/integrations/w03-steel-aura-spectrum.md",
+        "blob_sha": "a543b88c82dc5d214db22737f847bdb66ff518cb"
+      },
+      {
+        "path": "docs/jackbot-jif1-agent-exchange.md",
+        "blob_sha": "46fa877e78cc901938971959be9a83cb8d082b25"
+      },
+      {
+        "path": "docs/jackbot/BASELINE-AND-SOURCE-RECONCILIATION.md",
+        "blob_sha": "d0ca831cc4dd601bf57c691803e33e50130be50b"
+      },
+      {
+        "path": "docs/jackbot/CHATGPT-INFORMATION-BRIDGE.md",
+        "blob_sha": "2d5e3a9f67453569eac6d31086c977665b915ee4"
+      },
+      {
+        "path": "docs/jackbot/ECOSYSTEM-KNOWLEDGE-GRAPH.md",
+        "blob_sha": "0ed56b11c663c640b8e5919657508cf59acf7f3c"
+      },
+      {
+        "path": "docs/jackbot/IMPLEMENTATION-AND-VERIFICATION-2026-12-04-SOURCE-GOVERNANCE.md",
+        "blob_sha": "192def2871b6523dd49a21595be605d5666ead1a"
+      },
+      {
+        "path": "docs/jackbot/IMPLEMENTATION-STATUS-2026-12-03.md",
+        "blob_sha": "4d7f1d2999f8499e13c58f881c00c01c8350bcb1"
+      },
+      {
+        "path": "docs/jackbot/OPERATIONS-RUNBOOK.md",
+        "blob_sha": "7e8c8b9d146c2b86e29ecbabc6c0413084e25a59"
+      },
+      {
+        "path": "docs/jackbot/PROVIDER-INVENTORY.md",
+        "blob_sha": "319d463792489ef97ac4287a8e51a02d537f27c3"
+      },
+      {
+        "path": "docs/jackbot/openapi.yaml",
+        "blob_sha": "6684ab387eeb0740fde000a3b0f8e1cfe8aae30b"
+      },
+      {
+        "path": "docs/operations/2026-12-02-ci-recovery-and-release-gates.md",
+        "blob_sha": "3c6393b1d46f40f0fa343bec06a801436473efda"
+      },
+      {
+        "path": "docs/operations/2026-12-02-integration-evidence-report.md",
+        "blob_sha": "cc817820d4aa096116bd5a03ff7d80077955cda3"
+      },
+      {
+        "path": "docs/operations/2026-12-03-wave8-p0-source-reconciliation-report.md",
+        "blob_sha": "fdbf27e524813221cd3a3f97adc7c51f99d95a51"
+      },
+      {
+        "path": "docs/operations/2026-12-03-wave8-repair-implementation-report.md",
+        "blob_sha": "c39ac704a4277ea6ffaa8c82d8dc4ed5fa191a79"
+      },
+      {
+        "path": "docs/operations/BUILD-AND-VERIFY.md",
+        "blob_sha": "d4783f8ff83c8e3c229134ae274d1915cf13ffe3"
+      },
+      {
+        "path": "docs/operations/DEPLOYMENT-READINESS.md",
+        "blob_sha": "c55c505b58fac05d32fde4fdcaf259c082d75988"
+      },
+      {
+        "path": "docs/operations/RECOVERY-RUNBOOK.md",
+        "blob_sha": "c152270152c7c383f3111baff69341918962f2c1"
+      },
+      {
+        "path": "docs/operations/netlify-source-of-truth-audit.md",
+        "blob_sha": "b50922cb5903c4d428fbfeebb1cb5a20d159c395"
+      },
+      {
+        "path": "docs/performance/wave4-1-baseline.md",
+        "blob_sha": "41727ce108d12dae323738259a57b36fcea9a9b6"
+      },
+      {
+        "path": "docs/performance/wave4-1-results.md",
+        "blob_sha": "80ca7271fe8354bd4a309d33280d6fd5cba684bd"
+      },
+      {
+        "path": "docs/product/KRATT-PRIME-50K-PRODUCTISATION-PLAN-V1.md",
+        "blob_sha": "821009e879b0728f11ba1f35c60e98b4f588797d"
+      },
+      {
+        "path": "docs/product/KRATT-PRIME-CLAIM-EVIDENCE-LAYER-V1.md",
+        "blob_sha": "b13469e135515fbbb5561ead959c861b2e8dd73f"
+      },
+      {
+        "path": "docs/product/KRATT-PRIME-ORCHESTRATION-CONSOLE-V1.md",
+        "blob_sha": "5ca1b8c78dfd2fe643b5a39cb1ca6f5b8cbae000"
+      },
+      {
+        "path": "docs/product/KRATT-PRIME-SIGNAL-TO-EVIDENCE-V1-SPEC.md",
+        "blob_sha": "61b113f3d878df0384492af0498973be8e5bc8f4"
+      },
+      {
+        "path": "docs/research/wave4-1/postgres-outbox-lease-safety.md",
+        "blob_sha": "9ee90c7824a3afdfe662110d0322ca4dfec62916"
+      },
+      {
+        "path": "docs/research/wave4-1/research-findings.md",
+        "blob_sha": "79a455366fac983051befa3981f9235c341c9dae"
+      },
+      {
+        "path": "docs/security/2026-12-02-integration-authorization-model.md",
+        "blob_sha": "5ae1525d9bf4e21328075db267ab68b8b14a0305"
+      },
+      {
+        "path": "docs/security/2026-12-03-dependency-remediation.md",
+        "blob_sha": "ffbf7ae6b8836f9cab366a8f54562b1eadf0a436"
+      },
+      {
+        "path": "docs/security/2026-12-03-gitlab-runner-credential-hygiene.md",
+        "blob_sha": "d647fc06d725f19d325edd45b44bc22097fa19e9"
+      },
+      {
+        "path": "docs/security/2026-12-03-wave7-mcp-transport-execution-barrier.md",
+        "blob_sha": "6ae28154ea046566266ab58fc1dcbe1cd97d5a8c"
+      },
+      {
+        "path": "docs/security/WP-04-ADAPTER-THREAT-MODEL.md",
+        "blob_sha": "08d7d0810afc99af8f5be09f411750f12f813b06"
+      },
+      {
+        "path": "docs/security/WRITE-AUTHORIZATION.md",
+        "blob_sha": "f070d83d420b4403bf3792e221faf801785206a9"
+      },
+      {
+        "path": "docs/security/wave4-1-security-regression-matrix.md",
+        "blob_sha": "4c924730328c57fcfe1b1e1292a7f2b1e0896db9"
+      },
+      {
+        "path": "docs/security/zero-trust-performance-controls.md",
+        "blob_sha": "c982f99b5aa5027b64d79edd4b685cb6073e2d65"
+      },
+      {
+        "path": "packages/kratt-core/bench/end-to-end.mjs",
+        "blob_sha": "776ff96f44484e8413d885a1f772b990f1bc0fd2"
+      },
+      {
+        "path": "packages/kratt-core/bench/throughput.mjs",
+        "blob_sha": "1adfc64e2dfd3416f84cee33618020ed3b2dabc9"
+      },
+      {
+        "path": "packages/kratt-core/migrations/0004_openai_inference_fence.sql",
+        "blob_sha": "df5d49452d0eee44bcebb3f1739ff6bbbe98b9ce"
+      },
+      {
+        "path": "packages/kratt-core/src/adapter-contract.mjs",
+        "blob_sha": "5fb02a26580eaf7e1b1a2f24da32e0f2a19ee24c"
+      },
+      {
+        "path": "packages/kratt-core/src/approval-evidence.mjs",
+        "blob_sha": "71ff5f5fd77012082a450195d0b7ebad73bf2024"
+      },
+      {
+        "path": "packages/kratt-core/src/audio-spectrum.d.mts",
+        "blob_sha": "b0382db15b9a9191d1508a7122bfe30db6807157"
+      },
+      {
+        "path": "packages/kratt-core/src/audio-spectrum.mjs",
+        "blob_sha": "ae8833ea821895344624c7fe9f3ebcb5f18fb15f"
+      },
+      {
+        "path": "packages/kratt-core/src/canonical-request.mjs",
+        "blob_sha": "e6bf2e290aac5a11c49bf9ee0b61e5c4fac17f42"
+      },
+      {
+        "path": "packages/kratt-core/src/control-plane-integrations.mjs",
+        "blob_sha": "d02f88f3db71b8a1eec9ee4d1a01beb8dcb5dc56"
+      },
+      {
+        "path": "packages/kratt-core/src/evidence-integrity.mjs",
+        "blob_sha": "66ec7207755335b2828cc91f606ff8b3a166985f"
+      },
+      {
+        "path": "packages/kratt-core/src/fabric-compatibility.mjs",
+        "blob_sha": "8998302ee5e9d3ac8b21c5628fd4c9d9d9ecc9f5"
+      },
+      {
+        "path": "packages/kratt-core/src/fabric-event.mjs",
+        "blob_sha": "8981dee9595d900f9042f0666eee506cc6782250"
+      },
+      {
+        "path": "packages/kratt-core/src/frame9-host-bridge.mjs",
+        "blob_sha": "c7bb8588a621f2cc06634426c2fe91768a3230d2"
+      },
+      {
+        "path": "packages/kratt-core/src/integration-capability-registry.mjs",
+        "blob_sha": "092057727cdf09a174004fdc93e3298a893b3a1f"
+      },
+      {
+        "path": "packages/kratt-core/src/integration-registry.mjs",
+        "blob_sha": "d3242ebeb5f4e91daf6f81c4d5b992548a97703a"
+      },
+      {
+        "path": "packages/kratt-core/src/knowledge-segmentation.mjs",
+        "blob_sha": "aab6fd106047330827b7aab5c8daa873d0bf9066"
+      },
+      {
+        "path": "packages/kratt-core/src/platform-portfolio.mjs",
+        "blob_sha": "c59272ae61b8571c43b824986dc907b29fb79ac5"
+      },
+      {
+        "path": "packages/kratt-core/src/security-telemetry.mjs",
+        "blob_sha": "f86358d31c3076af59159133ab421b44b6de25a3"
+      },
+      {
+        "path": "packages/kratt-core/src/semantic-integrity.mjs",
+        "blob_sha": "33481c3a9a0315dc88b00e6e9ac88d8b84a42b3d"
+      },
+      {
+        "path": "packages/kratt-core/src/semantic-morphosis.mjs",
+        "blob_sha": "dcbe0f0f5b27426535748ba982491d3dd018fd5d"
+      },
+      {
+        "path": "packages/kratt-core/test/adapter-contract.test.mjs",
+        "blob_sha": "53ec0b0498234f12dce08df4fefb0de86b97bdf9"
+      },
+      {
+        "path": "packages/kratt-core/test/approval-evidence.test.mjs",
+        "blob_sha": "7e9d6938fd984160fa110f84f7096a2076f404d9"
+      },
+      {
+        "path": "packages/kratt-core/test/audio-spectrum.test.mjs",
+        "blob_sha": "496d19ef6d2107b3d841272634b5815f55a7fa99"
+      },
+      {
+        "path": "packages/kratt-core/test/canonical-request.test.mjs",
+        "blob_sha": "308fce6b9432843b42e140ff522b56f285da60c4"
+      },
+      {
+        "path": "packages/kratt-core/test/control-plane-integrations.test.mjs",
+        "blob_sha": "a0f50a27c0f48e19d950c9ada8c3d48fe18fbc05"
+      },
+      {
+        "path": "packages/kratt-core/test/evidence-integrity.test.mjs",
+        "blob_sha": "74647cf4a35c93cc629f09b1e049c4a1da39767e"
+      },
+      {
+        "path": "packages/kratt-core/test/fabric-compatibility.test.mjs",
+        "blob_sha": "70cfd701de2cdbf57b946843995578bb924b419f"
+      },
+      {
+        "path": "packages/kratt-core/test/fabric-event.test.mjs",
+        "blob_sha": "d1d83527544ebcddb374e43bccd107b3b3eb8215"
+      },
+      {
+        "path": "packages/kratt-core/test/frame9-host-bridge.test.mjs",
+        "blob_sha": "e3b0a61a01507a1a9738963f809e4dc77a093376"
+      },
+      {
+        "path": "packages/kratt-core/test/governed-execution.test.mjs",
+        "blob_sha": "777963622b93bc455d5deabb05d6dba38dfd75ff"
+      },
+      {
+        "path": "packages/kratt-core/test/integration-capability-registry.test.mjs",
+        "blob_sha": "c2982d57dcfa6d1480d932a834ec8bc465a67398"
+      },
+      {
+        "path": "packages/kratt-core/test/integration-registry.test.mjs",
+        "blob_sha": "8efe6adc1a10f797dbf879ef11b38459d639e57c"
+      },
+      {
+        "path": "packages/kratt-core/test/knowledge-segmentation.test.mjs",
+        "blob_sha": "b1e60810e580376c568ef3eef6e9c5b8795a2896"
+      },
+      {
+        "path": "packages/kratt-core/test/linux-operations-resilience.test.mjs",
+        "blob_sha": "51a572672a99cc923f50ab5236aa929dbcea65f8"
+      },
+      {
+        "path": "packages/kratt-core/test/platform-portfolio.test.mjs",
+        "blob_sha": "0c6058350a0f78f700375f95494e42a936f67132"
+      },
+      {
+        "path": "packages/kratt-core/test/policy-sipa11.test.mjs",
+        "blob_sha": "505abbc9c31c9eb31284637d8eacd1d513e4d309"
+      },
+      {
+        "path": "packages/kratt-core/test/postgres-outbox-correlation.test.mjs",
+        "blob_sha": "50e0af9ad01bc1a2df3aefc0da13a41fe898fc0b"
+      },
+      {
+        "path": "packages/kratt-core/test/security-telemetry.test.mjs",
+        "blob_sha": "63a69159f6e83f9d0d33662c08671462c08a7c34"
+      },
+      {
+        "path": "packages/kratt-core/test/semantic-integrity.test.mjs",
+        "blob_sha": "849573e34a001ab9e34081dc84ad84178077259d"
+      },
+      {
+        "path": "packages/kratt-core/test/semantic-morphosis.test.mjs",
+        "blob_sha": "0dc8edf47cc15f120ffef24cd241fe45bde7ae07"
+      },
+      {
+        "path": "packages/kratt-core/test/worker-lease-coordinator.test.mjs",
+        "blob_sha": "4d5558542934c0c772863ddd8b44a3c8862120e2"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/adapters/governed-read-only-http-bridge.mjs",
+        "blob_sha": "7409dcc3ea45d08e3aff5a65aa019997a24f03b6"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/adapters/openai-governed-inference.mjs",
+        "blob_sha": "0fc391c12734774e422c5b747a6b5f3ef0d15919"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/adapters/openai-responses-contract.mjs",
+        "blob_sha": "dae955ee5c96e4c297f9edfe0e99739b5bcab4c1"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/adapters/provider-capability-registry.mjs",
+        "blob_sha": "43572c861f8ce450a549f3385295fe4d57dc3756"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/adapters/read-only-http-adapters.mjs",
+        "blob_sha": "d6bf3c86f0181f90271d0553d718f1e158332611"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/adapters/remote-mcp-bridge.mjs",
+        "blob_sha": "eed0c52c7a892f3a5a04fb8b36410e23216a3ac3"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/adapters/remote-mcp-readonly.mjs",
+        "blob_sha": "18f564cb8c29820c57b237859bbe169ade7d20f1"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/adapters/rss-read.mjs",
+        "blob_sha": "5da9b4d0c4c557889c82d1294a37de700fb50e11"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/audio-spectrum-intake.mjs",
+        "blob_sha": "d237f314f5b40752019a827d9f8c5b32706c371f"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/host/openai-inference-postgres.mjs",
+        "blob_sha": "ab78f1fc9a7240ca866b12d3d574d415ed7e540a"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/integrations/steel-jackbot-transport.mjs",
+        "blob_sha": "8f9b596f9e82a73d1b7015fe83121d4b6078a0e5"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-agent-exchange.mjs",
+        "blob_sha": "e520bf33efcace7d896371b2cb8f3740b50d1331"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-analysis-engine.mjs",
+        "blob_sha": "054da7c18dafb8336e8fe4ae3950403427fb1d22"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-durable-agent-exchange.mjs",
+        "blob_sha": "ef8fbbaa8adcae6188ad24035a7ba802fd11a222"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-ecosystem-graph.mjs",
+        "blob_sha": "419b71eef8998de1edf8553eab2587a55d72c033"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-event-store.mjs",
+        "blob_sha": "0392a7c4374d4cbeaed2bd10b8b8b8ec10376952"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-host-readiness.mjs",
+        "blob_sha": "a882c72e9e33e4d84844f0c92d7469351157cd56"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-information-api.mjs",
+        "blob_sha": "c7bc49d979e5c35a560ee8e3fc664b93ad9d7969"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-integration-fabric.mjs",
+        "blob_sha": "43739008dc1b231597473e5cf94977b403a988bb"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-intelligence-service.mjs",
+        "blob_sha": "2a17276aaa72d39dad74f7cdc1660102b587bc03"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-loop.mjs",
+        "blob_sha": "dabc95937b20546523d2c5eaef4729d095ac432a"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-mcp-read-tools.mjs",
+        "blob_sha": "551e97b7c0d5def64eb8fbd9415710c2be1dd11d"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-provider-host.mjs",
+        "blob_sha": "26487b3049986970c18941aa4db27f4f5be741f5"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-report-engine.mjs",
+        "blob_sha": "53276da73d6a52017ef00ec39e781701b56751ea"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-report-renderer.mjs",
+        "blob_sha": "12c07dc9b2cae9334d26eac7e8ac7de91f4f8a6b"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-report-store.mjs",
+        "blob_sha": "b7c2ea4e26dd9cd2629a8bba5db6189c698fc0c8"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/jackbot-runtime.mjs",
+        "blob_sha": "56f29a3c3a6b5fc086edc6b91c379eb5a331644e"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/local-server.mjs",
+        "blob_sha": "363f01b71b4486f85d72ecc14879342be033b24a"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/orchestrator.mjs",
+        "blob_sha": "4b96c770c707eee86ce788d9c81f164000b20a5f"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/audio-spectrum-intake.test.mjs",
+        "blob_sha": "684470d90a211d0a7430f0fafaf273df9538125d"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/governed-read-only-http-bridge.test.mjs",
+        "blob_sha": "7fd0d484a14567c66b647afcd31b4e5b5e84c29f"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/integration/inference-crash-child.mjs",
+        "blob_sha": "912c6a6456abb789af06bb91795306a3fa91b171"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/integration/inference-fixture.mjs",
+        "blob_sha": "7ef64d76047710cdae9a7d8559356137d3b7f1cc"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/integration/openai-postgres.test.mjs",
+        "blob_sha": "028f5bbcef7029031f6b2eefe5a3ca9c5231ad55"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-agent-exchange.test.mjs",
+        "blob_sha": "8799fd3af51ce088a528db8ea8655c3e2fcb3f99"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-analysis-engine.test.mjs",
+        "blob_sha": "7adb1261598472f4176d71ac45603019dea4d977"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-durable-agent-exchange.test.mjs",
+        "blob_sha": "731344969619b9214d46fdaf92c929fd2721da6d"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-ecosystem-graph.test.mjs",
+        "blob_sha": "1ef12d60af76590e4dc0d2d33cdd56b37ef60b93"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-event-store.test.mjs",
+        "blob_sha": "c47521d11ab9feae144787d543477ac84252cc55"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-host-readiness.test.mjs",
+        "blob_sha": "61fb865ac76786a7748292d7f7e2167138476028"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-information-api.test.mjs",
+        "blob_sha": "cf054426275bebcfd95af8fac8b859a438af2eb2"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-integration-fabric.test.mjs",
+        "blob_sha": "4990b3fe374e635393f9f5ad17b44db498ad2ccb"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-intelligence-service.test.mjs",
+        "blob_sha": "aa7e3490d8d8beaa56280715036068db267854e8"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-loop.test.mjs",
+        "blob_sha": "b6fe1b07efc460d465c8bbda2f32f2c34d040faa"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-mcp-read-tools.test.mjs",
+        "blob_sha": "934bc2a7ae05095b92d5f54d08e80d20a44b312e"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-provider-host.test.mjs",
+        "blob_sha": "8f4eb9e35b3487b13cfd1072ab453f37525e88d0"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-report-engine.test.mjs",
+        "blob_sha": "bfcc0cdb69faa1770539487011181e0a967c6b3a"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-report-renderer.test.mjs",
+        "blob_sha": "e0eed07ff5793cddcb90859512e7a8a4b4f876dc"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-report-store.test.mjs",
+        "blob_sha": "bceed03b0a9fbd4532961955d60d4629da52b0d0"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-runtime.test.mjs",
+        "blob_sha": "e6a32d5558a1eda19dccdaf4f0c96ec9085c93fc"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/jackbot-server.test.mjs",
+        "blob_sha": "770bef49bfcbdac16c446d236875413ed6dc592c"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/local-intake.test.mjs",
+        "blob_sha": "b50dc80f3d9e20e78b7b604b38e96c10c596081c"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/local-server.test.mjs",
+        "blob_sha": "728c86d78ada8f7c09e83627690cef4674cdc791"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/openai-governed-inference.test.mjs",
+        "blob_sha": "b77565b8cac683899515510e949346eeca8cc810"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/openai-responses-contract.test.mjs",
+        "blob_sha": "1edad18b819b81b6f4a98a294ea9db2d7a67327d"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/orchestrator.test.mjs",
+        "blob_sha": "5567a53170b7a8bc9e1b45324aaca63779da6e13"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/provider-capability-registry.test.mjs",
+        "blob_sha": "08c0b253df0c59aa5c0056909d12146695c4bef6"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/read-only-http-adapters.test.mjs",
+        "blob_sha": "903b94da3738f3641c76246f601534ba0cba3d66"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/remote-mcp-bridge.test.mjs",
+        "blob_sha": "1b637b95a1321f8b68b809fb398f99bfee1f4f55"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/remote-mcp-readonly.test.mjs",
+        "blob_sha": "1bb5f45cdb9c1aa6b6c960ea725aaa5bb8e61e5e"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/rss-read.test.mjs",
+        "blob_sha": "e0b305005a95a6bb8e8e7a55bdae2b7d549adeab"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/steel-jackbot-transport.test.mjs",
+        "blob_sha": "fd3b726079ab76277eae6a76ffb0c74778a94484"
+      },
+      {
+        "path": "packages/kratt-runtime/src/governed-execution.mjs",
+        "blob_sha": "4ac2913f04fa35e6c2d6e31f641a69d28c77f9e3"
+      },
+      {
+        "path": "products/kratt-prime-console/README.md",
+        "blob_sha": "2fb940ec57f4be7985d4c7747bd295b2b18eda65"
+      },
+      {
+        "path": "products/kratt-prime-console/app.js",
+        "blob_sha": "67717840d1e182a12078f6a74093dd7bc4608d71"
+      },
+      {
+        "path": "products/kratt-prime-console/index.html",
+        "blob_sha": "25bd80c8c37a667703a9021c8d87a70f776c3155"
+      },
+      {
+        "path": "products/kratt-prime-console/styles.css",
+        "blob_sha": "f342f033f960894f06ec4d5195df4cb1c604a8aa"
+      },
+      {
+        "path": "reports/BRANCH-RECONCILIATION.md",
+        "blob_sha": "b82196e1af307a0d0262720ee92ab0fb48613481"
+      },
+      {
+        "path": "reports/CI-EVIDENCE.md",
+        "blob_sha": "5abe6b42aeca1d18baac2da0985cade3297cd7b2"
+      },
+      {
+        "path": "reports/INTEGRATION-STATUS.md",
+        "blob_sha": "1aa24ccdf363720cf9c006c997d8e9eca78136c5"
+      },
+      {
+        "path": "reports/SELF-REPAIR-BASELINE.json",
+        "blob_sha": "109d7e6e69103869d6b15a07ea62a1a9b1d5508a"
+      },
+      {
+        "path": "reports/SELF-REPAIR-BASELINE.md",
+        "blob_sha": "a84382c545fbfa974c98c95068c8961d60714b48"
+      },
+      {
+        "path": "reports/SELF-REPAIR-RESULTS.md",
+        "blob_sha": "518c35b253ae2305328a4a3bfad8b991b9398c70"
+      }
+    ],
+    "organization_only_files": [
+      {
+        "path": ".editorconfig",
+        "blob_sha": "1014ba78880c899e842b397cb89a878be4671f7d"
+      },
+      {
+        "path": ".env.example",
+        "blob_sha": "dd9ceee1c66ce446efb8610e9d72f017f94a75cf"
+      },
+      {
+        "path": ".github/workflows/durable-evidence-projection.yml",
+        "blob_sha": "a05d5cb5084f1afcfc71a34c813529b58864d0b3"
+      },
+      {
+        "path": ".github/workflows/goliath-numeric-hardening.yml",
+        "blob_sha": "4b2b3ff0094fc98283ab23b4f21c5a7c4ecc659c"
+      },
+      {
+        "path": ".github/workflows/hardware-runtime-tests.yml",
+        "blob_sha": "046433ae52a59bc69364efcab0080e64c75c60cf"
+      },
+      {
+        "path": ".github/workflows/kernel-first-evidence-runtime.yml",
+        "blob_sha": "4074c8cb25c81384a8d3a5698020c39721c00f6a"
+      },
+      {
+        "path": ".github/workflows/linux-operations-hardening.yml",
+        "blob_sha": "3cbbec2acc89663167f97353acd2fd617078765c"
+      },
+      {
+        "path": ".github/workflows/local-evidence-operator.yml",
+        "blob_sha": "f6a837879a31196b065f7a8c4b442e2aa0215f62"
+      },
+      {
+        "path": ".github/workflows/node-runtime-profile.yml",
+        "blob_sha": "a8dc518a7e391d87cd69a88c8aa12e51ff84adb3"
+      },
+      {
+        "path": ".github/workflows/persisted-evidence-reflection.yml",
+        "blob_sha": "83ac2185702e84f873b0f31390031361e5400f15"
+      },
+      {
+        "path": ".github/workflows/phase11-phase-upgrade-engine.yml",
+        "blob_sha": "91aaa127d37307b07242a87fee150605641f48a2"
+      },
+      {
+        "path": ".github/workflows/repository-index-eck.yml",
+        "blob_sha": "c520ea7444e97a73824e68dd2a494e0d311fae44"
+      },
+      {
+        "path": ".github/workflows/telegram-ci.yml",
+        "blob_sha": "395308a8ff9a639dde8e4fbc5725bba9fbc143cf"
+      },
+      {
+        "path": ".github/workflows/trusted-wave-gates.yml",
+        "blob_sha": "8486f1836eebaa509815d9ce622f9c2ab0fcbbf9"
+      },
+      {
+        "path": ".github/workflows/wave-progression.yml",
+        "blob_sha": "67c37a192fe225ebe8ed6f2b82f4417e00797c5a"
+      },
+      {
+        "path": ".github/workflows/word-semantic-model.yml",
+        "blob_sha": "70f36ce8827c9af8da0bbbfb4294c7e57e501fcc"
+      },
+      {
+        "path": ".github/workflows/worker-leases.yml",
+        "blob_sha": "e21e9fd1293fbad335812c9fcc9555039831f746"
+      },
+      {
+        "path": ".github/workflows/worker-proposals.yml",
+        "blob_sha": "3038d0219b091e99a118bffdb51350b6688cb5c3"
+      },
+      {
+        "path": ".github/workflows/wp10-scale-optimization.yml",
+        "blob_sha": "39ae7ff5a93c60a7dfa23f0008d79da9d8fea73a"
+      },
+      {
+        "path": "docs/PHASE10-RUNTIME-OBSERVATORY.md",
+        "blob_sha": "813aa5111ff5c233fc23f15d036ca6d90a52b262"
+      },
+      {
+        "path": "docs/PHASE11-PHASE-UPGRADE-ENGINE.md",
+        "blob_sha": "9e6cc7b040dc6df11dcbd61eeafd12985b431fea"
+      },
+      {
+        "path": "docs/WAVE1-10-CRITICAL-GAPS-AND-TRUSTED-RELEASE-GATES.md",
+        "blob_sha": "6856424be3d5abdc47487709477b736791dad6b6"
+      },
+      {
+        "path": "docs/WAVE1-10-DEEP-AUDIT-AND-NEXT-BUILD-PLAN-2026-11-21.md",
+        "blob_sha": "f56378b3b4f02fb5dbd6c7fef9c3573cfa0983e9"
+      },
+      {
+        "path": "docs/WAVE1-10-PROGRESSION-AND-INTEGRATION.md",
+        "blob_sha": "99040cbf07ca3feff3b30c5429b3899950e34ee0"
+      },
+      {
+        "path": "docs/WAVE10-OBSERVATORY-HARDENING.md",
+        "blob_sha": "6292510f747b58090bbed82ec2eec551984536c6"
+      },
+      {
+        "path": "docs/WAVE9-RESILIENT-STAGING-OPERATIONS.md",
+        "blob_sha": "fc813d851fedea1830a0c363ce307b998fce7f75"
+      },
+      {
+        "path": "docs/WORD-SEMANTIC-MODEL.md",
+        "blob_sha": "99a46db9ef28f9696782657e4db303eeba6e9227"
+      },
+      {
+        "path": "docs/architecture/KRATT-AUTHORIZED-CONSTRUCTION-EXECUTION-ORCHESTRATOR-V1.md",
+        "blob_sha": "d4e859f2ac6532b768e4f5ea577260a123c51278"
+      },
+      {
+        "path": "docs/architecture/KRATT-CONSTRUCTION-EXECUTION-LEDGER-V1.md",
+        "blob_sha": "cc8db34a607e95a810f8da801d469adc1473c95b"
+      },
+      {
+        "path": "docs/architecture/KRATT-REFLECTION-RECOVERY-JOURNAL-V1.md",
+        "blob_sha": "0b94086b097be8a2cb6a4f83c0a904a4cfbf51aa"
+      },
+      {
+        "path": "docs/chiro-x-wave2/ADR-001-dependency-security-remediation.md",
+        "blob_sha": "9cc333f69d43d02e5c8ebab8efe35d863a9b722e"
+      },
+      {
+        "path": "docs/chiro-x-wave2/BASELINE.md",
+        "blob_sha": "798c9ca5096d76b0284db6b424c317fbc98ae32b"
+      },
+      {
+        "path": "docs/chiro-x-wave2/BUILD-PLAN.md",
+        "blob_sha": "6a3a1140b58eda3ef6a87a266a6341b3391a73c4"
+      },
+      {
+        "path": "docs/chiro-x-wave2/DEPENDENCY-MAP.md",
+        "blob_sha": "5b705094a05ff38c0be50688552a855963ce7192"
+      },
+      {
+        "path": "docs/chiro-x-wave2/FAILURE-MODE-ANALYSIS.md",
+        "blob_sha": "4885b05673ecce62934bcf21754391a0710428f2"
+      },
+      {
+        "path": "docs/chiro-x-wave2/REPOSITORY-BOUNDARIES.md",
+        "blob_sha": "58c1609b6084eb688d178900f7b370edbc3aea1a"
+      },
+      {
+        "path": "docs/chiro-x-wave2/RISK-REGISTER.md",
+        "blob_sha": "f67b062ab47cc95f5b39a6fa013eaa78c8ed6656"
+      },
+      {
+        "path": "docs/chiro-x-wave2/contracts/CONTRACTS.md",
+        "blob_sha": "6c6fc8cd112091b57176f18154303395df53ac77"
+      },
+      {
+        "path": "docs/chiro-x-wave2/contracts/ERROR-CATALOG.md",
+        "blob_sha": "96b55be799279b0593a0ca92e92f948b131e4db3"
+      },
+      {
+        "path": "docs/chiro-x-wave2/contracts/EVENT-CATALOG.md",
+        "blob_sha": "cb97cbdbdcd1f8ea373fa8df0e5fef9ae5a7ab2e"
+      },
+      {
+        "path": "docs/chiro-x-wave2/contracts/SCHEMA-COMPATIBILITY.md",
+        "blob_sha": "520fcad4e5c3a5470f54bd9aaf24012809562de8"
+      },
+      {
+        "path": "docs/chiro-x-wave2/contracts/examples/task.json",
+        "blob_sha": "fc543f1f867becd85b22060a59f9fc501d9d1237"
+      },
+      {
+        "path": "docs/chiro-x-wave2/workstreams/agent-1-runtime.md",
+        "blob_sha": "46003f6c7e2c047611d984fb84a940cf307add9d"
+      },
+      {
+        "path": "docs/chiro-x-wave2/workstreams/agent-2-aura.md",
+        "blob_sha": "9efcdeec591da81e341c764318e9e876f85e20cf"
+      },
+      {
+        "path": "docs/chiro-x-wave2/workstreams/agent-3-evidence.md",
+        "blob_sha": "c0143378b964145d5d9043c89a84e15b54233cb9"
+      },
+      {
+        "path": "docs/chiro-x-wave2/workstreams/agent-4-evaluation.md",
+        "blob_sha": "9649508fbc3d13dbed226024086bf1c73b0e6020"
+      },
+      {
+        "path": "docs/chiro-x-wave2/workstreams/agent-5-edge-ui.md",
+        "blob_sha": "93aa1dc830277455557514e90d2ad72b7a4b16c5"
+      },
+      {
+        "path": "docs/chiro-x-wave2/workstreams/agent-6-security.md",
+        "blob_sha": "73d896b26ac136400edaeaa8331034c41ed6975d"
+      },
+      {
+        "path": "docs/cloud/EDGE-PICO-CLOUD-ARCHITECTURE-V1.md",
+        "blob_sha": "73b0d70351188bdbea769517db20ea6759d34090"
+      },
+      {
+        "path": "docs/engineering/BRANCH-DIVERGENCE-AUDIT.md",
+        "blob_sha": "fe689a640390f7ed741947529d24bb2a2b65a17a"
+      },
+      {
+        "path": "docs/engineering/NEXT-ARCHITECTURE-WORKSTREAMS-2026-11-08.md",
+        "blob_sha": "8645db17ee6fed1b26e40a24999a82a804355ea6"
+      },
+      {
+        "path": "docs/memory/SEMANTIC-RETRIEVAL-EVALUATION-V1.md",
+        "blob_sha": "73baaf890c25a06d356733d74cdebd3a3615e1bd"
+      },
+      {
+        "path": "docs/runtime/KERNEL-FIRST-EVIDENCE-RUNTIME-V1.md",
+        "blob_sha": "b682d8e5d15bd0cb90f7f221da6c9092ae5ce22f"
+      },
+      {
+        "path": "docs/runtime/KRATT-PRIME-EVIDENCE-RUNTIME-STAGES-V1.md",
+        "blob_sha": "369cd43002d15709d389bee52a797b53226dae8f"
+      },
+      {
+        "path": "docs/runtime/LOCAL-EVIDENCE-OPERATOR-V1.md",
+        "blob_sha": "0bb45a0adfe1d2d297505c7f9e4fdf585e434260"
+      },
+      {
+        "path": "docs/runtime/LOCAL-GIT-ECK-INDEX-V1.md",
+        "blob_sha": "b92f875fd3c763ed3ec66108d0e905ad4a3e336f"
+      },
+      {
+        "path": "docs/runtime/NODE-RUNTIME-SUPERVISOR-ARCHITECTURE-2026-11-08.md",
+        "blob_sha": "2a2027b75a11a507162abda021514eb6f67da7b1"
+      },
+      {
+        "path": "docs/runtime/WORKER-PICO-CLOUD-PROPOSALS-V1.md",
+        "blob_sha": "c033c75f2089623cc8e30105c6b1757c5bf4c097"
+      },
+      {
+        "path": "docs/runtime/WP-10-SCALE-OPTIMIZATION-V1.md",
+        "blob_sha": "2501a97fba621ea20beddb2d693df2f2d5788377"
+      },
+      {
+        "path": "packages/kratt-core/CHIRO-X.md",
+        "blob_sha": "f89681a9d682356b5cb1fc59e0071c952e0067c6"
+      },
+      {
+        "path": "packages/kratt-core/migrations/0005_semantic_memory.sql",
+        "blob_sha": "6d20c7916f46d3c62c7b7c43e7dec692c0e2d8f7"
+      },
+      {
+        "path": "packages/kratt-core/src/canonical-json.mjs",
+        "blob_sha": "6adcb2ca859a59a68d8b3e35a4f114c1e5d60cea"
+      },
+      {
+        "path": "packages/kratt-core/src/chiro-phase11-pipeline.mjs",
+        "blob_sha": "9f3050640493055bb22ee1ee99bec7fc862a5bdb"
+      },
+      {
+        "path": "packages/kratt-core/src/chiro-x.mjs",
+        "blob_sha": "9c3a54c20b6853ee7ff98181e8d690807e6f312c"
+      },
+      {
+        "path": "packages/kratt-core/src/construction-execution-orchestrator.mjs",
+        "blob_sha": "ca4faa726d354784dbb70832c4e32f418cf4b064"
+      },
+      {
+        "path": "packages/kratt-core/src/integrations/steel/mapper.mjs",
+        "blob_sha": "96792b299d73793bba566c4acd38c923426eb19c"
+      },
+      {
+        "path": "packages/kratt-core/src/meridian-truth-chain.mjs",
+        "blob_sha": "27b86279bed111a188280944f1ece1db0a99e1aa"
+      },
+      {
+        "path": "packages/kratt-core/src/node-runtime-profile.mjs",
+        "blob_sha": "00e598cd6af43ff230d39c192a1d66d2d5c45b68"
+      },
+      {
+        "path": "packages/kratt-core/src/observed-operation.mjs",
+        "blob_sha": "0a10ebbfaad8747ae231b820e5cd7f0f79414eb3"
+      },
+      {
+        "path": "packages/kratt-core/src/phase-upgrade-engine.mjs",
+        "blob_sha": "fb478f97ca1c5f11f707ea10d5abbd799feddcdb"
+      },
+      {
+        "path": "packages/kratt-core/src/phase11-migration-contract.mjs",
+        "blob_sha": "c3ef2847b4999961d546089134476ecaabbbdd8b"
+      },
+      {
+        "path": "packages/kratt-core/src/phase11-wave10-integration.mjs",
+        "blob_sha": "3943054440d0169294088a5d30ba594b51e8ea61"
+      },
+      {
+        "path": "packages/kratt-core/src/pip-contracts.mjs",
+        "blob_sha": "300ec23fe59b293cb68c67208ed3ebc63d316475"
+      },
+      {
+        "path": "packages/kratt-core/src/postgres-runtime-observatory-store.mjs",
+        "blob_sha": "266c14f89dec4fdd6a66484eda30d2633eb6a386"
+      },
+      {
+        "path": "packages/kratt-core/src/postgres-semantic-memory-store.mjs",
+        "blob_sha": "85b010cbf1aebe0dc33cf31f55659ad81559ad49"
+      },
+      {
+        "path": "packages/kratt-core/src/reflection-engine.mjs",
+        "blob_sha": "eaab4a339c6f63a1d46f6290afc362e5a6ae4723"
+      },
+      {
+        "path": "packages/kratt-core/src/reflection-recovery.mjs",
+        "blob_sha": "88e4a58c781fb0c59430f121739916db1d521f14"
+      },
+      {
+        "path": "packages/kratt-core/src/runtime-observatory.mjs",
+        "blob_sha": "f7a56787c8c007dba892fd5ff257c1a1a4288079"
+      },
+      {
+        "path": "packages/kratt-core/src/semantic-evidence-bridge.mjs",
+        "blob_sha": "a625f4ceb8c6a2ca3812ea0e7ab65de3533d1032"
+      },
+      {
+        "path": "packages/kratt-core/src/semantic-ingestion-runtime.mjs",
+        "blob_sha": "26fec77e40397f1b73c4d359504edac933a1a82b"
+      },
+      {
+        "path": "packages/kratt-core/src/semantic-policy-authorizer.mjs",
+        "blob_sha": "7a3a28969e6ef5bb105c41e7bd977ad378f75e8e"
+      },
+      {
+        "path": "packages/kratt-core/src/trusted-wave-gate.mjs",
+        "blob_sha": "4a34b1558d9c78679684681494d664ecec700742"
+      },
+      {
+        "path": "packages/kratt-core/src/wave-progression.mjs",
+        "blob_sha": "8a517362f811bcdfa6297055bb557f453af9d07c"
+      },
+      {
+        "path": "packages/kratt-core/src/wave2-contracts.mjs",
+        "blob_sha": "c7a031c3267f014d59b514a4e33250f9b8c94f07"
+      },
+      {
+        "path": "packages/kratt-core/src/word-semantic-model.mjs",
+        "blob_sha": "105eec17721c93a88a8bcb1eb41fae2b7bdb1ff9"
+      },
+      {
+        "path": "packages/kratt-core/test/canonical-json.test.mjs",
+        "blob_sha": "38c1c0d9113b850d449d6e05f7ef52ad923f53f5"
+      },
+      {
+        "path": "packages/kratt-core/test/chiro-phase11-pipeline.test.mjs",
+        "blob_sha": "a02f7e019249f7b29a3db639b6bf54ba6d88f889"
+      },
+      {
+        "path": "packages/kratt-core/test/chiro-x.test.mjs",
+        "blob_sha": "f9402f142af83264fcc012bf0ed79d9e683ec827"
+      },
+      {
+        "path": "packages/kratt-core/test/construction-execution-ledger.test.mjs",
+        "blob_sha": "5d17891a3a8ae70244b0472cd80b0ab6e8f4da9f"
+      },
+      {
+        "path": "packages/kratt-core/test/construction-execution-orchestrator.test.mjs",
+        "blob_sha": "4ed57e9b6b4998cd4fb9da543c8c91b1b7c790d2"
+      },
+      {
+        "path": "packages/kratt-core/test/control-desk-contract.test.mjs",
+        "blob_sha": "9d57e0af735f96833a51b720ea0581ac9388a8bd"
+      },
+      {
+        "path": "packages/kratt-core/test/meridian-truth-chain.test.mjs",
+        "blob_sha": "876d40696e3c879a576803504a28b9c9dd0ce39e"
+      },
+      {
+        "path": "packages/kratt-core/test/node-runtime-profile.test.mjs",
+        "blob_sha": "2749ebce895b8b7f42e626ef9df1d12ce1675800"
+      },
+      {
+        "path": "packages/kratt-core/test/observed-operation.test.mjs",
+        "blob_sha": "e1c3c3f2febc9cd7d6330d3f9adf6203e79a7f90"
+      },
+      {
+        "path": "packages/kratt-core/test/phase-upgrade-engine.test.mjs",
+        "blob_sha": "b639641cd91844dd327386ee833361d8b765a95a"
+      },
+      {
+        "path": "packages/kratt-core/test/phase11-migration-contract.test.mjs",
+        "blob_sha": "df92bf1a01911c4287c7db2c519abedb2075a24f"
+      },
+      {
+        "path": "packages/kratt-core/test/phase11-wave10-integration.test.mjs",
+        "blob_sha": "fba03da6c56a6bcbaab3b2af451b74f3c4878bf4"
+      },
+      {
+        "path": "packages/kratt-core/test/postgres-runtime-observatory-store.test.mjs",
+        "blob_sha": "53b69cdb4b45d34ed0643f8d35a328728e2e0d31"
+      },
+      {
+        "path": "packages/kratt-core/test/postgres-semantic-memory-store.test.mjs",
+        "blob_sha": "dff44d503ed55c5503fb6d87147a12a8fb0cc54e"
+      },
+      {
+        "path": "packages/kratt-core/test/reflection-engine.test.mjs",
+        "blob_sha": "fdc520f098c1f858b9d76941569930d9c770b03a"
+      },
+      {
+        "path": "packages/kratt-core/test/reflection-recovery.test.mjs",
+        "blob_sha": "224d8020a5f78c22239b32dc9ccfdef044f89a47"
+      },
+      {
+        "path": "packages/kratt-core/test/runtime-observatory.test.mjs",
+        "blob_sha": "9773a72d13c08c8c98552739d7f8c633acffe49a"
+      },
+      {
+        "path": "packages/kratt-core/test/semantic-ingestion-runtime.test.mjs",
+        "blob_sha": "a560a1c29f9d4d9b975227395cd17845cd8ce085"
+      },
+      {
+        "path": "packages/kratt-core/test/semantic-policy-authorizer.test.mjs",
+        "blob_sha": "c26eba7d07a186077cf5eedcfb85d737bb13d973"
+      },
+      {
+        "path": "packages/kratt-core/test/steel-mapper.test.mjs",
+        "blob_sha": "c44803f6ba24ca11492767fa946f2f5b756278c2"
+      },
+      {
+        "path": "packages/kratt-core/test/trusted-wave-gate.test.mjs",
+        "blob_sha": "de180dc2e5e99d38b8dbfde3e226dc1791cd0d4d"
+      },
+      {
+        "path": "packages/kratt-core/test/wave-progression.test.mjs",
+        "blob_sha": "ebb92c3c4adf32de2660beb75e1d226a440189dc"
+      },
+      {
+        "path": "packages/kratt-core/test/wave2-contracts.test.mjs",
+        "blob_sha": "b6a119df94b2b0efd7416f2db1306bdadfe0d897"
+      },
+      {
+        "path": "packages/kratt-core/test/word-semantic-evidence-bridge.test.mjs",
+        "blob_sha": "3595978eec01de1ac904592bb15f4ba03038abdf"
+      },
+      {
+        "path": "packages/kratt-core/test/word-semantic-model.test.mjs",
+        "blob_sha": "376a333f0a8b14004e61f9f27b85256b977028eb"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/observed-telegram-ingestion.mjs",
+        "blob_sha": "78434433112116001d9a00095c8ec1b4dcde0faf"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/phase11-runtime.mjs",
+        "blob_sha": "568180b9d8b1abcdff910643765bd66a30bc21ca"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/runtime-observatory-api.mjs",
+        "blob_sha": "c50c7cd04cdfff1293893171202eff1a3a173ee5"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/semantic-agent-pipeline.mjs",
+        "blob_sha": "b6296e0705a4b3ad343d0bbe3245878d2872208e"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/observed-telegram-ingestion.test.mjs",
+        "blob_sha": "eb98d23efcda92db43bd61cfcf45f54903c2d77c"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/phase11-runtime.test.mjs",
+        "blob_sha": "37c2b8fe77fab5af606744ff543147124c9d01ba"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/runtime-observatory-api.test.mjs",
+        "blob_sha": "70a27053f743acb7f6ec67fbf6bd39dbf92985c8"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/semantic-agent-pipeline.test.mjs",
+        "blob_sha": "10ac0b31086e3850bdfcdb26834cfca109169269"
+      },
+      {
+        "path": "packages/kratt-runtime/src/cli.mjs",
+        "blob_sha": "3859fee6713e2d869e456a017e5219b2bc2d380e"
+      },
+      {
+        "path": "packages/kratt-runtime/src/config.mjs",
+        "blob_sha": "dc6ba870dd5bfd7b11a67963872f9a020e50d69d"
+      },
+      {
+        "path": "packages/kratt-runtime/src/local-git-source.mjs",
+        "blob_sha": "564cae6035cc1941008a57b8686078a0c65e1d16"
+      },
+      {
+        "path": "packages/kratt-runtime/src/logger.mjs",
+        "blob_sha": "da1e9078ecfad454f84d78940fc0ea46d5c71e11"
+      },
+      {
+        "path": "packages/kratt-runtime/src/persisted-evidence-reflection.mjs",
+        "blob_sha": "11942b4f483f578ae4183f7dd4904edfb80caf11"
+      },
+      {
+        "path": "packages/kratt-runtime/src/repository-evidence-pipeline.mjs",
+        "blob_sha": "4fda9e6e15fa77f9f438a3ce1d9bb12b271fa4ba"
+      },
+      {
+        "path": "packages/kratt-runtime/src/repository-index.mjs",
+        "blob_sha": "76a21ca0b57516ca6df039f49460ab131c53247e"
+      },
+      {
+        "path": "packages/kratt-runtime/src/scale-optimizer.mjs",
+        "blob_sha": "c5a985be976e6c4296d9a90d847111210f68d4f8"
+      },
+      {
+        "path": "packages/kratt-runtime/src/semantic-retrieval-evaluator.mjs",
+        "blob_sha": "ba9fec59b2e2aeec4898e7d96f637b427a668bba"
+      },
+      {
+        "path": "packages/kratt-runtime/src/server.mjs",
+        "blob_sha": "a4dccb839dddddd20d5816b3dfc52fbf81d4ae7d"
+      },
+      {
+        "path": "packages/kratt-runtime/src/worker-contract.mjs",
+        "blob_sha": "637785abf824784168388a20a10c73b0165216d8"
+      },
+      {
+        "path": "packages/kratt-runtime/src/worker-proposal.mjs",
+        "blob_sha": "acea88149cd8e5e8180285b6470bcd34ca609151"
+      },
+      {
+        "path": "packages/kratt-runtime/test/durable-evidence.test.mjs",
+        "blob_sha": "6fe122e1482624cdd374c21587b3834c4eca0400"
+      },
+      {
+        "path": "packages/kratt-runtime/test/evidence-kernel.test.mjs",
+        "blob_sha": "fd6905bf8a4e6c3a344464b841ca959763bf3b57"
+      },
+      {
+        "path": "packages/kratt-runtime/test/local-git-source.test.mjs",
+        "blob_sha": "130274ddfe76ab43c7f5041778ebdfee0c2aa331"
+      },
+      {
+        "path": "packages/kratt-runtime/test/operator-cli.test.mjs",
+        "blob_sha": "f097e45702c6f4d9350e72ab54798ddf50f5bca3"
+      },
+      {
+        "path": "packages/kratt-runtime/test/persisted-evidence-reflection.test.mjs",
+        "blob_sha": "d49ce053e5a614e491a0d764f77c08291b307f3d"
+      },
+      {
+        "path": "packages/kratt-runtime/test/runtime.test.mjs",
+        "blob_sha": "fcbfe19af895127ccfac4fb7b486118134f96c82"
+      },
+      {
+        "path": "packages/kratt-runtime/test/scale-optimizer.test.mjs",
+        "blob_sha": "e60ffe8cd433b6ba94ace714b3ad7cb1d3b29918"
+      },
+      {
+        "path": "packages/kratt-runtime/test/semantic-retrieval-evaluator.test.mjs",
+        "blob_sha": "b87d1853334feaa3cd9cd7f9a57e805f7d263ea0"
+      },
+      {
+        "path": "packages/kratt-runtime/test/worker-lease-coordinator.test.mjs",
+        "blob_sha": "7bc83fa561f98bfb67542d6adaf1c4d15f4d775a"
+      },
+      {
+        "path": "packages/kratt-runtime/test/worker-proposal.test.mjs",
+        "blob_sha": "c50b2fd8ad85facfe0a810cc37b97221ab698089"
+      },
+      {
+        "path": "programs/telegram/README.md",
+        "blob_sha": "581cc3e915df16f02c691a8ef78b9dcbe06c74b1"
+      },
+      {
+        "path": "programs/telegram/SECURITY-AND-INTEGRATION-PLAN.md",
+        "blob_sha": "5b2cf2a6910465bbfffd619de45d5ffdb7b40a8a"
+      },
+      {
+        "path": "programs/telegram/migrations/001_telegram_inbox.sql",
+        "blob_sha": "a456dd50bfc5387153fc8894f6c80b6ceaeb812b"
+      },
+      {
+        "path": "programs/telegram/package.json",
+        "blob_sha": "ce0ca02395bc6accc39eff7fb205845fb51a0879"
+      },
+      {
+        "path": "programs/telegram/src/adapters/bot-api.mjs",
+        "blob_sha": "a89e7c94180d329f9e6833ea697b6ed87f0f0187"
+      },
+      {
+        "path": "programs/telegram/src/adapters/kratt-policy-dispatcher.mjs",
+        "blob_sha": "3209f268735babd6c011b34a02c812857d0a9080"
+      },
+      {
+        "path": "programs/telegram/src/adapters/postgres-inbox.mjs",
+        "blob_sha": "e8681ddb4d4dcecf28d905370af959007946e824"
+      },
+      {
+        "path": "programs/telegram/src/adapters/webhook-handler.mjs",
+        "blob_sha": "0df8010946674e3f3da60d88b6b45c5c83aeb987"
+      },
+      {
+        "path": "programs/telegram/src/contracts/telegram-update.mjs",
+        "blob_sha": "5631b2b2eade01c190c9547028c407a7394943fe"
+      },
+      {
+        "path": "programs/telegram/src/domain/payment-state.mjs",
+        "blob_sha": "feba90ac555d5c53b601d5aaf0ec24cd26108c68"
+      },
+      {
+        "path": "programs/telegram/src/domain/telegram-payment.mjs",
+        "blob_sha": "e7f5a0a4916c13fc276615298e564622443ca234"
+      },
+      {
+        "path": "programs/telegram/src/index.mjs",
+        "blob_sha": "8cf246f72f1c1b6a29090ad790d3ec761d41ac14"
+      },
+      {
+        "path": "programs/telegram/src/security/mini-app-init-data.mjs",
+        "blob_sha": "1a24079c86757c2e6f3551f001ddd3bf6b17d0e4"
+      },
+      {
+        "path": "programs/telegram/src/security/webhook-secret.mjs",
+        "blob_sha": "ee8eb7d9042711bae84383e11d964f5cfcba5dd7"
+      },
+      {
+        "path": "programs/telegram/test/contracts.test.mjs",
+        "blob_sha": "725052cee428ff8eada48085bae7645e0af52ae5"
+      },
+      {
+        "path": "programs/telegram/test/kratt-policy-dispatcher.test.mjs",
+        "blob_sha": "a02b937a7bc44087a98ff4c118c256f3c092baf0"
+      },
+      {
+        "path": "programs/telegram/test/postgres-inbox.test.mjs",
+        "blob_sha": "ee0b4bf4a5a9a4a8a1afd291fc99bc28286d7a24"
+      },
+      {
+        "path": "programs/telegram/test/security-and-adapters.test.mjs",
+        "blob_sha": "621d0dad2eadf9b9132e7d7b02278abd7bf3a6c9"
+      },
+      {
+        "path": "programs/web/kratt-control-desk/README.md",
+        "blob_sha": "550abe22a9afee9096e96c79fc9f15c581613cd1"
+      },
+      {
+        "path": "programs/web/kratt-control-desk/app.js",
+        "blob_sha": "d54fdc1142d4fce53f75a62e8fcd301e73f24cc8"
+      },
+      {
+        "path": "programs/web/kratt-control-desk/index.html",
+        "blob_sha": "1a36c811cc7ef4254706666b907bd2b643828b3c"
+      },
+      {
+        "path": "programs/web/kratt-control-desk/styles.css",
+        "blob_sha": "0f539551fdff97284f60dc0ad3fbda3974ec5743"
+      },
+      {
+        "path": "scripts/lint-runtime.mjs",
+        "blob_sha": "8c1a76ac899be0829cb9322b73f7853665a75568"
+      },
+      {
+        "path": "scripts/wave10-verify-runtime-observatory.mjs",
+        "blob_sha": "b11c44785e4eed5d6b09684d5fc6bdc7e08b67ae"
+      }
+    ]
+  },
+  "component_inventory": [
+    {
+      "path": "packages/kratt-core/src/prime-store.mjs",
+      "classification": "DUPLICATE_CANDIDATE",
+      "state": "DIVERGED_BLOB",
+      "reason": "Same path exists in both repositories but blob contents differ; compare journal format, locking, recovery and hash-chain semantics before promoting either implementation."
+    },
+    {
+      "path": "packages/kratt-core/src/outbox-worker.mjs",
+      "classification": "DUPLICATE_CANDIDATE",
+      "state": "DIVERGED_BLOB",
+      "reason": "Same path exists in both repositories but worker lifecycle and lease semantics require a reviewed diff."
+    },
+    {
+      "path": "packages/kratt-core/src/postgres-outbox-store.mjs",
+      "classification": "DUPLICATE_CANDIDATE",
+      "state": "DIVERGED_BLOB",
+      "reason": "Same path exists in both repositories; database fencing and migration compatibility must be compared."
+    },
+    {
+      "path": "packages/kratt-core/src/policy.mjs",
+      "classification": "DUPLICATE_CANDIDATE",
+      "state": "DIVERGED_BLOB",
+      "reason": "Same path differs; authorization rule and approval semantics cannot be assumed equivalent."
+    },
+    {
+      "path": "packages/kratt-core/src/contracts.mjs",
+      "classification": "DUPLICATE_CANDIDATE",
+      "state": "DIVERGED_BLOB",
+      "reason": "Same path differs; API and event contract versions need explicit reconciliation."
+    },
+    {
+      "path": "packages/kratt-core/src/evidence-ledger.mjs",
+      "classification": "SHARED_CONTRACT",
+      "state": "IDENTICAL_BLOB",
+      "reason": "Blob is identical at both heads; confirm consuming contracts and ownership before moving or extracting it."
+    },
+    {
+      "path": "packages/kratt-core/src/policy-router.mjs",
+      "classification": "SHARED_CONTRACT",
+      "state": "IDENTICAL_BLOB",
+      "reason": "Blob is identical at both heads; route decisions remain separate from execution grants."
+    },
+    {
+      "path": "packages/kratt-core/src/memory-ledger.mjs",
+      "classification": "SHARED_CONTRACT",
+      "state": "IDENTICAL_BLOB",
+      "reason": "Blob is identical at both heads; persistent typed-memory integration and ownership still need verification."
+    },
+    {
+      "path": "packages/kratt-core/src/adapter-registry.mjs",
+      "classification": "ADAPTER",
+      "state": "IDENTICAL_BLOB",
+      "reason": "Identical adapter registry implementation exists at both heads; connector activation is not implied."
+    },
+    {
+      "path": "packages/kratt-core/src/authorized-dispatch.mjs",
+      "classification": "UNVERIFIED",
+      "state": "PERSONAL_ONLY",
+      "reason": "Exists only in personal repo at the observed heads; organizational equivalent or promotion decision not established."
+    },
+    {
+      "path": "packages/kratt-orchestrator/",
+      "classification": "UNVERIFIED",
+      "state": "PERSONAL_REPOSITORY_SCOPE",
+      "reason": "Personal repository contains the orchestrator package; no organizational same-path package was found in the observed tree."
+    },
+    {
+      "path": "products/kratt-prime-console/",
+      "classification": "PRODUCT_SHELL",
+      "state": "PERSONAL_REPOSITORY_SCOPE",
+      "reason": "Personal repository declares a separate local-first Signal-to-Evidence console."
+    },
+    {
+      "path": "programs/web/",
+      "classification": "PRODUCT_SHELL",
+      "state": "ORGANIZATION_REPOSITORY_SCOPE",
+      "reason": "Organization README declares the root/web program to be the AURA visualizer/PWA shell."
+    },
+    {
+      "path": "packages/kratt-core/src/integrations/steel/mapper.mjs",
+      "classification": "ADAPTER",
+      "state": "ORGANIZATION_ONLY",
+      "reason": "Organization repository contains a Steel mapper adapter absent at the same path in personal repo."
+    },
+    {
+      "path": "packages/goliath-kernel/",
+      "classification": "EXPERIMENTAL",
+      "state": "PERSONAL_REPOSITORY_SCOPE",
+      "reason": "README identifies a kernel-facing specimen, not the independent GOLIATH OS repository."
+    }
+  ],
+  "work_items": {
+    "github_pull_requests": [
+      {
+        "number": 98,
+        "state": "OPEN",
+        "draft": true,
+        "head": "408bdc31c07bdbfe018e455cf5b1060a90946cb7",
+        "base_comparison": {
+          "ahead": 4,
+          "behind": 18
+        },
+        "classification": "DUPLICATE_CANDIDATE",
+        "next_action": "Preserve branch and history; use only as source patch, not merge target."
+      },
+      {
+        "number": 100,
+        "state": "MERGED",
+        "draft": false,
+        "merged_at": "2026-12-08T03:08:58Z",
+        "next_action": "Inspect real authority bindings; merge does not prove external provider activation."
+      },
+      {
+        "number": 101,
+        "state": "OPEN",
+        "draft": true,
+        "head": "260a1a03f91c35868f6ad5f2bb8ca443714c2f95",
+        "next_action": "Use as previous register snapshot; do not merge without review."
+      },
+      {
+        "number": 110,
+        "state": "OPEN",
+        "draft": true,
+        "head": "b4e5f450fb7a747743b1231c08ce55c380a9416a",
+        "branch": "feat/w03-jackbot-event-integrity-reconciled-2026-12-08",
+        "next_action": "Independent review; do not merge automatically.",
+        "ci": {
+          "ci": 47981408688,
+          "kratt_prime_ci": 47981408635,
+          "hardening": 47981408641,
+          "governed_inference_durability": 47981408952,
+          "all": "SUCCESS"
+        }
+      }
+    ],
+    "gitlab": {
+      "project": "ARHIDEKT/my-side-project",
+      "project_id": 85678631,
+      "main_sha": "ae2eb42a16bc4e2a32c4da8b479e98141d73108b",
+      "main_pipeline": {
+        "id": 3164180226,
+        "iid": 448,
+        "status": "success_with_warnings",
+        "jobs": {
+          "success": [
+            "evidence_capsule",
+            "build_smoke",
+            "quality_baseline",
+            "contracts_unit",
+            "kratt_unit",
+            "repo_governance"
+          ],
+          "allowed_failure": [
+            "format_debt_report"
+          ]
+        }
+      },
+      "open_merge_requests": [
+        {
+          "iid": 53,
+          "head_sha": "63e1417bf65ac250038a09c07188d7208b72c4bc",
+          "draft": true,
+          "pipeline": {
+            "id": 3156124733,
+            "status": "success"
+          }
+        },
+        {
+          "iid": 51,
+          "head_sha": "144fc663645fe1cb7aab28a0063510fa32935b8c",
+          "draft": false,
+          "pipeline": {
+            "id": 3147977413,
+            "status": "failed"
+          }
+        },
+        {
+          "iid": 52,
+          "head_sha": "260b3233dfe8ad2db241fac801e2d28724e8fcde",
+          "draft": false,
+          "pipeline": {
+            "id": 3147791838,
+            "status": "success"
+          }
+        },
+        {
+          "iid": 47,
+          "head_sha": "f5ba02d115c44939b48267d2b64f91cb81c2ffbb",
+          "draft": false,
+          "pipeline": {
+            "id": 2933292571,
+            "status": "failed"
+          }
+        }
+      ]
+    }
+  },
+  "host_composition": {
+    "module": "packages/kratt-orchestrator/src/host/openai-inference-postgres.mjs",
+    "default_enabled": false,
+    "required_injected_authorities": [
+      "loadInput",
+      "authorizeInference",
+      "resolveCredential",
+      "confirmAuthorization",
+      "reserveWorstCase",
+      "quoteUsage",
+      "blockPricing",
+      "settleUsage",
+      "recordEvidence",
+      "holdReservation",
+      "appendEvent",
+      "authorizeReconciliation",
+      "resolveReconciliation"
+    ],
+    "finding": "The PostgreSQL host composes lease fencing and transactional outbox operations but requires all authority operations as injected callbacks. The test integration fixture supplies deterministic stand-ins over an ephemeral PostgreSQL test database. No production CERBERUS/PANDORA/TÖEPÄRA host binding was verified.",
+    "provider_calls_made": false,
+    "next_gate": "Bind the existing real approval/policy, reservation/ledger, evidence verifier and event-store modules only after their exact interfaces and transaction boundaries are proven. Keep enabled=false until this is complete."
+  },
+  "services": [
+    {
+      "id": "lovable-observatory",
+      "system": "Lovable",
+      "project_id": "73811a83-bc19-46c1-bbec-2df468ace7c8",
+      "commit": "8f8a243fd3063d6a9cfd7bc4642553d30327ac00",
+      "status": "READ_VERIFIED",
+      "published": false,
+      "database_enabled": false,
+      "agent_status": "needs_attention",
+      "attention_reason": "out_of_credits",
+      "verified_behaviour": [
+        "GET-only client",
+        "HTTPS or localhost transport URL validation",
+        "bounded pagination",
+        "Zod response schemas",
+        "NOT_CONNECTED when no API URL",
+        "DEMO label separation"
+      ],
+      "unverified": [
+        "No authenticated backend API probe",
+        "No live data connection"
+      ]
+    },
+    {
+      "id": "base44-integration-hub",
+      "system": "Base44",
+      "app_id": "6ae4bb3a715e6e3a622dc661",
+      "version": "64fd570fa4760caf7a2eb8af48fa3fec6eb9b74d",
+      "status": "ERROR",
+      "branches": [
+        "main",
+        "feature/kratt-integration-gateway-v1"
+      ],
+      "entity_count": 24,
+      "security_observation": "Several entities expose empty or absent RLS predicates on selected operations (including Approval read/create, AuditRecord create, ExecutionContext create, Agent/Policy/Integration/Grant reads and User schema metadata); semantics require platform-specific validation. Do not weaken or mutate policies to clear the build.",
+      "next_action": "Identify the exact build error in the authorized Base44 Builder workflow; perform full RLS review before schema edits."
+    },
+    {
+      "id": "netlify-kratt-fabric",
+      "system": "Netlify",
+      "site_id": "1082c1a5-9e71-43ca-a70d-cf4c1c30c942",
+      "status": "READ_VERIFIED",
+      "current_deploy": "6b0bbd5d59c844d81da81c8d",
+      "deploy_status": "ready",
+      "context": "production",
+      "deploy_source": "api",
+      "commit_ref": null,
+      "branch": null,
+      "commit_url": null,
+      "release_provenance": "UNVERIFIED",
+      "next_action": "Establish a Git-backed preview chain separately; no settings or deploy changes made."
+    },
+    {
+      "id": "gitlab-my-side-project",
+      "system": "GitLab",
+      "project_id": 85678631,
+      "default_branch": "main",
+      "commit": "ae2eb42a16bc4e2a32c4da8b479e98141d73108b",
+      "status": "READ_VERIFIED",
+      "pipeline": 3164180226,
+      "pipeline_result": "success_with_warnings"
+    },
+    {
+      "id": "asana-kratt-prime",
+      "system": "Asana",
+      "project_id": "1220081688791735",
+      "status": "AUTHENTICATED",
+      "task_counts": {
+        "total": 85,
+        "completed": 15,
+        "incomplete": 70
+      },
+      "evidence_comments_added": [
+        "1220996266164836",
+        "1220975620847664"
+      ],
+      "next_action": "Keep P0 source reconciliation and release tasks open."
+    },
+    {
+      "id": "linear-kratt-prime",
+      "system": "Linear",
+      "project_id": "P-STE-4",
+      "project_status": "Planned",
+      "status": "AUTHENTICATED",
+      "updated_issue": {
+        "id": "STE-106",
+        "status": "In Progress",
+        "evidence_pr": 110,
+        "commit": "b4e5f450fb7a747743b1231c08ce55c380a9416a"
+      }
+    },
+    {
+      "id": "slack-3xtrinity",
+      "system": "Slack",
+      "status": "READ_VERIFIED",
+      "finding": "Search returned historical repository/CI decisions dated 2026-11-04 and no matching JACKBOT W03 thread for the query used; absence in search results is not proof of no decision."
+    },
+    {
+      "id": "figma-design",
+      "system": "Figma",
+      "status": "AUTHENTICATED",
+      "finding": "Account profile authenticated, but Figma Weave is not linked and no design file key/node was surfaced for this project; no design review claimed."
+    }
+  ],
+  "classifications": [
+    "CANONICAL",
+    "PRODUCT_SHELL",
+    "ADAPTER",
+    "SHARED_CONTRACT",
+    "EXPERIMENTAL",
+    "DUPLICATE_CANDIDATE",
+    "LEGACY",
+    "UNVERIFIED"
+  ],
+  "acceptance": {
+    "build_complete": "A code slice exists with passing focused and exact-head required checks.",
+    "integration_verified": "Requires authenticated end-to-end cross-system behaviour and durable evidence; not established for the ecosystem.",
+    "release_ready": "Requires independent review, clean provenance/security checks and explicit release gates; not established."
+  }
+}
