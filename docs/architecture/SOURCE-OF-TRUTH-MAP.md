@@ -1,0 +1,90 @@
+# 3XTRINITY / KRATT PRIME — Source-of-Truth Map
+
+**Observed:** 2026-12-08  
+**Register schema:** `3xtrinity.source-of-truth-inventory.v1`  
+**Permanent canonical repository:** NOT DECLARED
+
+## Executive finding
+
+The personal and organization KRATT PRIME repositories are separate, actively divergent histories — not mirrors. The current source register intentionally does not promote either repository as the permanent canonical source. The personal repository README describes an engineering workspace containing core/runtime/orchestrator and a separate console; the organization README describes an AURA visualizer with an additive KRATT runtime. Both contain substantive KRATT Core source.
+
+## Repository evidence
+
+| Repository | Observed main SHA | Files | Current role | Classification |
+|---|---|---:|---|---|
+| [Personal KRATT-PRIME](https://github.com/antonioportfelli-boop/KRATT-PRIME) | `3101cd6e5dea975f97659955afc4389ee5011c91` | 378 | Engineering workspace candidate with core/runtime/orchestrator and local console | UNVERIFIED |
+| [Organization KRATT-PRIME](https://github.com/3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME) | `e0f1510e4aec2c2437404b7c88030a189fb5a340` | 342 | AURA visualizer product shell with additive KRATT runtime | PRODUCT_SHELL |
+
+## Exact file comparison
+
+The recursive Git trees were inspected at the exact main heads above. There were **178 common relative paths**: **120 identical blobs** and **58 different blobs**. The personal repository has **200 personal-only paths**; the organization repository has **164 organization-only paths**.
+
+Important divergences include:
+
+- `packages/kratt-core/src/prime-store.mjs`
+- `packages/kratt-core/src/outbox-worker.mjs`
+- `packages/kratt-core/src/postgres-outbox-store.mjs`
+- `packages/kratt-core/src/policy.mjs`
+- `packages/kratt-core/src/contracts.mjs`
+
+These are material persistence, worker, authorization and contract boundaries. Do not copy one side over the other or merge historical branches without a reviewed component-level reconciliation.
+
+Identical blob examples include `evidence-ledger.mjs`, `policy-router.mjs`, `memory-ledger.mjs` and `adapter-registry.mjs`; identical content at two locations does not itself establish shared ownership or a release boundary.
+
+## Product and module boundaries
+
+| Component | Classification | Finding |
+|---|---|---|
+| Personal `packages/kratt-core/` overlapping with organization core | DUPLICATE_CANDIDATE | Several critical same-path files have diverged blobs |
+| Personal `packages/kratt-orchestrator/` | UNVERIFIED | Present in personal workspace; composition and ownership to be reconciled |
+| Personal `products/kratt-prime-console/` | PRODUCT_SHELL | Local-first Signal-to-Evidence console |
+| Personal AURA root shell | PRODUCT_SHELL | Separate visual product; not KRATT Console |
+| Organization `programs/web/` | PRODUCT_SHELL | AURA PWA / visualizer boundary |
+| Organization `packages/kratt-core/src/integrations/steel/mapper.mjs` | ADAPTER | Organization-specific STEEL mapper |
+| Personal `packages/goliath-kernel/` | EXPERIMENTAL | Kernel specimen; not proof of independent GOLIATH OS integration |
+
+The machine-readable inventory retains every path and blob SHA from both recursive trees, plus the classification notes and service register.
+
+## Connected platform evidence
+
+| System | Observed state | Important limitation |
+|---|---|---|
+| GitHub personal | READ_VERIFIED; isolated branch write and Draft PR verified | Main untouched; no merge |
+| GitHub organization | READ_VERIFIED | Separate history; no canonical promotion |
+| GitLab `ARHIDEKT/my-side-project` | READ_VERIFIED; main pipeline #448 passed with warnings | MR !51 and !47 have failed head pipelines |
+| Lovable Runtime Observatory | READ_VERIFIED | GET-only client; database disabled; unpublished; agent needs attention/out of credits |
+| Base44 Integration Hub | ERROR | Build status error; 24 entity schemas inspected; RLS needs security review |
+| Netlify `kratt-fabric` | READ_VERIFIED | Current production-context deploy is API upload with null commit/branch provenance |
+| Asana | AUTHENTICATED | 85 tasks; 70 incomplete; P0 work remains open |
+| Linear | AUTHENTICATED | Project remains Planned; STE-106 moved In Progress for active event-ledger work |
+| Slack | READ_VERIFIED | Retrieved historical decisions; no matching JACKBOT W03 thread in search result |
+| Figma | AUTHENTICATED | Weave not linked; no project design file key/node supplied |
+
+## Governed OpenAI host — implementation versus integration
+
+The personal mainline now contains `packages/kratt-orchestrator/src/host/openai-inference-postgres.mjs`. It defaults to disabled and requires thirteen injected authority callbacks before enabling. The current PostgreSQL integration tests use deterministic authority fixtures and an ephemeral database. The host adapter is real code, but the injected callbacks are not proof of live CERBERUS, PANDORA or TÖEPÄRA bindings. Keep inference disabled until actual policy/approval, cost reservation, credential resolution, independent evidence verification and event-store implementations are composed and contract-tested.
+
+## PR lineage and W03 evidence
+
+- PR #100 is now merged (2026-12-08); this is a refreshed state, not the previous open snapshot.
+- PR #98 remains open Draft and stale; its patch was reconciled onto a fresh branch rather than merged.
+- PR #101 remains an open documentation Draft.
+- PR #110 contains the first W03 durable event-store code slice. Exact head CI workflows all succeeded: CI #47981408688, KRATT PRIME CI #47981408635, KRATT hardening #47981408641 and governed inference durability #47981408952. Focused local Node 22.16 tests passed 14/14.
+- PR #110 remains Draft and unmerged.
+
+## Promotion order
+
+1. Keep current personal and organization histories untouched; do not mirror either.
+2. Independently review and accept/reject the W03 PR #110 patch.
+3. Reconcile the five critical divergent Core modules with contract-level tests and explicit owners.
+4. Compare orchestrator/runtime ownership and migration sequences before selecting a canonical boundary.
+5. Publish a signed/approved architecture decision record naming the canonical engine source and any product-shell repositories.
+6. Only after that decision, build cross-repo adapters and a reviewed migration plan.
+
+## Status semantics
+
+- **BUILD COMPLETE** means code and required local/exact-head tests exist and pass for the bounded slice.
+- **INTEGRATION VERIFIED** requires authenticated cross-system behaviour plus durable evidence.
+- **RELEASE READY** requires independent review, source provenance, security gates and explicit release approval.
+
+The ecosystem is not currently INTEGRATION VERIFIED or RELEASE READY.
