@@ -1,0 +1,5 @@
+# Verified outbox outcome adapter (v1)
+
+The server constructs the verifier with a trusted evidence port and supplies the authorized TaskEnvelope plus trusted lease and result context. The candidate contains only the schema, binding digest and evidence identifiers. The immutable verification reference binds task operation, principal, provider, lease fingerprint, outbox and correlation IDs, idempotency key, and request and response digests. No prompt, provider credential, lease token, or raw provider result is accepted by the proof shape.
+
+The verifier must use independent authoritative evidence, not a candidate-controlled function. The returned verification digest is not a reservation, a durable acknowledgement, authorization to dispatch, or proof that a live lease was valid. This adapter is not registered in the provider host. Atomic PostgreSQL finalization still needs to recheck lease, cancellation, expected task/principal and outcome binding, preserve an idempotent terminal record, and reconcile uncertain commits without external retries. Use isolated integration and concurrency tests before enabling any live provider.
