@@ -27,3 +27,9 @@ The focused test suite covers concurrent first writes, conflicting concurrent re
 - No distributed exactly-once claim is made. Delivery remains at-least-once with deduplication.
 - appendBatch remains sequential and is not an atomic transaction.
 - This work does not prove multi-process or PostgreSQL event-store behavior, external provider delivery, independent evidence verification, or the complete governed inference host composition.
+
+## Internal provider-host durable integration evidence
+
+The W03 branch also adds a composition test using the existing `createJackbotPostgresProviderHost` → `createJackbotIntelligenceService` → `createJackbotEventStore` and `createJackbotEcosystemGraph` contracts. The test backs the event, graph and report stores with a shared real local `PrimeStore` journal, executes the provider host with deterministic test adapters, verifies that 12 metadata events are persisted before the 12 signed test ACKs complete, reconstructs the services from a new PrimeStore instance, and confirms all 12 events and graph nodes are recovered.
+
+This is an internal durable integration test. Provider HTTP/authentication and outbox operations remain deterministic fixtures; it does not claim authenticated live GitHub/GitLab connectivity, multi-process PostgreSQL locking for the JACKBOT event journal, or production readiness.

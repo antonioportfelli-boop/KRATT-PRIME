@@ -7,6 +7,17 @@ import {
 import { createInMemoryJackbotFabricStore as createMemoryStore } from "../src/jackbot-integration-fabric.mjs";
 import { createJackbotPostgresProviderHost } from "../src/jackbot-provider-host.mjs";
 
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PrimeStore } from "../../kratt-core/src/prime-store.mjs";
+import { createJackbotEventStore } from "../src/jackbot-event-store.mjs";
+import { createJackbotEcosystemGraph } from "../src/jackbot-ecosystem-graph.mjs";
+import { createJackbotAnalysisEngine } from "../src/jackbot-analysis-engine.mjs";
+import { createJackbotReportEngine } from "../src/jackbot-report-engine.mjs";
+import { createJackbotReportStore } from "../src/jackbot-report-store.mjs";
+import { createJackbotIntelligenceService } from "../src/jackbot-intelligence-service.mjs";
+
 const STAMP = "2026-12-03T17:00:00.000Z";
 const SECRET_FREE_TOKEN = "mock-provider-token-not-real";
 const sha = value => createHash("sha256").update(value, "utf8").digest("hex");
@@ -484,4 +495,74 @@ test("successful GitLab pipelines map to completed events", async () => {
   assert.equal(persistedEvents.some(event => event.eventType === "scm.pipeline.failed"), false);
   assert.equal(calls.steel.length, 15);
   await host.stop();
+});
+
+
+function createPersistentIntelligenceService(path) {
+  const store = new PrimeStore({ path });
+  const analysisEngine = createJackbotAnalysisEngine({ now: () => STAMP });
+  return createJackbotIntelligenceService({
+    eventStore: createJackbotEventStore({ store, now: () => STAMP }),
+    ecosystemGraph: createJackbotEcosystemGraph({ store, now: () => STAMP }),
+    analysisEngine,
+    reportEngine: createJackbotReportEngine({ now: () => STAMP, analysisEngine }),
+    reportStore: createJackbotReportStore({ store }),
+    authenticate: async () => ({
+      authenticated: true,
+      principalRef: "operator:jackbot-durable-test",
+      scopes: ["jackbot:read", "jackbot:security:read"],
+    }),
+    consumeRateLimit: async () => true,
+    getOperationalSnapshot: async () => ({
+      sources: [],
+      repositories: [],
+      ciRuns: [],
+      requirements: [],
+      unavailableSources: [],
+    }),
+    now: () => STAMP,
+  });
+}
+
+test("provider host persists JACKBOT events through PrimeStore before signed ACK and restores after restart", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "kratt-jackbot-provider-host-"));
+  const path = join(directory, "journal.jsonl");
+  try {
+    const intelligence = createPersistentIntelligenceService(path);
+    const { host, calls } = fixture({ intelligenceService: intelligence });
+    await host.open();
+    const summary = await host.runOnce();
+
+    assert.equal(summary.status, "OK", JSON.stringify(summary));
+    assert.equal(summary.events, 12);
+    assert.equal(summary.delivered, 12);
+    assert.equal(calls.steel.length, 12);
+    assert.equal(intelligence.status().eventStore.eventCount, 12);
+    assert.ok(intelligence.status().ecosystemGraph.counts.nodes >= 14);
+
+    const firstRead = await intelligence.informationApi.handle({
+      pathname: "/api/jackbot/events",
+      searchParams: new URLSearchParams("limit=50"),
+    });
+    assert.equal(firstRead.status, 200);
+    assert.equal(firstRead.body.data.total, 12);
+
+    const restarted = createPersistentIntelligenceService(path);
+    await restarted.open();
+    assert.equal(restarted.status().eventStore.eventCount, 12);
+    assert.ok(restarted.status().ecosystemGraph.counts.nodes >= 14);
+
+    const recoveredRead = await restarted.informationApi.handle({
+      pathname: "/api/jackbot/events",
+      searchParams: new URLSearchParams("limit=50"),
+    });
+    assert.equal(recoveredRead.status, 200);
+    assert.equal(recoveredRead.body.data.total, 12);
+    assert.deepEqual(
+      recoveredRead.body.data.items.map(event => event.eventId).sort(),
+      firstRead.body.data.items.map(event => event.eventId).sort(),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
