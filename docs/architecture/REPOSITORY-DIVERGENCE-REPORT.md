@@ -1,7 +1,7 @@
 # KRATT PRIME — Repository Divergence Report
 
 **Observed:** 2026-12-08  
-**Personal main:** `3101cd6e5dea975f97659955afc4389ee5011c91`  
+**Personal main:** `e0116b1eefc37df2c13f9b906e58c0b383eb5893`  
 **Organization main:** `e0f1510e4aec2c2437404b7c88030a189fb5a340`
 
 ## Comparison methodology
@@ -10,12 +10,12 @@ Compared every blob path from each repository's recursive Git tree at the exact 
 
 | Metric | Result |
 |---|---:|
-| Personal repository files | 378 |
+| Personal repository files | 383 |
 | Organization repository files | 342 |
 | Shared relative paths | 178 |
 | Shared paths with identical blob SHA | 120 |
 | Shared paths with different blob SHA | 58 |
-| Personal-only paths | 200 |
+| Personal-only paths | 205 |
 | Organization-only paths | 164 |
 
 ## Highest-risk divergent files
@@ -61,3 +61,8 @@ These are path-level differences, not necessarily proof that no conceptual equiv
 ## Decision
 
 **No canonical repository is selected.** Do not merge, mirror, rebase or overwrite either history blindly. The next promotion decision requires independent review of critical module diffs, migration compatibility, ownership, tests and release provenance.
+
+
+## Post-merge refresh
+
+PR #110 merged at `d5d6a6a2498f66b6d447c47c33d76e7096c6c6db`; PR #111 merged at `e0116b1eefc37df2c13f9b906e58c0b383eb5893`, now current personal main. Full recursive trees were re-read: personal 383 files, organization 342; 178 shared paths, 120 identical and 58 divergent blobs. Main push CI #48061758894 passed typecheck/build. No canonical repository promotion was made.
