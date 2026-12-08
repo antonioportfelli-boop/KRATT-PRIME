@@ -1,0 +1,43 @@
+name: Governed inference durability
+on:
+  pull_request:
+    paths:
+      - 'packages/kratt-core/**'
+      - 'packages/kratt-orchestrator/**'
+      - 'package*.json'
+      - '.github/workflows/governed-inference.yml'
+permissions:
+  contents: read
+jobs:
+  durability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: kratt_test
+          POSTGRES_DB: kratt_inference_test
+          POSTGRES_PASSWORD: local_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kratt_test -d kratt_inference_test"
+          --health-interval 2s --health-timeout 2s --health-retries 20
+    env:
+      OPENAI_INFERENCE_ENABLED: 'false'
+      OPENAI_API_KEY: ''
+      KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_fixture@127.0.0.1:5432/kratt_inference_test
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node --test packages/kratt-orchestrator/test/integration/openai-postgres.test.mjs
+      - run: npm run build
