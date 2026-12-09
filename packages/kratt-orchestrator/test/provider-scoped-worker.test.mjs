@@ -23,13 +23,14 @@ test("claim partition is parameterized, fixed by host, and applies to both claim
   }
 });
 
-test("legacy shared store remains unpartitioned", async () => {
+test("legacy shared store excludes protected OpenAI tasks", async () => {
   const pool = recordingPool(), store = createPostgresOutboxStore(pool);
   await store.claimOutbox({workerId:"worker"});
   await store.claimOutboxById({workerId:"worker",outboxId:"row"});
   for (const {sql,args} of pool.calls) {
-    assert.doesNotMatch(sql,/AND provider=\$5/);
-    assert.equal(args.length,4);
+    assert.match(sql,/AND provider<>\$5/);
+    assert.equal(args.length,5);
+    assert.equal(args[4],"openai");
   }
 });
 
@@ -44,6 +45,8 @@ test("disabled inference host cannot create a worker and does not touch the data
   const pool = recordingPool(), host = createPostgresOpenAIInferenceHost({pool});
   assert.throws(()=>host.createWorker({workerId:"worker"}),/OPENAI_INFERENCE_DISABLED/);
   assert.equal((await host.adapter.dispatch()).code,"OPENAI_INFERENCE_DISABLED");
+  assert.deepEqual(await host.store.claimOutbox({workerId:"worker"}),[]);
+  assert.equal(await host.store.claimOutboxById({workerId:"worker",outboxId:"row"}),null);
   assert.equal(pool.calls.length,0);
 });
 
