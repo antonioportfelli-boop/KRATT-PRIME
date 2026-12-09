@@ -1,0 +1,19 @@
+{
+  "schema": "omega-local-benchmark/v1",
+  "node": "v22.23.5",
+  "system": "linux",
+  "architecture": "x64",
+  "workload": "50 tasks in one new private temporary PrimeStore journal",
+  "synthetic": true,
+  "productionClaim": false,
+  "record": {
+    "samples": 50,
+    "medianMs": 6.017184499999985,
+    "p95Ms": 12.009799000000044
+  },
+  "replay": {
+    "samples": 50,
+    "medianMs": 2.4495454999999993,
+    "p95Ms": 3.9278450000000475
+  }
+}

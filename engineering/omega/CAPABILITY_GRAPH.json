@@ -1,0 +1,16 @@
+{
+  "connectedMode": "IN_PROCESS_ONLY",
+  "nodes": [
+    "contract",
+    "explicit-local-mode",
+    "local-operation-budget",
+    "journal-replay",
+    "jackbot-plan",
+    "genesis-rate",
+    "local-evidence",
+    "prime-store",
+    "jackbot-event",
+    "audit-inspection"
+  ],
+  "observations": "Per-stage trace of actual local timings"
+}

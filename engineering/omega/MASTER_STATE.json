@@ -1,0 +1,11 @@
+{
+  "operation": "OMEGA_CONVERGENCE",
+  "scope": "offline-checkpoint-01",
+  "base": "9d091e5c6f29f6e9a08129c9a0c435ed82a56d68",
+  "tip": "git rev-parse HEAD",
+  "planned": 15,
+  "complete": 0,
+  "authority": "NONE",
+  "dispatchAllowed": false,
+  "productionReady": false
+}

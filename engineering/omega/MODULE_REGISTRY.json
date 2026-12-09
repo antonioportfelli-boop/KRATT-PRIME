@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1,
+    "name": "Inference Nexus",
+    "status": "UNCHANGED_THIS_CHECKPOINT",
+    "scope": "No new connection or implementation in this checkpoint"
+  },
+  {
+    "id": 2,
+    "name": "Synapse fabric",
+    "status": "PARTIAL_LOCAL_VERIFIED",
+    "scope": "fabric event and durable JACKBOT projection"
+  },
+  {
+    "id": 3,
+    "name": "Genesis adapter",
+    "status": "PARTIAL_LOCAL_VERIFIED",
+    "scope": "rate contract local implementation only"
+  },
+  {
+    "id": 4,
+    "name": "Contract engine",
+    "status": "PARTIAL_LOCAL_VERIFIED",
+    "scope": "strict versioned rate request and receipt"
+  },
+  {
+    "id": 5,
+    "name": "Cerberus",
+    "status": "UNCHANGED_THIS_CHECKPOINT",
+    "scope": "No new connection or implementation in this checkpoint"
+  },
+  {
+    "id": 6,
+    "name": "T\u00f6ep\u00e4ra",
+    "status": "PARTIAL_LOCAL_VERIFIED",
+    "scope": "local digest verification, not attestation"
+  },
+  {
+    "id": 7,
+    "name": "Jackbot optimizer",
+    "status": "PARTIAL_LOCAL_VERIFIED",
+    "scope": "bounded read-only task scheduling"
+  },
+  {
+    "id": 8,
+    "name": "Prometheus memory",
+    "status": "UNCHANGED_THIS_CHECKPOINT",
+    "scope": "No new connection or implementation in this checkpoint"
+  },
+  {
+    "id": 9,
+    "name": "R\u00e4stik",
+    "status": "UNCHANGED_THIS_CHECKPOINT",
+    "scope": "No new connection or implementation in this checkpoint"
+  },
+  {
+    "id": 10,
+    "name": "Pandora",
+    "status": "UNCHANGED_THIS_CHECKPOINT",
+    "scope": "No new connection or implementation in this checkpoint"
+  },
+  {
+    "id": 11,
+    "name": "Frame.9",
+    "status": "UNCHANGED_THIS_CHECKPOINT",
+    "scope": "No new connection or implementation in this checkpoint"
+  },
+  {
+    "id": 12,
+    "name": "Goliath",
+    "status": "UNCHANGED_THIS_CHECKPOINT",
+    "scope": "No new connection or implementation in this checkpoint"
+  },
+  {
+    "id": 13,
+    "name": "Phoenix recovery",
+    "status": "PARTIAL_LOCAL_VERIFIED",
+    "scope": "retry from verified receipt on restart"
+  },
+  {
+    "id": 14,
+    "name": "Observability",
+    "status": "PARTIAL_LOCAL_VERIFIED",
+    "scope": "process timings and passive HTML audit"
+  },
+  {
+    "id": 15,
+    "name": "Convergence",
+    "status": "PARTIAL_LOCAL_VERIFIED",
+    "scope": "one real offline computation workflow"
+  }
+]
