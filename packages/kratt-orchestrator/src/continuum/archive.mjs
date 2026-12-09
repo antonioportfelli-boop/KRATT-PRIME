@@ -31,9 +31,6 @@ export function createContinuumArchive({path,store}={}){
     }
     requireThat(before.state.sequence<MAX_JOURNAL,'ARCHIVE_LIMIT');
     try{
-      const prospective=[...Array.from(before.state.bundles.values()).map(x=>({
-        sequence:x.sequence,key:BUNDLE_KEY,id:bundleId(x.bundle),value:x.bundle})),
-        ...Array.from(before.state.acks.values()).map(a=>({key:ACK_KEY,id:ackId(a),value:a}))];
       // Validate acknowledgements before any durable side effect, using the current state.
       if(key===ACK_KEY){
         const b=before.state.bundles.get(value.bundle_digest)?.bundle;
