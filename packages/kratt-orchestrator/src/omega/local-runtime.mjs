@@ -74,6 +74,19 @@ function matchingProjection(rows,event) {
   return true;
 }
 
+async function verifyProjectionStorage(rows,event) {
+  if (!matchingProjection(rows,event)) return false;
+  // Validate canonical JACKBOT storage identity against the same PrimeStore
+  // snapshot. The reconstructed reader cannot write or change the journal.
+  const view = createJackbotEventStore({store:{
+    async open() {},
+    async readAll() { return rows; },
+    async put() { throw new Error("OMEGA_READ_ONLY_PROJECTION"); }
+  }});
+  await view.open();
+  return true;
+}
+
 /** Passive audit: never adds a projection or retries computation. */
 export async function inspectOmegaReceipt(store, input) {
   let request;
@@ -86,7 +99,7 @@ export async function inspectOmegaReceipt(store, input) {
     if (!entry) return stop("MISSING","LOCAL_RECEIPT_NOT_FOUND");
     const persisted = assertRecorded(entry, request);
     if (!persisted) return stop("DENY","TASK_ID_ALREADY_BOUND");
-    if (!matchingProjection(rows,projectEvent(request,persisted,entry.sequence)))
+    if (!await verifyProjectionStorage(rows,projectEvent(request,persisted,entry.sequence)))
       return stop("BLOCKED","LOCAL_PROJECTION_NOT_FOUND");
     return Object.freeze({status:"VERIFIED_LOCAL_RECORD", ...fixedBoundary,
       receipt:persisted.receipt, evidence:persisted.evidence,
@@ -142,7 +155,9 @@ export function createOmegaLocalRuntime({store, localMode = false, computeUnits 
           capacity:{slots:1,cpuUnits:1,memoryMiB:1}
         }));
         if (!projected.currentReady.includes("compute-rate")) return end("BLOCKED","LOCAL_PLAN_NOT_READY");
-        const computation = await trace.measure("COMPUTE", () => executeGenesis(request.input));
+        let computation;
+        try { computation = await trace.measure("COMPUTE", () => executeGenesis(request.input)); }
+        catch { return end("DENY","LOCAL_COMPUTATION_REJECTED"); }
         const receipt = createOmegaReceipt(request, {rate:computation.result});
         const recordedAt = new Date(now()).toISOString();
         const evidence = await trace.measure("EVIDENCE", () =>
@@ -162,12 +177,16 @@ export function createOmegaLocalRuntime({store, localMode = false, computeUnits 
       // rebuilds this event from the persisted record instead of recomputing.
       const publication = await trace.measure("ROUTING", async () => {
         const event = projectEvent(request, persisted, selected.entry.sequence);
+        const before = await store.readAll();
+        if (!Array.isArray(before) || before.length > MAX_ROWS) throw new Error("OMEGA_JOURNAL_LIMIT");
+        if (!matchingProjection(before,event) && before.length === MAX_ROWS) return null;
         const delivered = await bus.append(event);
         const rows = await store.readAll();
-        if (delivered.status !== "OK" || !matchingProjection(rows,event))
+        if (delivered.status !== "OK" || !await verifyProjectionStorage(rows,event))
           throw new Error("OMEGA_PROJECTION_NOT_VERIFIED");
         return delivered;
-      });
+      }, result => result ? "PASS" : "BLOCKED");
+      if (!publication) return end("BLOCKED","LOCAL_JOURNAL_CAPACITY");
       const outcome = {status:replay ? "REPLAYED" : "RECORDED", ...fixedBoundary,
         receipt: persisted.receipt, evidence:persisted.evidence,
         journal: {sequence:selected.entry.sequence, entryHash:selected.entry.hash,

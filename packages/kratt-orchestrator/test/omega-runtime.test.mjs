@@ -158,3 +158,47 @@ test("audit HTML encodes diagnostics as text", async () => {
   assert.match(html,/&lt;script&gt;/);
   assert.ok(!html.includes("<script>"));
 });
+
+test("pure arithmetic underflow is denied without wedging the active owner", async t => {
+  const {build,path} = await setup(t);
+  const runtime = build();
+  const denied = await runtime.process(request("underflow",Number.MIN_VALUE,1e12));
+  assert.equal(denied.reason,"LOCAL_COMPUTATION_REJECTED");
+  assert.equal(denied.status,"DENY");
+  await assert.rejects(readFile(path),{code:"ENOENT"});
+  assert.equal((await runtime.process(request())).status,"RECORDED");
+});
+
+test("recovery of missing projection at row capacity does not append", async t => {
+  const {build,store} = await setup(t);
+  const actual = store();
+  const interrupted = build({store:{open:()=>actual.open(),readAll:()=>actual.readAll(),
+    async put(record) {
+      const saved = await actual.put(record);
+      if (record.key === "omega-local-calculation-v1") throw Error("stop after receipt");
+      return saved;
+    }}});
+  assert.equal((await interrupted.process(request())).status,"BLOCKED");
+  assert.equal((await store().verify()).count,1);
+  const reopened = store();
+  const filler = Array.from({length:1023},(_,i)=>({id:`fixture-${i}`,key:"fixture-unrelated"}));
+  const capped = build({store:{open:()=>reopened.open(),
+    readAll:async()=>[...await reopened.readAll(),...filler],
+    put:()=>assert.fail("journal must not append above cap")}});
+  assert.equal((await capped.process(request())).reason,"LOCAL_JOURNAL_CAPACITY");
+  assert.equal((await store().verify()).count,1);
+});
+
+test("audit does not bless a canonical event body under a wrong storage identity", async t => {
+  const {dir,build,store} = await setup(t);
+  assert.equal((await build().process(request())).status,"RECORDED");
+  const [record, projection] = await store().readAll();
+  const alternate = new PrimeStore({path:join(dir,"alternate.jsonl")});
+  await alternate.put({idempotencyKey:record.id,key:record.key,value:record.value});
+  await alternate.put({idempotencyKey:"incorrect-jackbot-id",key:projection.key,value:projection.value});
+  const {inspectOmegaReceipt} = await import("../src/omega/local-runtime.mjs");
+  const checked = await inspectOmegaReceipt(alternate,request());
+  assert.equal(checked.status,"BLOCKED");
+  assert.equal(checked.receipt,undefined);
+  assert.equal((await alternate.verify()).count,2);
+});
