@@ -122,3 +122,25 @@ test("discovery cannot grant external execution or financial authority",()=>{
   assert.equal(catalog.externalDispatchAllowed,false);
   assert.equal(catalog.financialOperationsAllowed,false);
 });
+
+
+test("timed-out trusted admission cannot write or allow a later route",async t=>{
+  const {build,path}=await setup(t);
+  let release;
+  const delayed=new Promise(resolve=>{release=resolve;});
+  let calls=0;
+  const g=build({admissionTimeoutMs:50,authorizeLocal:async b=>{calls++;await delayed;return allow(b);}});
+  assert.equal((await g.execute(req())).code,"GATEWAY_ADMISSION_TIMEOUT");
+  assert.equal(g.snapshot().blocked,true);
+  release();
+  assert.equal((await g.execute(req("different"))).code,"GATEWAY_REOPEN_REQUIRED");
+  assert.equal(calls,1);
+  await assert.rejects(readFile(path),{code:"ENOENT"});
+});
+test("no local compute units denies without writing and cannot select another route",async t=>{
+  const {build,path}=await setup(t);
+  const g=build({computeUnits:0});
+  assert.equal((await g.execute(req())).code,"INSUFFICIENT_LOCAL_COMPUTE_UNITS");
+  assert.equal((await g.execute({...req(),providerId:"openai"})).code,"GATEWAY_ROUTE_DENIED");
+  await assert.rejects(readFile(path),{code:"ENOENT"});
+});
