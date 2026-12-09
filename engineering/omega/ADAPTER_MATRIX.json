@@ -333,5 +333,21 @@
         "status": "NOT_CONNECTED"
       }
     ]
+  },
+  "postgresFollowup": {
+    "source": "OMEGA kernel",
+    "target": "Isolated PostgreSQL",
+    "contract": "migrations/0005_omega_postgres_journal.sql",
+    "authority": "HOST_OWNED_POOL_AND_LOCAL_SIGNED_GRANT",
+    "dataDirection": "read ledger and append one verified transition",
+    "transport": "PostgreSQL",
+    "timeout": "2s lock, 5s statement on writes",
+    "retryPolicy": "no blind retry after ambiguous COMMIT; create fresh owner and verify state",
+    "errorMapping": [
+      "BLOCKED",
+      "RECOVERY_REQUIRED"
+    ],
+    "testEvidence": "omega-postgres.test.mjs",
+    "status": "REQUIRES_EXACT_HEAD_DB_CI"
   }
 }
