@@ -52,8 +52,14 @@ function attempt(row) {
 export function createPostgresOpenAIInferenceHost({pool, authorities = {}, enabled = false, limits,
   fetchImpl, timeoutMs, maxResponseBytes, workerActorId} = {}) {
   const base = createPostgresOutboxStore(pool, {claimProvider: "openai"});
-  if (enabled === false) return Object.freeze({store: base, adapter: createGovernedOpenAIInferenceAdapter(),
-    createWorker() { throw new Error("OPENAI_INFERENCE_DISABLED"); }});
+  if (enabled === false) {
+    // No lease acquisition via the disabled host, including direct store calls.
+    const disabledStore = Object.freeze({...base,
+      async claimOutbox() { return []; },
+      async claimOutboxById() { return null; }});
+    return Object.freeze({store: disabledStore, adapter: createGovernedOpenAIInferenceAdapter(),
+      createWorker() { throw new Error("OPENAI_INFERENCE_DISABLED"); }});
+  }
   if (enabled !== true || !id(workerActorId) || required.some(name => typeof authorities[name] !== "function"))
     throw new TypeError("OPENAI_TRANSACTION_AUTHORITIES_REQUIRED");
   const ports = Object.fromEntries(required.map(name => [name, authorities[name].bind(authorities)]));
