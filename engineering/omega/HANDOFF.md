@@ -48,3 +48,8 @@ Use [PHASE_II.md](PHASE_II.md) for the governed CLI, dedicated ledger,
 operator authorization requirements and restart decision table. The Phase I
 commands above remain unauthenticated local development tools and must not be
 used in place of the Phase II boundary.
+
+## PostgreSQL follow-up
+
+See [POSTGRES_FOLLOWUP.md](POSTGRES_FOLLOWUP.md) for service isolation, migration,
+operator prerequisites, capability boundaries and evidence.

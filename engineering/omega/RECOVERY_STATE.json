@@ -14,5 +14,8 @@
       "settled",
       "projected"
     ]
+  },
+  "postgresFollowup": {
+    "postgres": "Per-journal transactional head lock and pinned predecessor. Stale or ambiguous writes require fresh owner. Settled-but-unprojected resumes metadata only; orphaned claim stays held."
   }
 }
