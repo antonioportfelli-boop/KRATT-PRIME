@@ -23,5 +23,9 @@
       "Verify signed TÖEPÄRA evidence and GOLIATH submission/polling",
       "Coordinate exact current #115 without overwriting it"
     ]
+  },
+  "postgresFollowup": {
+    "current": "Re-test isolated PostgreSQL via exact-head durability workflow.",
+    "next": "Find authoritative signed CERBERUS decision contract and isolated PANDORA compute-unit endpoint before connecting."
   }
 }

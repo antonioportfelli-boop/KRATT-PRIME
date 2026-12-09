@@ -23,5 +23,11 @@
     "fundsAllowed": false,
     "dispatchAllowed": false,
     "productionReady": false
+  },
+  "postgresFollowup": {
+    "state": "PARTIAL",
+    "branch": "work/omega/phase-ii-postgres",
+    "base": "55154d89956705c7de7cdf0b288340d127278ba2",
+    "postgresBackend": "ISOLATED_TEST_GATE_ONLY"
   }
 }
