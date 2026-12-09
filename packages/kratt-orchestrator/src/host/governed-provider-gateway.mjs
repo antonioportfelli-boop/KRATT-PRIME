@@ -89,7 +89,7 @@ export function createGovernedProviderGateway({store, principalRef, authorizeLoc
     try {
       return await Promise.race([
         Promise.resolve().then(()=>authorizeLocal(binding)),
-        new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("GATEWAY_ADMISSION_TIMEOUT")),admissionTimeoutMs);})
+        new Promise((_,reject)=>{timer=setTimeout(()=>{blocked=true;reject(new Error("GATEWAY_ADMISSION_TIMEOUT"));},admissionTimeoutMs);})
       ]);
     } finally { clearTimeout(timer); }
   }
@@ -127,7 +127,7 @@ export function createGovernedProviderGateway({store, principalRef, authorizeLoc
       let grant;
       try {
         grant=record(await requestGrant(binding),["decision","principalRef","requestDigest","providerId","capabilityId"]);
-      } catch { return result("DENY","GATEWAY_ADMISSION_DENIED"); }
+      } catch { return blocked ? result("BLOCKED","GATEWAY_ADMISSION_TIMEOUT") : result("DENY","GATEWAY_ADMISSION_DENIED"); }
       if (grant.decision!=="ALLOW" || ["principalRef","requestDigest","providerId","capabilityId"].some(k=>grant[k]!==binding[k]))
         return result("DENY","GATEWAY_ADMISSION_DENIED");
       counters.admitted++;
