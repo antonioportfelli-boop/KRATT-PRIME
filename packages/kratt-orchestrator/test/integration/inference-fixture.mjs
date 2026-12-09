@@ -3,7 +3,6 @@ import { Pool } from "pg";
 import { createPostgresOpenAIInferenceHost } from "../../src/host/openai-inference-postgres.mjs";
 import { prepareOpenAIResponsesRequest } from "../../src/adapters/openai-responses-contract.mjs";
 import { canonicalTaskDigest } from "../../../kratt-core/src/policy.mjs";
-import { createOutboxWorker } from "../../../kratt-core/src/outbox-worker.mjs";
 
 export const limits = {allowedModels: ["fixture-model"], maxInputBytes: 128, maxOutputTokens: 32};
 const input = {model: "fixture-model", input: "local fixture", maxOutputTokens: 16};
@@ -85,8 +84,7 @@ export function build(pool, overrides = {}, fetchImpl) {
       await pool.query("INSERT INTO provider_calls VALUES($1)",[init.headers["X-Client-Request-Id"]]);
       return reply();
     })});
-  const worker = (workerId = "worker-one") => createOutboxWorker({store:adapterHost.store,
-    adapters:{openai:adapterHost.adapter},workerId,actorId:"worker-actor"});
+  const worker = (workerId = "worker-one") => adapterHost.createWorker({workerId});
   return {...adapterHost, worker};
 }
 
