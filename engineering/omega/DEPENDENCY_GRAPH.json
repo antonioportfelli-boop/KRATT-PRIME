@@ -42,5 +42,23 @@
     "verify-persisted-receipt",
     "jackbot-event",
     "audit-inspection"
-  ]
+  ],
+  "phaseII": {
+    "fresh": [
+      "V2 contract",
+      "Ed25519 scoped grant",
+      "local KRATT evaluatePolicy",
+      "JACKBOT bounded plan",
+      "durable reservation + nonce",
+      "durable claim",
+      "pure local compute",
+      "evidence + settlement",
+      "JACKBOT projection"
+    ],
+    "explicitReconcile": [
+      "fresh grant for same task digest",
+      "verified settlement",
+      "metadata-only JACKBOT append"
+    ]
+  }
 }

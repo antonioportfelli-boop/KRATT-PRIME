@@ -7,5 +7,21 @@
   "complete": 0,
   "authority": "NONE",
   "dispatchAllowed": false,
-  "productionReady": false
+  "productionReady": false,
+  "phaseII": {
+    "operation": "OMEGA_PHASE_II",
+    "scope": "governed-local",
+    "state": "PARTIAL",
+    "base": "c7936694dbba20c7e7c5122c1cafcf7b241340cd",
+    "phaseIHead": "6740ede9774b92814bbdb737e211d8d0dc728a04",
+    "continuumHead": "3bcda67cc06b9f3dc63328427a0e61726f0c4990",
+    "branch": "work/omega/phase-ii-governed-local",
+    "tip": "git rev-parse HEAD",
+    "fullyComplete": 0,
+    "planned": 15,
+    "testsPassed": 751,
+    "fundsAllowed": false,
+    "dispatchAllowed": false,
+    "productionReady": false
+  }
 }

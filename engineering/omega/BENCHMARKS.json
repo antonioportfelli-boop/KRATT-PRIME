@@ -15,5 +15,24 @@
     "samples": 50,
     "medianMs": 4.415463999999986,
     "p95Ms": 6.569442000000095
+  },
+  "phaseII": {
+    "level": "LOCAL_BENCHMARK_ONLY",
+    "node": "v22.23.5",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "count": 24,
+    "execution": {
+      "p50Ms": 24.331975999999997,
+      "p95Ms": 64.41860800000006,
+      "maxMs": 250.64587500000005
+    },
+    "replay": {
+      "p50Ms": 12.389423999999963,
+      "p95Ms": 17.57099100000005,
+      "maxMs": 18.500495
+    },
+    "measured": "signature verification, ledger fsync and readback, computation, projection; fixtures/signing excluded"
   }
 }
