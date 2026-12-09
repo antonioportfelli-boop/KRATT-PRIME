@@ -49,7 +49,7 @@ The machine-readable inventory retains every path and blob SHA from both recursi
 
 | System | Observed state | Important limitation |
 |---|---|---|
-| GitHub personal | READ_VERIFIED; isolated branch write and Draft PR verified | Main untouched; no merge |
+| GitHub personal | READ_VERIFIED; isolated branch write and Draft PR verified | Main not modified by the #112 repair; #110 and #111 already merged |
 | GitHub organization | READ_VERIFIED | Separate history; no canonical promotion |
 | GitLab `ARHIDEKT/my-side-project` | READ_VERIFIED; main pipeline #448 passed with warnings | MR !51 and !47 have failed head pipelines |
 | Lovable Runtime Observatory | READ_VERIFIED | GET-only client; database disabled; unpublished; agent needs attention/out of credits |
@@ -69,13 +69,13 @@ The personal mainline now contains `packages/kratt-orchestrator/src/host/openai-
 - PR #100 is now merged (2026-12-08); this is a refreshed state, not the previous open snapshot.
 - PR #98 remains open Draft and stale; its patch was reconciled onto a fresh branch rather than merged.
 - PR #101 remains an open documentation Draft.
-- PR #110 contains the first W03 durable event-store code slice. Exact head CI workflows all succeeded: CI #47981408688, KRATT PRIME CI #47981408635, KRATT hardening #47981408641 and governed inference durability #47981408952. Focused local Node 22.16 tests passed 14/14.
-- PR #110 remains Draft and unmerged.
+- PR #110 merged with final HEAD `5907c3e93b708a48a66f48c5d99715a10fa16fe3`; exact-head successful CI runs: 47982804127, 47982804101, 47982804218, 47982804072. Earlier runs are historical evidence, not final-head evidence.
+- PR #111 merged with final HEAD `e291a71e926e9220f2beba10e330ef4d79821312`; exact-head successful CI runs: 47982220572, 47982220614, 47982220785, 47982220726.
 
 ## Promotion order
 
 1. Keep current personal and organization histories untouched; do not mirror either.
-2. Independently review and accept/reject the W03 PR #110 patch.
+2. Independently review the merged W03 #110 implementation and validate post-merge recovery at the pinned main.
 3. Reconcile the five critical divergent Core modules with contract-level tests and explicit owners.
 4. Compare orchestrator/runtime ownership and migration sequences before selecting a canonical boundary.
 5. Publish a signed/approved architecture decision record naming the canonical engine source and any product-shell repositories.
@@ -93,3 +93,18 @@ The ecosystem is not currently INTEGRATION VERIFIED or RELEASE READY.
 ## Post-merge refresh
 
 PR #110 merged at `d5d6a6a2498f66b6d447c47c33d76e7096c6c6db`; PR #111 merged at `e0116b1eefc37df2c13f9b906e58c0b383eb5893`, now current personal main. The full recursive tree comparison was rerun: personal main has 383 files, organization main 342; 178 common paths include 120 identical and 58 divergent blobs. Main push CI #48061758894 passed typecheck/build. No permanent canonical repository is declared.
+
+
+## WP-01 executable verification
+
+Run on Node.js 22 from this engineering workspace:
+
+```sh
+node scripts/verify-source-inventory.mjs --live
+```
+
+For private repositories, supply a read-only GitHub token via the existing `GITHUB_TOKEN` environment variable with access to Contents, Pull requests and Actions in both named repositories as needed. Do not paste credentials into commands or evidence reports. No credential is created by the verifier.
+
+The CLI is explicitly opt-in. The adapter uses only fixed-origin GitHub GET endpoints, rejects redirects, bounds each request to 15 seconds, and denies missing or truncated trees, incorrect paths/blob hashes, mismatched merge receipts, wrong CI events/HEADs, incomplete runs and unauthorized canonical promotion. It compares the two pinned **main snapshots**, not the current branch tips or the verifier's own commit, and verifies the two merged PR receipts and their nine recorded CI runs (including main push CI).
+
+Output is a JSON receipt with an inventory SHA-256 digest, verified tree references, run IDs and a scoped verdict. Exit 0 means pinned evidence matched; exit 1 means DENY; exit 2 means invalid invocation. The digest is not a signature. Neither verdict authorizes merge, release, provider activation or canonical promotion. Local automated tests use deterministic API fixtures; a real authenticated invocation is separately required to establish live source evidence. No automatic external API calls are added to the regular test suite.
