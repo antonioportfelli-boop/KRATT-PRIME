@@ -1,0 +1,51 @@
+{
+  "personal": "9d091e5c6f29f6e9a08129c9a0c435ed82a56d68",
+  "organization": "e0f1510e4aec2c2437404b7c88030a189fb5a340",
+  "mainRunId": 48347843804,
+  "merges": [
+    {
+      "number": 110,
+      "head": "5907c3e93b708a48a66f48c5d99715a10fa16fe3",
+      "merge": "d5d6a6a2498f66b6d447c47c33d76e7096c6c6db",
+      "runs": {
+        "ci": 47982804127,
+        "kratt_prime_ci": 47982804101,
+        "hardening": 47982804218,
+        "governed_inference_durability": 47982804072
+      }
+    },
+    {
+      "number": 111,
+      "head": "e291a71e926e9220f2beba10e330ef4d79821312",
+      "merge": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
+      "runs": {
+        "ci": 47982220572,
+        "kratt_prime_ci": 47982220614,
+        "hardening": 47982220785,
+        "governed_inference_durability": 47982220726
+      }
+    },
+    {
+      "number": 112,
+      "head": "11ea78f9764a90e23ad2710270149764be6932f6",
+      "merge": "5fc6a165ed8ec199e8e0463a207d0d4bfe9b6e83",
+      "runs": {
+        "ci": 48198346743,
+        "kratt_prime_ci": 48198346652,
+        "hardening": 48198346645,
+        "governed_inference_durability": 48198346745
+      }
+    },
+    {
+      "number": 114,
+      "head": "e3e9e09eb5d61b8358e6551d00cf497be07492e2",
+      "merge": "9d091e5c6f29f6e9a08129c9a0c435ed82a56d68",
+      "runs": {
+        "ci": 48218040777,
+        "kratt_prime_ci": 48218040809,
+        "hardening": 48218040826,
+        "governed_inference_durability": 48218040874
+      }
+    }
+  ]
+}
