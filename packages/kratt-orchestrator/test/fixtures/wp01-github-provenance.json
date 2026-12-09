@@ -1,0 +1,133 @@
+{
+  "schema": "3xtrinity.github-provenance-observation.v1",
+  "repository": "antonioportfelli-boop/KRATT-PRIME",
+  "main": {
+    "branch": "main",
+    "sha": "e0116b1eefc37df2c13f9b906e58c0b383eb5893"
+  },
+  "pull_requests": [
+    {
+      "number": 110,
+      "state": "closed",
+      "merged": true,
+      "draft": false,
+      "head_sha": "5907c3e93b708a48a66f48c5d99715a10fa16fe3",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "base_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "merge_commit_sha": "d5d6a6a2498f66b6d447c47c33d76e7096c6c6db",
+      "merged_at": "2026-12-08T12:37:47Z"
+    },
+    {
+      "number": 111,
+      "state": "closed",
+      "merged": true,
+      "draft": false,
+      "head_sha": "e291a71e926e9220f2beba10e330ef4d79821312",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "base_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "merge_commit_sha": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
+      "merged_at": "2026-12-08T12:38:40Z"
+    }
+  ],
+  "runs": [
+    {
+      "id": 47982804127,
+      "name": "CI",
+      "head_sha": "5907c3e93b708a48a66f48c5d99715a10fa16fe3",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "repository": "antonioportfelli-boop/KRATT-PRIME",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "run_attempt": 1
+    },
+    {
+      "id": 47982804101,
+      "name": "KRATT PRIME CI",
+      "head_sha": "5907c3e93b708a48a66f48c5d99715a10fa16fe3",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "repository": "antonioportfelli-boop/KRATT-PRIME",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "run_attempt": 1
+    },
+    {
+      "id": 47982804218,
+      "name": "KRATT hardening checks",
+      "head_sha": "5907c3e93b708a48a66f48c5d99715a10fa16fe3",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "repository": "antonioportfelli-boop/KRATT-PRIME",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "run_attempt": 1
+    },
+    {
+      "id": 47982804072,
+      "name": "Governed inference durability",
+      "head_sha": "5907c3e93b708a48a66f48c5d99715a10fa16fe3",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "repository": "antonioportfelli-boop/KRATT-PRIME",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "run_attempt": 1
+    },
+    {
+      "id": 47982220572,
+      "name": "CI",
+      "head_sha": "e291a71e926e9220f2beba10e330ef4d79821312",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "repository": "antonioportfelli-boop/KRATT-PRIME",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "run_attempt": 1
+    },
+    {
+      "id": 47982220614,
+      "name": "KRATT PRIME CI",
+      "head_sha": "e291a71e926e9220f2beba10e330ef4d79821312",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "repository": "antonioportfelli-boop/KRATT-PRIME",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "run_attempt": 1
+    },
+    {
+      "id": 47982220785,
+      "name": "KRATT hardening checks",
+      "head_sha": "e291a71e926e9220f2beba10e330ef4d79821312",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "repository": "antonioportfelli-boop/KRATT-PRIME",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "run_attempt": 1
+    },
+    {
+      "id": 47982220726,
+      "name": "Governed inference durability",
+      "head_sha": "e291a71e926e9220f2beba10e330ef4d79821312",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "repository": "antonioportfelli-boop/KRATT-PRIME",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "run_attempt": 1
+    },
+    {
+      "id": 48061758894,
+      "name": "CI",
+      "head_sha": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "repository": "antonioportfelli-boop/KRATT-PRIME",
+      "head_repository": "antonioportfelli-boop/KRATT-PRIME",
+      "run_attempt": 1
+    }
+  ]
+}
