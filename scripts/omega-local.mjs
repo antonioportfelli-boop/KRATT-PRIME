@@ -1,50 +1,12 @@
 #!/usr/bin/env node
-import {open, lstat} from "node:fs/promises";
-import {constants} from "node:fs";
+import {lstat} from "node:fs/promises";
+import {readBoundedOmegaJson} from "./lib/omega-json.mjs";
 import {resolve} from "node:path";
 import {PrimeStore} from "../packages/kratt-core/src/prime-store.mjs";
 import {createOmegaLocalRuntime, inspectOmegaReceipt} from "../packages/kratt-orchestrator/src/omega/local-runtime.mjs";
 import {renderOmegaAuditView} from "../packages/kratt-orchestrator/src/omega/audit-view.mjs";
 
-const MAX_REQUEST_BYTES = 2048;
 const MAX_JOURNAL_BYTES = 4 * 1024 * 1024;
-
-async function requestFrom(filename) {
-  const handle = await open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) |
-    (constants.O_NONBLOCK ?? 0));
-  try {
-    const info = await handle.stat();
-    if (!info.isFile() || info.size < 2 || info.size > MAX_REQUEST_BYTES)
-      throw Error("INVALID_REQUEST_FILE");
-    const bytes = Buffer.alloc(MAX_REQUEST_BYTES + 1);
-    let offset = 0;
-    while (offset < bytes.length) {
-      const {bytesRead} = await handle.read(bytes, offset, bytes.length - offset, offset);
-      if (!bytesRead) break;
-      offset += bytesRead;
-    }
-    if (offset !== info.size || offset > MAX_REQUEST_BYTES) throw Error("INVALID_REQUEST_FILE");
-    const text = new TextDecoder("utf-8", {fatal:true}).decode(bytes.subarray(0, offset));
-    const parsed = JSON.parse(text);
-    // JSON.parse accepts repeated keys. Check the original key tokens after
-    // syntax validation so escaped key spellings cannot silently overwrite data.
-    const tokens = text.match(/"(?:[^"\\]|\\.)*"|[{}\[\]:]/gs) ?? [];
-    const scopes = [];
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i];
-      if (token === "{") scopes.push(new Set());
-      else if (token === "[") scopes.push(null);
-      else if (token === "}" || token === "]") scopes.pop();
-      else if (token.startsWith('"') && tokens[i + 1] === ":") {
-        const key = JSON.parse(token);
-        const scope = scopes.at(-1);
-        if (!scope || scope.has(key)) throw Error("DUPLICATE_JSON_KEY");
-        scope.add(key);
-      }
-    }
-    return parsed;
-  } finally { await handle.close(); }
-}
 
 async function boundedJournal(path) {
   try {
@@ -65,7 +27,7 @@ async function main(args) {
   if (requestFile === journal) return 2;
   try {
     await boundedJournal(journal);
-    const request = await requestFrom(requestFile);
+    const request = await readBoundedOmegaJson(requestFile);
     const store = new PrimeStore({path:journal});
     const outcome = inspection ? await inspectOmegaReceipt(store, request) :
       await createOmegaLocalRuntime({store, localMode:true, computeUnits:Number(args[1])}).process(request);

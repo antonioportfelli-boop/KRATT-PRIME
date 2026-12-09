@@ -17,5 +17,321 @@
     }
   ],
   "remoteStatus": "NOT_CONNECTED",
-  "productionWrites": false
+  "productionWrites": false,
+  "phaseII": {
+    "local": [
+      {
+        "source": "KRATT PRIME",
+        "target": "CERBERUS CORE ENGINE",
+        "contract": "Ed25519 scoped grant and repository-local evaluatePolicy",
+        "authority": "LOCAL_SIGNED_TEST_GRANT",
+        "dataDirection": "request/decision",
+        "transport": "IN_PROCESS_LOCAL_ONLY",
+        "timeout": "bounded input and task deadline; no remote call",
+        "retryPolicy": "verify persisted state; no replay of claimed work",
+        "errorMapping": [
+          "DENIED",
+          "BLOCKED",
+          "RECOVERY_REQUIRED"
+        ],
+        "testEvidence": "omega-phase2-runtime.test.mjs",
+        "status": "CONFIRMED_BY_INTEGRATION_TEST"
+      },
+      {
+        "source": "KRATT PRIME",
+        "target": "PANDORA",
+        "contract": "durable local synthetic compute account",
+        "authority": "LOCAL_SIGNED_TEST_GRANT",
+        "dataDirection": "reserve/settle",
+        "transport": "PRIMESTORE_LOCAL_ONLY",
+        "timeout": "bounded input and task deadline; no remote call",
+        "retryPolicy": "verify persisted state; no replay of claimed work",
+        "errorMapping": [
+          "DENIED",
+          "BLOCKED",
+          "RECOVERY_REQUIRED"
+        ],
+        "testEvidence": "omega-phase2-runtime.test.mjs",
+        "status": "CONFIRMED_BY_INTEGRATION_TEST"
+      },
+      {
+        "source": "KRATT PRIME",
+        "target": "TÖEPÄRA",
+        "contract": "local canonical receipt/evidence helpers",
+        "authority": "LOCAL_SIGNED_TEST_GRANT",
+        "dataDirection": "digest/readback",
+        "transport": "PRIMESTORE_LOCAL_ONLY",
+        "timeout": "bounded input and task deadline; no remote call",
+        "retryPolicy": "verify persisted state; no replay of claimed work",
+        "errorMapping": [
+          "DENIED",
+          "BLOCKED",
+          "RECOVERY_REQUIRED"
+        ],
+        "testEvidence": "omega-phase2-runtime.test.mjs",
+        "status": "CONFIRMED_BY_INTEGRATION_TEST"
+      },
+      {
+        "source": "KRATT PRIME",
+        "target": "JACKBOT",
+        "contract": "bounded plan + jackbot-event/v1",
+        "authority": "LOCAL_SIGNED_TEST_GRANT",
+        "dataDirection": "plan/read; metadata/write",
+        "transport": "IN_PROCESS_PRIMESTORE",
+        "timeout": "bounded input and task deadline; no remote call",
+        "retryPolicy": "verify persisted state; no replay of claimed work",
+        "errorMapping": [
+          "DENIED",
+          "BLOCKED",
+          "RECOVERY_REQUIRED"
+        ],
+        "testEvidence": "omega-phase2-runtime.test.mjs",
+        "status": "CONFIRMED_BY_INTEGRATION_TEST"
+      },
+      {
+        "source": "KRATT PRIME",
+        "target": "GENESIS FACTORY",
+        "contract": "independent pinned pure math/DAG; no donor or remote calls",
+        "authority": "LOCAL_SIGNED_TEST_GRANT",
+        "dataDirection": "calculation/result",
+        "transport": "IN_PROCESS_LOCAL_ONLY",
+        "timeout": "bounded input and task deadline; no remote call",
+        "retryPolicy": "verify persisted state; no replay of claimed work",
+        "errorMapping": [
+          "DENIED",
+          "BLOCKED",
+          "RECOVERY_REQUIRED"
+        ],
+        "testEvidence": "omega-phase2-runtime.test.mjs",
+        "status": "CONFIRMED_BY_INTEGRATION_TEST"
+      }
+    ],
+    "external": [
+      {
+        "source": "OMEGA Phase II",
+        "target": "GOLIATH OS",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "KRATT PRIME",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "CERBERUS CORE ENGINE",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "TÖEPÄRA",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "JACKBOT",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "PROMETHEUS",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "PANDORA",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "GENESIS FACTORY",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "FRAME.9",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "ETHER.NET9",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "STEEL",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "AURA",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "KOLJAT",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "GitHub",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      },
+      {
+        "source": "OMEGA Phase II",
+        "target": "GitLab",
+        "contract": "Not verified in this execution chain",
+        "authority": "NONE_VERIFIED_FOR_PHASE_II",
+        "dataDirection": "not enabled",
+        "transport": "NONE",
+        "timeout": null,
+        "retryPolicy": "disabled",
+        "errorMapping": [
+          "NOT_CONNECTED"
+        ],
+        "testEvidence": null,
+        "status": "NOT_CONNECTED"
+      }
+    ]
+  }
 }

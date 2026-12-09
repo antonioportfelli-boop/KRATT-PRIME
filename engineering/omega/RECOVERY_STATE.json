@@ -3,5 +3,16 @@
   "owner": "single-active-owner",
   "uncertain": "BLOCKED",
   "restart": "Verify exact same task and input. Read back a persisted result before repairing event projection.",
-  "automaticRetryOfExternalEffects": false
+  "automaticRetryOfExternalEffects": false,
+  "phaseII": {
+    "reserved": "Original grant and same source/plan before expiry; otherwise operator can expire unclaimed",
+    "claimed": "Hold; never silently repeat or release",
+    "settled": "Read; rebuild missing projection only with a fresh grant",
+    "realSigkillBoundaries": [
+      "reserved",
+      "claimed",
+      "settled",
+      "projected"
+    ]
+  }
 }

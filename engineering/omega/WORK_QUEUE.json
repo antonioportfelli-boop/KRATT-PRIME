@@ -8,5 +8,20 @@
     "Paid inference",
     "Real money",
     "Production deployment"
-  ]
+  ],
+  "phaseII": {
+    "done": [
+      "cryptographic service identity",
+      "local account reserve/claim/settle",
+      "pinned DAG",
+      "projection reconciliation",
+      "read-only audit"
+    ],
+    "next": [
+      "Authenticate external CERBERUS and PANDORA in isolated staging",
+      "Review runner ownership and PostgreSQL atomic resource accounting",
+      "Verify signed TÖEPÄRA evidence and GOLIATH submission/polling",
+      "Coordinate exact current #115 without overwriting it"
+    ]
+  }
 }

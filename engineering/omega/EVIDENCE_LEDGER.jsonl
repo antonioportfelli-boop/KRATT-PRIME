@@ -1,1 +1,2 @@
 {"kind": "upstream", "artifact": "GitHub push CI", "runId": 48347843804, "sha": "9d091e5c6f29f6e9a08129c9a0c435ed82a56d68", "status": "CONFIRMED_BY_CI"}
+{"operation": "OMEGA_PHASE_II", "kind": "local-test", "base": "c7936694dbba20c7e7c5122c1cafcf7b241340cd", "node": "v22.23.5", "passed": 751, "failed": 0, "skipped": 0, "status": "CONFIRMED_BY_TEST", "remoteProduction": false}

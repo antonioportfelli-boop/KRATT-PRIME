@@ -5,5 +5,12 @@
     "No privileged provider execution",
     "No cross-system dashboards"
   ],
-  "operators": "Keep outside-facing paths closed"
+  "operators": "Keep outside-facing paths closed",
+  "phaseII": {
+    "externalAuthority": "No authenticated CERBERUS/PANDORA endpoint/configuration verified",
+    "postgresPhaseII": "No Phase II shared transactional resource account adapter",
+    "recovery": "Claim without result or partial-write lock requires human investigation",
+    "ui": "No hosted console, browser E2E or live integration",
+    "sourcePin": "Operator supplied; not runtime or Git attestation"
+  }
 }

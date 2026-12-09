@@ -12,5 +12,16 @@
     "jackbot-event",
     "audit-inspection"
   ],
-  "observations": "Per-stage trace of actual local timings"
+  "observations": "Per-stage trace of actual local timings",
+  "phaseII": {
+    "mode": "IN_PROCESS_PURE",
+    "capabilities": [
+      "rate",
+      "mean",
+      "dot",
+      "directed-shortest-path",
+      "bounded DAG"
+    ],
+    "externalGenesis": "NOT_CONNECTED"
+  }
 }

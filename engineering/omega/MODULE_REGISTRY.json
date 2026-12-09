@@ -3,90 +3,150 @@
     "id": 1,
     "name": "Inference Nexus",
     "status": "UNCHANGED_THIS_CHECKPOINT",
-    "scope": "No new connection or implementation in this checkpoint"
+    "scope": "No new connection or implementation in this checkpoint",
+    "phaseII": {
+      "status": "UNCHANGED_OR_BLOCKED",
+      "scope": "No new Phase II connection or completion evidence"
+    }
   },
   {
     "id": 2,
     "name": "Synapse fabric",
     "status": "PARTIAL_LOCAL_VERIFIED",
-    "scope": "fabric event and durable JACKBOT projection"
+    "scope": "fabric event and durable JACKBOT projection",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "local durable event and restart reconciliation"
+    }
   },
   {
     "id": 3,
     "name": "Genesis adapter",
     "status": "PARTIAL_LOCAL_VERIFIED",
-    "scope": "rate contract local implementation only"
+    "scope": "rate contract local implementation only",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "four pure capabilities and bounded DAG; remote not connected"
+    }
   },
   {
     "id": 4,
     "name": "Contract engine",
     "status": "PARTIAL_LOCAL_VERIFIED",
-    "scope": "strict versioned rate request and receipt"
+    "scope": "strict versioned rate request and receipt",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "strict signed V2 task; V1 separate"
+    }
   },
   {
     "id": 5,
     "name": "Cerberus",
     "status": "UNCHANGED_THIS_CHECKPOINT",
-    "scope": "No new connection or implementation in this checkpoint"
+    "scope": "No new connection or implementation in this checkpoint",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "real in-process KRATT policy, Ed25519 scopes; remote CERBERUS not connected"
+    }
   },
   {
     "id": 6,
-    "name": "T\u00f6ep\u00e4ra",
+    "name": "Töepära",
     "status": "PARTIAL_LOCAL_VERIFIED",
-    "scope": "local digest verification, not attestation"
+    "scope": "local digest verification, not attestation",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "local hash-bound evidence; no independent external signature"
+    }
   },
   {
     "id": 7,
     "name": "Jackbot optimizer",
     "status": "PARTIAL_LOCAL_VERIFIED",
-    "scope": "bounded read-only task scheduling"
+    "scope": "bounded read-only task scheduling",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "bounded local JACKBOT compute plan, not shared workers or distributed leases"
+    }
   },
   {
     "id": 8,
     "name": "Prometheus memory",
     "status": "UNCHANGED_THIS_CHECKPOINT",
-    "scope": "No new connection or implementation in this checkpoint"
+    "scope": "No new connection or implementation in this checkpoint",
+    "phaseII": {
+      "status": "UNCHANGED_OR_BLOCKED",
+      "scope": "No new Phase II connection or completion evidence"
+    }
   },
   {
     "id": 9,
-    "name": "R\u00e4stik",
+    "name": "Rästik",
     "status": "UNCHANGED_THIS_CHECKPOINT",
-    "scope": "No new connection or implementation in this checkpoint"
+    "scope": "No new connection or implementation in this checkpoint",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "negative validation and real post-fsync shutdown tests"
+    }
   },
   {
     "id": 10,
     "name": "Pandora",
     "status": "UNCHANGED_THIS_CHECKPOINT",
-    "scope": "No new connection or implementation in this checkpoint"
+    "scope": "No new connection or implementation in this checkpoint",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "durable cumulative local units; no authenticated PANDORA or money"
+    }
   },
   {
     "id": 11,
     "name": "Frame.9",
     "status": "UNCHANGED_THIS_CHECKPOINT",
-    "scope": "No new connection or implementation in this checkpoint"
+    "scope": "No new connection or implementation in this checkpoint",
+    "phaseII": {
+      "status": "UNCHANGED_OR_BLOCKED",
+      "scope": "No new Phase II connection or completion evidence"
+    }
   },
   {
     "id": 12,
     "name": "Goliath",
     "status": "UNCHANGED_THIS_CHECKPOINT",
-    "scope": "No new connection or implementation in this checkpoint"
+    "scope": "No new connection or implementation in this checkpoint",
+    "phaseII": {
+      "status": "UNCHANGED_OR_BLOCKED",
+      "scope": "No new Phase II connection or completion evidence"
+    }
   },
   {
     "id": 13,
     "name": "Phoenix recovery",
     "status": "PARTIAL_LOCAL_VERIFIED",
-    "scope": "retry from verified receipt on restart"
+    "scope": "retry from verified receipt on restart",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "post-fsync recovery and explicit metadata repair; in-flight claim held"
+    }
   },
   {
     "id": 14,
     "name": "Observability",
     "status": "PARTIAL_LOCAL_VERIFIED",
-    "scope": "process timings and passive HTML audit"
+    "scope": "process timings and passive HTML audit",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "verified local read-only CLI/HTML; full hosted UI absent"
+    }
   },
   {
     "id": 15,
     "name": "Convergence",
     "status": "PARTIAL_LOCAL_VERIFIED",
-    "scope": "one real offline computation workflow"
+    "scope": "one real offline computation workflow",
+    "phaseII": {
+      "status": "PARTIAL_LOCAL_VERIFIED",
+      "scope": "three local acceptance scenarios; authenticated external calls absent"
+    }
   }
 ]
