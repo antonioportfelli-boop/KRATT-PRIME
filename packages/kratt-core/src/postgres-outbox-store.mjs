@@ -16,9 +16,13 @@ function stable(v){
 }
 const auditHash=(n,p,j)=>digest(String(n)+"\n"+p+"\n"+j);
 async function tx(pool,work){const c=await pool.connect();try{await c.query("BEGIN");const r=await work(c);if(r===false||(r&&r.ok===false)){await c.query("ROLLBACK");return r;}await c.query("COMMIT");return r;}catch(e){try{await c.query("ROLLBACK");}catch{}throw e;}finally{c.release();}}
-export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
+export function createPostgresOutboxStore(pool,{clock=()=>new Date(),claimProvider=null}={}){
  if(!pool||typeof pool.connect!=="function")throw new TypeError("POSTGRES_POOL_REQUIRED");
  if(typeof clock!=="function")throw new TypeError("TRUSTED_CLOCK_REQUIRED");
+ // Host-owned claim partition; request options cannot override it.
+ if(claimProvider!==null&&!validId(claimProvider))throw new TypeError("OUTBOX_CLAIM_PROVIDER_INVALID");
+ const claimFilter=claimProvider===null?"":" AND provider=$5";
+ const claimArgs=values=>claimProvider===null?values:[...values,claimProvider];
  async function appendAudit(c,record){
   const json=stable(record);if(Buffer.byteLength(json,"utf8")>32768)throw new TypeError("AUDIT_RECORD_TOO_LARGE");
   const h=await c.query("SELECT sequence,hash FROM kratt_audit_head WHERE singleton=TRUE FOR UPDATE");
@@ -128,15 +132,15 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date()}={}){
    throw new TypeError("OUTBOX_CLAIM_BY_ID_OPTIONS_INVALID");
   const token=randomUUID();
   const result=await pool.query(
-   "WITH candidate AS (SELECT outbox_id FROM kratt_dispatch_outbox WHERE outbox_id=$1 AND ((status='PENDING' AND available_at<=NOW()) OR (status='LEASED' AND lease_until<=NOW())) FOR UPDATE SKIP LOCKED) UPDATE kratt_dispatch_outbox o SET status='LEASED',lease_owner=$2,lease_token=$3,lease_until=NOW()+($4 * INTERVAL '1 second'),attempts=o.attempts+1,updated_at=NOW() FROM candidate WHERE o.outbox_id=candidate.outbox_id RETURNING o.outbox_id,o.idempotency_key,o.correlation_id,o.provider,o.payload,o.attempts,o.lease_token",
-   [outboxId,workerId,token,leaseSeconds]);
+   "WITH candidate AS (SELECT outbox_id FROM kratt_dispatch_outbox WHERE outbox_id=$1 AND ((status='PENDING' AND available_at<=NOW()) OR (status='LEASED' AND lease_until<=NOW()))"+claimFilter+" FOR UPDATE SKIP LOCKED) UPDATE kratt_dispatch_outbox o SET status='LEASED',lease_owner=$2,lease_token=$3,lease_until=NOW()+($4 * INTERVAL '1 second'),attempts=o.attempts+1,updated_at=NOW() FROM candidate WHERE o.outbox_id=candidate.outbox_id RETURNING o.outbox_id,o.idempotency_key,o.correlation_id,o.provider,o.payload,o.attempts,o.lease_token",
+   claimArgs([outboxId,workerId,token,leaseSeconds]));
   return result.rows[0] ?? null;
  }
  async function claimOutbox({workerId,limit=10,leaseSeconds=60}={}){
    if(!validId(workerId)||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(leaseSeconds)||leaseSeconds<5||leaseSeconds>900)throw new TypeError("OUTBOX_CLAIM_OPTIONS_INVALID");
    const token=randomUUID();
-   const r=await pool.query("WITH picked AS (SELECT outbox_id FROM kratt_dispatch_outbox WHERE ((status='PENDING' AND available_at<=NOW()) OR (status='LEASED' AND lease_until<=NOW())) ORDER BY available_at,outbox_id FOR UPDATE SKIP LOCKED LIMIT $1) UPDATE kratt_dispatch_outbox o SET status='LEASED',lease_owner=$2,lease_token=$3,lease_until=NOW()+($4 * INTERVAL '1 second'),attempts=o.attempts+1,updated_at=NOW() FROM picked WHERE o.outbox_id=picked.outbox_id RETURNING o.outbox_id,o.idempotency_key,o.correlation_id,o.provider,o.payload,o.attempts,o.lease_token",
-    [limit,workerId,token,leaseSeconds]);return r.rows;
+   const r=await pool.query("WITH picked AS (SELECT outbox_id FROM kratt_dispatch_outbox WHERE ((status='PENDING' AND available_at<=NOW()) OR (status='LEASED' AND lease_until<=NOW()))"+claimFilter+" ORDER BY available_at,outbox_id FOR UPDATE SKIP LOCKED LIMIT $1) UPDATE kratt_dispatch_outbox o SET status='LEASED',lease_owner=$2,lease_token=$3,lease_until=NOW()+($4 * INTERVAL '1 second'),attempts=o.attempts+1,updated_at=NOW() FROM picked WHERE o.outbox_id=picked.outbox_id RETURNING o.outbox_id,o.idempotency_key,o.correlation_id,o.provider,o.payload,o.attempts,o.lease_token",
+    claimArgs([limit,workerId,token,leaseSeconds]));return r.rows;
   }
  async function finishOutboxInTransaction(c,{outboxId,leaseToken,outcome,actorId,taskId}={},inferenceReceipt=null){
   if(inferenceReceipt!==null && (typeof inferenceReceipt!=="string" || !/^sha256:[0-9a-f]{64}$/.test(inferenceReceipt)))
