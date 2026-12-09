@@ -77,11 +77,22 @@ export function listGatewayRoutes() {
  * One active call per instance; no fallback, automatic retry or external transport.
  */
 export function createGovernedProviderGateway({store, principalRef, authorizeLocal,
-  enabled=false, computeUnits=0}={}) {
+  enabled=false, computeUnits=0, admissionTimeoutMs=2000}={}) {
   if (!validId(principalRef) || typeof enabled!=="boolean" ||
+      !Number.isInteger(admissionTimeoutMs) || admissionTimeoutMs<50 || admissionTimeoutMs>10000 ||
       (enabled && typeof authorizeLocal!=="function")) throw new TypeError("GATEWAY_HOST_REQUIRED");
   const runtime=createOmegaLocalRuntime({store,localMode:enabled,computeUnits});
   let busy=false, blocked=false;
+  // Admission port is trusted and read-only; a late decision cannot be reused.
+  async function requestGrant(binding) {
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.resolve().then(()=>authorizeLocal(binding)),
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("GATEWAY_ADMISSION_TIMEOUT")),admissionTimeoutMs);})
+      ]);
+    } finally { clearTimeout(timer); }
+  }
   const counters={admitted:0,denied:0,blocked:0,recorded:0,replayed:0,planned:0};
   function result(status,code) {
     counters[status==="DENY"?"denied":"blocked"]++;
@@ -115,7 +126,7 @@ export function createGovernedProviderGateway({store, principalRef, authorizeLoc
     try {
       let grant;
       try {
-        grant=record(await authorizeLocal(binding),["decision","principalRef","requestDigest","providerId","capabilityId"]);
+        grant=record(await requestGrant(binding),["decision","principalRef","requestDigest","providerId","capabilityId"]);
       } catch { return result("DENY","GATEWAY_ADMISSION_DENIED"); }
       if (grant.decision!=="ALLOW" || ["principalRef","requestDigest","providerId","capabilityId"].some(k=>grant[k]!==binding[k]))
         return result("DENY","GATEWAY_ADMISSION_DENIED");
