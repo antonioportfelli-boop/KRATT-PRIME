@@ -306,3 +306,21 @@ test("provider-scoped worker leaves pending and expired foreign leases untouched
   const available = await shared.claimOutbox({workerId:"github-worker"});
   assert.deepEqual(available.map(row=>row.outbox_id).sort(),[pending,expired].sort());
 });
+
+
+test("shared workers never acquire pending or expired protected OpenAI leases", async () => {
+  const host=build(pool);
+  const shared=createPostgresOutboxStore(pool);
+  const pending=await enqueue(host), expired=await enqueue(host);
+  await host.store.claimOutboxById({outboxId:expired,workerId:"old-worker"});
+  await expire(expired);
+  const beforePending=await outbox(pending), beforeExpired=await outbox(expired);
+  assert.equal(await shared.claimOutboxById({outboxId:pending,workerId:"shared-worker"}),null);
+  assert.equal(await shared.claimOutboxById({outboxId:expired,workerId:"shared-worker"}),null);
+  assert.deepEqual(await shared.claimOutbox({workerId:"shared-worker"}),[]);
+  assert.deepEqual(await outbox(pending),beforePending);
+  assert.deepEqual(await outbox(expired),beforeExpired);
+  const claimed=await host.store.claimOutbox({workerId:"dedicated-worker"});
+  assert.deepEqual(claimed.map(r=>r.outbox_id).sort(),[pending,expired].sort());
+  assert.equal(await count("provider_calls"),0);
+});
