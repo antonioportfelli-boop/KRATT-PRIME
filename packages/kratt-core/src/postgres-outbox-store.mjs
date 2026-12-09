@@ -21,8 +21,10 @@ export function createPostgresOutboxStore(pool,{clock=()=>new Date(),claimProvid
  if(typeof clock!=="function")throw new TypeError("TRUSTED_CLOCK_REQUIRED");
  // Host-owned claim partition; request options cannot override it.
  if(claimProvider!==null&&!validId(claimProvider))throw new TypeError("OUTBOX_CLAIM_PROVIDER_INVALID");
- const claimFilter=claimProvider===null?"":" AND provider=$5";
- const claimArgs=values=>claimProvider===null?values:[...values,claimProvider];
+ // The dedicated inference host owns the protected provider's claim path.
+ // Legacy shared workers can claim other providers, never billable inference.
+ const claimFilter=claimProvider===null?" AND provider<>$5":" AND provider=$5";
+ const claimArgs=values=>[...values,claimProvider??"openai"];
  async function appendAudit(c,record){
   const json=stable(record);if(Buffer.byteLength(json,"utf8")>32768)throw new TypeError("AUDIT_RECORD_TOO_LARGE");
   const h=await c.query("SELECT sequence,hash FROM kratt_audit_head WHERE singleton=TRUE FOR UPDATE");
