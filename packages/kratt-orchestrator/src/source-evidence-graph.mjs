@@ -18,6 +18,7 @@ const validPath = p => typeof p === 'string' && p.length <= 4096 &&
 
 export function snapshotInventory(input) {
   // Reject getters, holes, symbols, and non-JSON values before cloning.
+  need(input !== null && typeof input === 'object' && !Object.hasOwn(input,'contentDigest'), 'INVENTORY_ROOT_DIGEST_DENIED');
   canonicalizeEvidencePayload(input);
   const raw = JSON.stringify(input);
   need(raw.length <= 8_000_000, 'INVENTORY_TOO_LARGE');

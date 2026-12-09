@@ -14,8 +14,8 @@ const ensure = (ok,code) => {if(!ok) fail(code);};
 /** Structural check plus deterministic reconstruction from the independent inventory. */
 export function validateSourceGraph(graph,inventory) {
   try {
-    ensure(graph?.schema===GRAPH_SCHEMA && verifyEvidenceCardDigest(graph).ok,'GRAPH_DIGEST_INVALID');
-    ensure(Array.isArray(graph.nodes)&&Array.isArray(graph.relations)&&graph.nodes.length<=50002&&graph.relations.length<=50000,'GRAPH_BOUNDS');
+    ensure(graph?.schema===GRAPH_SCHEMA && Array.isArray(graph.nodes)&&Array.isArray(graph.relations)&&graph.nodes.length<=50002&&graph.relations.length<=50000,'GRAPH_BOUNDS');
+    ensure(verifyEvidenceCardDigest(graph).ok,'GRAPH_DIGEST_INVALID');
     const nodes=new Map();
     for(const n of graph.nodes) {
       ensure(typeof n.id==='string'&&!nodes.has(n.id),'GRAPH_DUPLICATE_NODE');

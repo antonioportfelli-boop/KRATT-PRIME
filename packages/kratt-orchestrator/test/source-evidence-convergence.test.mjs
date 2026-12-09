@@ -184,3 +184,32 @@ test('WP06 invalid selector fails closed without calling reader',async()=>{
     get:async()=>{calls++;},now});
   assert.equal(r.verdict,'DENY');assert.equal(calls,0);
 });
+
+test('WP02 inventory rejects a root contentDigest accessor without invoking it',()=>{
+  const bad=structuredClone(original);let called=false;
+  Object.defineProperty(bad,'contentDigest',{enumerable:true,get(){called=true;return 'sha256:x';}});
+  assert.throws(()=>buildSourceEvidenceGraph(bad),/INVENTORY_ROOT_DIGEST_DENIED/);
+  assert.equal(called,false);
+});
+test('WP04 rejects graph mutation during async verification',async()=>{
+  const f=fixture(),graph=buildSourceEvidenceGraph(f.inventory);
+  let mutated=false;
+  const get=async path=>{
+    if(!mutated){mutated=true;graph.nodes.pop();}
+    return f.get(path);
+  };
+  const result=await admitSourceEvidence({inventory:f.inventory,graph,get});
+  assert.equal(result.admission.decision,'DENY');
+  assert.equal(result.admission.reason,'GRAPH_CHANGED_DURING_VERIFICATION');
+});
+test('WP04 refuses a well-formed graph below 3000 typed relations',async()=>{
+  const inventory=structuredClone(original),c=inventory.repository_comparison;
+  c.common_files=c.common_files.slice(0,1);c.personal_only_files=[];c.organization_only_files=[];
+  const identical=c.common_files[0].state==='IDENTICAL_BLOB'?1:0;
+  Object.assign(c.totals,{personal_files:1,organization_files:1,common_relative_paths:1,identical_blobs:identical,
+    diverged_blobs:1-identical,personal_only_paths:0,organization_only_paths:0});
+  for(const repo of inventory.repositories)repo.file_count=1;
+  let calls=0;
+  const r=await admitSourceEvidence({inventory,graph:buildSourceEvidenceGraph(inventory),get:async()=>{calls++;}});
+  assert.equal(r.admission.reason,'GRAPH_LINK_FLOOR');assert.equal(calls,0);
+});
