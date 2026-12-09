@@ -154,7 +154,12 @@ export function listProviderCapabilityRecords() {
   }
 
   // OpenAI inference is a billable POST, not a READ capability.
-  // Keep the existing GET-only admission rule intact; no transport is registered.
+  // A separate durable host exists; this GET-only registry grants no authority.
+  const inferenceSources = [
+    "packages/kratt-orchestrator/src/adapters/openai-responses-contract.mjs",
+    "packages/kratt-orchestrator/src/adapters/openai-governed-inference.mjs",
+    "packages/kratt-orchestrator/src/host/openai-inference-postgres.mjs",
+  ];
   const openai = providerFor(OPENAI_RESPONSES_SPEC.providerId);
   const openaiCapability = {
     capabilityId: OPENAI_RESPONSES_SPEC.capabilityId,
@@ -172,26 +177,26 @@ export function listProviderCapabilityRecords() {
       "request-fingerprint", "response-digest", "provider-usage",
       "persisted-execution-evidence", "trusted-evidence-verification",
     ],
-    reason: "Billable inference requires a distinct authorized POST boundary.",
+    reason: "Dedicated durable inference host is implemented, but this GET-only boundary cannot activate it.",
     source: {
       type: "source-inspection",
       revision: null,
       inspectedOn: null,
       liveVerifiedAt: null,
       verificationKind: "SOURCE_CODE_ONLY",
-      files: ["packages/kratt-orchestrator/src/adapters/openai-responses-contract.mjs"],
+      files: inferenceSources,
     },
   };
   openai.adapters.push({
     adapterId: OPENAI_RESPONSES_SPEC.adapterId,
     transportId: "openai-responses-https",
     authMethod: "host-credential-resolver",
-    adapterStatus: "CONTRACT_ONLY_POLICY_BLOCKED",
+    adapterStatus: "IMPLEMENTED_BUT_POLICY_BLOCKED",
     httpMethod: "POST",
     endpoint: OPENAI_RESPONSES_SPEC.endpoint,
     permissionLevel: "BLOCKED",
     blockReason: "GET_ONLY_NETWORK_POLICY",
-    sourceFiles: ["packages/kratt-orchestrator/src/adapters/openai-responses-contract.mjs"],
+    sourceFiles: inferenceSources,
     capabilities: [openaiCapability],
     writeCapabilities: [],
   });
