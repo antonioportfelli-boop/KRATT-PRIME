@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { canonicalTaskDigest } from "../../../kratt-core/src/policy.mjs";
+import { createPostgresOutboxStore } from "../../../kratt-core/src/postgres-outbox-store.mjs";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -271,4 +273,36 @@ test("oversized response is held under the permanent trace without redelivery", 
   assert.equal((await host.worker().runOnce()).claimed,0);
   assert.equal(await count("provider_calls"),1);
   assert.equal(await count("receipts"),0);
+});
+
+
+test("provider-scoped worker leaves pending and expired foreign leases untouched", async () => {
+  const host = build(pool);
+  const shared = createPostgresOutboxStore(pool);
+  async function foreignTask() {
+    const task = {schema_version:"kratt-prime/v0.1",task_id:randomUUID(),actor:"operator",action:"repo.read",
+      target:{resource_type:"repository",resource_id:"KRATT-PRIME"},constraints:{provider:"github"},
+      required_evidence:[],created_at:new Date().toISOString(),requested_authority:[],status:"PENDING"};
+    const principal = {id:task.actor};
+    const idempotencyKey = "kratt:"+task.task_id+":"+canonicalTaskDigest(task).slice(7);
+    const result = await shared.reserveAuthorizedIntent({task,principal,idempotencyKey,providerPayload:{task,principal}});
+    assert.equal(result.ok,true);
+    return result.outbox_id;
+  }
+  const pending = await foreignTask(), expired = await foreignTask();
+  await shared.claimOutboxById({outboxId:expired,workerId:"github-worker"});
+  await expire(expired);
+  const beforePending = await outbox(pending), beforeExpired = await outbox(expired);
+  assert.equal(await host.store.claimOutboxById({outboxId:pending,workerId:"worker-one"}),null);
+  assert.equal(await host.store.claimOutboxById({outboxId:expired,workerId:"worker-one"}),null);
+  const own = await enqueue(host);
+  const report = await host.createWorker({workerId:"worker-one"}).runOnce({limit:10});
+  assert.deepEqual(report,{claimed:1,results:[{outbox_id:own,status:"RECORDED"}]});
+  assert.equal((await outbox(own)).inference_state,"VERIFIED");
+  assert.deepEqual(await outbox(pending),beforePending);
+  assert.deepEqual(await outbox(expired),beforeExpired);
+  assert.equal((await host.createWorker({workerId:"worker-one"}).runOnce()).claimed,0);
+  assert.equal(await count("provider_calls"),1);
+  const available = await shared.claimOutbox({workerId:"github-worker"});
+  assert.deepEqual(available.map(row=>row.outbox_id).sort(),[pending,expired].sort());
 });
