@@ -28,14 +28,17 @@
           {
             "number": 110,
             "merge_commit": "d5d6a6a2498f66b6d447c47c33d76e7096c6c6db",
-            "merged_at": "2026-12-08T12:37:47Z"
+            "merged_at": "2026-12-08T12:37:47Z",
+            "head_sha": "5907c3e93b708a48a66f48c5d99715a10fa16fe3"
           },
           {
             "number": 111,
             "merge_commit": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
-            "merged_at": "2026-12-08T12:38:40Z"
+            "merged_at": "2026-12-08T12:38:40Z",
+            "head_sha": "e291a71e926e9220f2beba10e330ef4d79821312"
           }
-        ]
+        ],
+        "evidence_scope": "Historical isolated-branch write observation; commit and draft_pr identify the earlier observation, not the final merged PR HEAD. Final HEAD and CI are recorded in work_items.github_pull_requests."
       },
       "limitations": [
         "No permanent canonical promotion decision.",
@@ -2625,7 +2628,7 @@
         "blob_sha": "b11c44785e4eed5d6b09684d5fc6bdc7e08b67ae"
       }
     ],
-    "note": "Post-merge refresh after PR #110 and #111; full recursive trees re-read."
+    "note": "Post-merge refresh after PR #110 and #111; full recursive trees re-read. Snapshot describes the pinned observed main commits, not this refresh branch. Independent full-tree re-verification was not performed during the evidence-binding repair."
   },
   "component_inventory": [
     {
@@ -2751,19 +2754,41 @@
         "number": 110,
         "state": "CLOSED",
         "draft": false,
-        "head": "b4e5f450fb7a747743b1231c08ce55c380a9416a",
+        "head": "5907c3e93b708a48a66f48c5d99715a10fa16fe3",
         "branch": "feat/w03-jackbot-event-integrity-reconciled-2026-12-08",
-        "next_action": "Independent review; do not merge automatically.",
+        "next_action": "Verify post-merge event persistence and recovery at the observed main; external integration remains unverified.",
         "ci": {
-          "ci": 47981408688,
-          "kratt_prime_ci": 47981408635,
-          "hardening": 47981408641,
-          "governed_inference_durability": 47981408952,
-          "all": "SUCCESS"
+          "ci": 47982804127,
+          "kratt_prime_ci": 47982804101,
+          "hardening": 47982804218,
+          "governed_inference_durability": 47982804072,
+          "all": "SUCCESS",
+          "head_sha": "5907c3e93b708a48a66f48c5d99715a10fa16fe3",
+          "event": "pull_request"
         },
         "merged": true,
         "merged_at": "2026-12-08T12:37:47Z",
         "merge_commit_sha": "d5d6a6a2498f66b6d447c47c33d76e7096c6c6db"
+      },
+      {
+        "number": 111,
+        "head": "e291a71e926e9220f2beba10e330ef4d79821312",
+        "branch": "docs/source-of-truth-map-2026-12-08",
+        "merged_at": "2026-12-08T12:38:40Z",
+        "merge_commit_sha": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
+        "ci": {
+          "ci": 47982220572,
+          "kratt_prime_ci": 47982220614,
+          "hardening": 47982220785,
+          "governed_inference_durability": 47982220726,
+          "all": "SUCCESS",
+          "head_sha": "e291a71e926e9220f2beba10e330ef4d79821312",
+          "event": "pull_request"
+        },
+        "state": "CLOSED",
+        "draft": false,
+        "merged": true,
+        "next_action": "Verify post-merge inventory provenance; permanent canonical ownership remains undecided."
       }
     ],
     "gitlab": {
@@ -2835,7 +2860,9 @@
         "conclusion": "success",
         "jobs": [
           "typecheck + build (22.x)"
-        ]
+        ],
+        "head_sha": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
+        "event": "push"
       }
     }
   },
