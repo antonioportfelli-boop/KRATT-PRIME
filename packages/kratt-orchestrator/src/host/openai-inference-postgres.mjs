@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { digestCanonicalRequest } from "../../../kratt-core/src/canonical-request.mjs";
 import { createPostgresOutboxStore } from "../../../kratt-core/src/postgres-outbox-store.mjs";
+import { createOutboxWorker } from "../../../kratt-core/src/outbox-worker.mjs";
 import { createGovernedOpenAIInferenceAdapter } from "../adapters/openai-governed-inference.mjs";
 
 const id = value => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/.test(value);
@@ -50,8 +51,9 @@ function attempt(row) {
 /** Compose on the server only. Transactional authorities must use the supplied pg client. */
 export function createPostgresOpenAIInferenceHost({pool, authorities = {}, enabled = false, limits,
   fetchImpl, timeoutMs, maxResponseBytes, workerActorId} = {}) {
-  const base = createPostgresOutboxStore(pool);
-  if (enabled === false) return Object.freeze({store: base, adapter: createGovernedOpenAIInferenceAdapter()});
+  const base = createPostgresOutboxStore(pool, {claimProvider: "openai"});
+  if (enabled === false) return Object.freeze({store: base, adapter: createGovernedOpenAIInferenceAdapter(),
+    createWorker() { throw new Error("OPENAI_INFERENCE_DISABLED"); }});
   if (enabled !== true || !id(workerActorId) || required.some(name => typeof authorities[name] !== "function"))
     throw new TypeError("OPENAI_TRANSACTION_AUTHORITIES_REQUIRED");
   const ports = Object.fromEntries(required.map(name => [name, authorities[name].bind(authorities)]));
@@ -239,5 +241,14 @@ export function createPostgresOpenAIInferenceHost({pool, authorities = {}, enabl
     loadInput: ports.loadInput, authorizeInference: ports.authorizeInference, resolveCredential: ports.resolveCredential,
     reserveAndClaim, commitVerifiedOutcome, markUncertain
   });
-  return Object.freeze({store: Object.freeze({...base, finishOutbox}), adapter, reconcile});
+  const store = Object.freeze({...base, finishOutbox});
+  // The worker has exactly one provider and uses the same durable host's finish
+  // path. No configuration or adapter selection comes from a task payload.
+  function createWorker({workerId, maxAttempts = 8, telemetry} = {}) {
+    if (!id(workerId) || !Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 32)
+      throw new TypeError("OPENAI_WORKER_CONFIG_INVALID");
+    return createOutboxWorker({store, adapters: Object.freeze({openai: adapter}),
+      workerId, actorId: workerActorId, maxAttempts, telemetry});
+  }
+  return Object.freeze({store, adapter, reconcile, createWorker});
 }
