@@ -16,7 +16,7 @@ const compose = () => ({ output: "ratio", nodes: [
 ] });
 
 test("pinned registry validates, runs, and returns bounded numeric outputs", () => {
-  assert.equal(new Set(phase2Capabilities.map(m => m.capabilityId)).size, 5);
+  assert.equal(new Set(phase2Capabilities.map(m => m.capabilityId)).size, 11);
   assert.ok(phase2Capabilities.every(m => Object.isFrozen(m) && m.remoteStatus === "NOT_CONNECTED"));
   assert.deepEqual(executePhase2Capability(RATE_CAPABILITY, { quantity: 84, duration: 2 }).result, { rate: 42 });
   assert.deepEqual(executePhase2Capability(GRAPH_CAPABILITY, { adjacency: [[1, 2], [3], [3], []], from: 0, to: 3 }).result, { distance: 2 });

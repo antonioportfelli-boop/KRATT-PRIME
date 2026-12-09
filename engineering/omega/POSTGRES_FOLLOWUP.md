@@ -58,3 +58,14 @@ CI results separate from external-system verification.
 | PANDORA | [GitLab sandbox model at pinned revision](https://gitlab.com/ARHIDEKT/my-side-project/-/blob/ea5a3c577b1c12f2e96b96811501d711e2fbcbfd/src/lib/pandora/model.ts) | Synthetic financial model, not an authenticated compute-unit service. PostgreSQL support here does not call it. |
 | TÖEPÄRA | [GitLab signal verifier](https://gitlab.com/ARHIDEKT/my-side-project/-/blob/ae2eb42a16bc4e2a32c4da8b479e98141d73108b/src/lib/kratt/toepara.ts) | Engagement signal verification is not cryptographically signed execution verification. |
 | GOLIATH | [GOLIATH GitLab MR !6](https://gitlab.com/goliath-os1/goliath-os/-/merge_requests/6) | Draft FRAME.9 observation intake is not a task submission or polling contract. |
+
+## Capability registry extension
+
+Ten versioned direct capabilities now run locally: the original rate, mean,
+dot product and bounded directed graph distance, plus dependency planning,
+range constraints, budget-constrained single-option selection, rolling time
+series, affine transformation and evidence hash/binding checks. The existing
+DAG can still compose the original four. The six additions are direct-only
+because their richer types are not exposed to the DAG. None confers execution
+authority. Evidence hash verification does not establish issuer authenticity,
+time or external provenance.
