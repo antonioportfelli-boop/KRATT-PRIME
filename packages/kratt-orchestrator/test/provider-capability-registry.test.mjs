@@ -124,3 +124,14 @@ test("the shared lifecycle defines every governed integration state", () => {
     "UNKNOWN",
   ]);
 });
+
+
+test("implemented OpenAI inference remains blocked in GET-only capability inventory",()=>{
+  const provider=listProviderCapabilityRecords().find(p=>p.providerId==="openai");
+  const adapter=provider.adapters.find(a=>a.adapterId==="openai-responses");
+  assert.equal(adapter.adapterStatus,"IMPLEMENTED_BUT_POLICY_BLOCKED");
+  assert.ok(adapter.sourceFiles.some(p=>p.endsWith("openai-inference-postgres.mjs")));
+  assert.equal(provider.state,"BLOCKED");
+  assert.equal(resolveProviderCapability({providerId:"openai",adapterId:"openai-responses",
+    capabilityId:"openai.responses.generate",permissionLevel:"INFERENCE"}).allowed,false);
+});
