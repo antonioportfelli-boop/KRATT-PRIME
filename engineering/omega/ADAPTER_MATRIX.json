@@ -1,0 +1,21 @@
+{
+  "local": [
+    {
+      "source": "omega",
+      "target": "PrimeStore",
+      "status": "CONFIRMED_BY_INTEGRATION_TEST"
+    },
+    {
+      "source": "omega",
+      "target": "JACKBOT",
+      "status": "CONFIRMED_BY_INTEGRATION_TEST"
+    },
+    {
+      "source": "omega",
+      "target": "local-rate-port",
+      "status": "CONFIRMED_BY_INTEGRATION_TEST"
+    }
+  ],
+  "remoteStatus": "NOT_CONNECTED",
+  "productionWrites": false
+}

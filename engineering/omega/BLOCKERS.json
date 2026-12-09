@@ -1,0 +1,9 @@
+{
+  "release": [
+    "No external policy identity or signature corroboration for this path",
+    "No production runtime integration",
+    "No privileged provider execution",
+    "No cross-system dashboards"
+  ],
+  "operators": "Keep outside-facing paths closed"
+}

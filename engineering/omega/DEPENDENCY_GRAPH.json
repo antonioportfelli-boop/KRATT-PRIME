@@ -1,0 +1,46 @@
+{
+  "freshCalculation": [
+    [
+      "contract",
+      "explicit-local-mode"
+    ],
+    [
+      "explicit-local-mode",
+      "local-operation-budget"
+    ],
+    [
+      "local-operation-budget",
+      "journal-replay"
+    ],
+    [
+      "journal-replay",
+      "jackbot-plan"
+    ],
+    [
+      "jackbot-plan",
+      "genesis-rate"
+    ],
+    [
+      "genesis-rate",
+      "local-evidence"
+    ],
+    [
+      "local-evidence",
+      "prime-store"
+    ],
+    [
+      "prime-store",
+      "jackbot-event"
+    ],
+    [
+      "jackbot-event",
+      "audit-inspection"
+    ]
+  ],
+  "replay": [
+    "journal-replay",
+    "verify-persisted-receipt",
+    "jackbot-event",
+    "audit-inspection"
+  ]
+}

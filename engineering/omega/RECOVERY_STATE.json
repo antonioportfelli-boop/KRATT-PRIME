@@ -1,0 +1,7 @@
+{
+  "storage": "PrimeStore",
+  "owner": "single-active-owner",
+  "uncertain": "BLOCKED",
+  "restart": "Verify exact same task and input. Read back a persisted result before repairing event projection.",
+  "automaticRetryOfExternalEffects": false
+}

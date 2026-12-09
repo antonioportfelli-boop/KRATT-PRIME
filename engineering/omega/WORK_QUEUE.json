@@ -1,0 +1,12 @@
+{
+  "current": "Check CI on review branch",
+  "next": [
+    "Reconcile draft #115 and independently authenticate external trust sources",
+    "Reuse existing outbox and admission boundaries before any hosted adapter"
+  ],
+  "excluded": [
+    "Paid inference",
+    "Real money",
+    "Production deployment"
+  ]
+}
