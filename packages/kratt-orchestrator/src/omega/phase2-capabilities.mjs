@@ -1,11 +1,19 @@
 import { types } from "node:util";
 import { RATE_CAPABILITY, OMEGA_REQUEST_SCHEMA, validateOmegaRequest } from "./contract-rate.mjs";
 import { executeGenesis } from "./genesis-rate.mjs";
+import { planJackbotWork } from "./jackbot-work-plan.mjs";
+import { verifyEvidenceCardDigest } from "../../../kratt-core/src/evidence-integrity.mjs";
 
 export const PHASE2_DAG_CAPABILITY = "OMEGA.GENESIS.DAG.001";
 export const STATISTICS_CAPABILITY = "OMEGA.GENESIS.MEAN.001";
 export const MATRIX_CAPABILITY = "OMEGA.GENESIS.MATRIX.DOT.001";
 export const GRAPH_CAPABILITY = "OMEGA.GENESIS.GRAPH.DISTANCE.001";
+export const DEPENDENCY_CAPABILITY = "OMEGA.GENESIS.DEPENDENCY.PLAN.001";
+export const CONSTRAINT_CAPABILITY = "OMEGA.GENESIS.CONSTRAINT.RANGE.001";
+export const OPTIMIZATION_CAPABILITY = "OMEGA.GENESIS.OPTIMIZATION.BUDGET.001";
+export const TIME_SERIES_CAPABILITY = "OMEGA.GENESIS.TIMESERIES.ROLLING.001";
+export const DATA_TRANSFORM_CAPABILITY = "OMEGA.GENESIS.DATA.AFFINE.001";
+export const EVIDENCE_CAPABILITY = "OMEGA.GENESIS.EVIDENCE.INTEGRITY.001";
 
 const MAX_MAGNITUDE = 1e12;
 const MAX_NODES = 16;
@@ -52,12 +60,13 @@ function vertex(value, size) {
 }
 
 const specs = new Map();
-function register(id, units, inputs, outputs, normalize, run) {
+function register(id, units, inputs, outputs, normalize, run, limits = null) {
   specs.set(id, Object.freeze({
     manifest: Object.freeze({
       capabilityId: id, version, units, deterministic: true,
       inputs: Object.freeze(inputs), outputs: Object.freeze(outputs),
       execution: "IN_PROCESS_PURE", remoteStatus: "NOT_CONNECTED",
+      ...(limits ? { dagEligible: false, limits: Object.freeze(limits) } : {}),
     }),
     normalize,
     run,
@@ -107,6 +116,127 @@ register(GRAPH_CAPABILITY, 4, { adjacency: "graph", from: "scalar", to: "scalar"
     return { distance: distances[to] };
   });
 
+const label = value => typeof value === "string" && NODE_ID.test(value) ? value : deny("OMEGA_CAP_ID");
+const ascendingId = (a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+function integer(value, min, max) {
+  if (!Number.isSafeInteger(value) || value < min || value > max) deny("OMEGA_CAP_INTEGER");
+  return value === 0 ? 0 : value;
+}
+const unique = values => {
+  if (new Set(values).size !== values.length) deny("OMEGA_CAP_DUPLICATE");
+  return values;
+};
+
+register(DEPENDENCY_CAPABILITY, 6, { tasks: "DependencyTask[]" },
+  { order: "id[]", criticalPath: "{taskIds:id[],durationMs:integer}" },
+  input => {
+    const tasks = array(fields(input,["tasks"]).tasks, 16, raw => {
+      const {id,dependsOn,durationMs} = fields(raw,["id","dependsOn","durationMs"]);
+      return Object.freeze({id:label(id), dependsOn:Object.freeze(unique([...array(dependsOn,8,label,0)]).sort()),
+        durationMs:integer(durationMs,1,86_400_000)});
+    });
+    const ids = new Set(unique(tasks.map(task=>task.id)));
+    if (tasks.some(task=>task.dependsOn.some(dep=>!ids.has(dep)))) deny("OMEGA_CAP_UNKNOWN_DEPENDENCY");
+    // Validate cycles before admitting resource-consuming work.
+    const normalized = Object.freeze({tasks:Object.freeze([...tasks].sort(ascendingId))});
+    dependencyPlan(normalized);
+    return normalized;
+  }, dependencyPlan, { maxTasks:16, maxDependenciesPerTask:8, maxDurationPerTaskMs:86_400_000 });
+
+function dependencyPlan({tasks}) {
+  const plan=planJackbotWork({tasks,capacity:{slots:1,cpuUnits:1,memoryMiB:0}});
+  if (plan.blockers.length) deny("OMEGA_CAP_DEPENDENCY_BLOCKED");
+  return {order:Object.freeze(plan.timings.map(t=>t.taskId)),criticalPath:plan.criticalPath};
+}
+
+register(CONSTRAINT_CAPABILITY, 2, { ranges:"ClosedRangePredicate[]" },
+  { satisfied:"boolean", failed:"index[]" }, input => {
+    const ranges=array(fields(input,["ranges"]).ranges,32,raw=>{
+      const r=fields(raw,["value","min","max"]);
+      const range={value:number(r.value), min:number(r.min), max:number(r.max)};
+      if (range.min>range.max) deny("OMEGA_CAP_RANGE_ORDER");
+      return Object.freeze(range);
+    });
+    return Object.freeze({ranges});
+  }, ({ranges})=>{
+    const failed=Object.freeze(ranges.flatMap(({value,min,max},i)=>value<min || value>max ? [i] : []));
+    return {satisfied:failed.length===0,failed};
+  }, {maxPredicates:32,maxMagnitude:MAX_MAGNITUDE,inclusive:true});
+
+register(OPTIMIZATION_CAPABILITY, 5, { budget:"integer", candidates:"ScoredCandidate[]" },
+  { feasible:"boolean", selection:"{id,cost,score}|null" }, input=>{
+    const {budget,candidates}=fields(input,["budget","candidates"]);
+    const options=array(candidates,32,raw=>{
+      const c=fields(raw,["id","cost","score"]);
+      return Object.freeze({id:label(c.id),cost:integer(c.cost,0,1_000_000),score:number(c.score)});
+    });
+    unique(options.map(o=>o.id));
+    return Object.freeze({budget:integer(budget,0,1_000_000),candidates:Object.freeze([...options].sort(ascendingId))});
+  }, ({budget,candidates})=>{
+    let selection=null;
+    for (const c of candidates) {
+      if (c.cost<=budget && (!selection || c.score>selection.score ||
+        (c.score===selection.score && c.cost<selection.cost))) selection=c;
+    }
+    return {feasible:selection!==null,selection};
+  }, {maxCandidates:32,maxBudget:1_000_000,maxScoreMagnitude:MAX_MAGNITUDE,
+    objective:"max score, then min cost, then ascending ASCII ID"});
+
+register(TIME_SERIES_CAPABILITY, 4, { values:"scalar[]", window:"integer" },
+  { means:"scalar[]", min:"scalar", max:"scalar" }, input=>{
+    const raw=fields(input,["values","window"]);
+    const values=array(raw.values,64,n=>number(n));
+    return Object.freeze({values,window:integer(raw.window,1,values.length)});
+  }, ({values,window})=>{
+    const means=[];
+    // Each window sums in input order, avoiding long-series rolling subtraction drift.
+    for (let i=0; i<=values.length-window; i++) {
+      let sum=0;
+      for (let j=0; j<window; j++) sum+=values[i+j];
+      means.push(number(sum/window));
+    }
+    return {means:Object.freeze(means),min:Math.min(...values),max:Math.max(...values)};
+  }, {maxValues:64,maxMagnitude:MAX_MAGNITUDE,orderedSamples:true,window:"1..values.length"});
+
+register(DATA_TRANSFORM_CAPABILITY, 3, { values:"scalar[]", scale:"scalar", offset:"scalar" },
+  { transformed:"scalar[]" }, input=>{
+    const raw=fields(input,["values","scale","offset"]);
+    const normalized=Object.freeze({values:array(raw.values,64,n=>number(n)),
+      scale:number(raw.scale,1e6),offset:number(raw.offset)});
+    transform(normalized); // reject outputs outside the declared envelope at validation
+    return normalized;
+  }, transform, {maxValues:64,maxMagnitude:MAX_MAGNITUDE,maxScaleMagnitude:1e6});
+
+function transform({values,scale,offset}) {
+  return {transformed:Object.freeze(values.map(v=>number(v*scale+offset)))};
+}
+const digestId = value => typeof value === "string" && /^sha256:[a-f0-9]{64}(?![\s\S])/.test(value)
+  ? value : deny("OMEGA_CAP_EVIDENCE_DIGEST");
+const commitId = value => typeof value === "string" && /^[a-f0-9]{40}(?![\s\S])/.test(value)
+  ? value : deny("OMEGA_CAP_EVIDENCE_SOURCE");
+const evidenceFields = ["schema","receiptDigest","sourceCommit","requestDigest","authorityDigest",
+  "settlementDigest","recordedAt","signed","contentDigest"];
+
+register(EVIDENCE_CAPABILITY, 3, { card:"OMEGA phase II evidence v1", expected:"EvidenceBindings" },
+  { verified:"boolean", method:"LOCAL_HASH_AND_BINDINGS_ONLY", signed:"false" }, input=>{
+    const raw=fields(input,["card","expected"]);
+    const card=fields(raw.card,evidenceFields);
+    const expected=fields(raw.expected,["receiptDigest","requestDigest","sourceCommit"]);
+    if (card.schema!=="3xt-omega-phase2-evidence/v1" || card.signed!==false ||
+        typeof card.recordedAt!=="string" || card.recordedAt.length!==24) deny("OMEGA_CAP_EVIDENCE_CARD");
+    const at=Date.parse(card.recordedAt);
+    if (!Number.isFinite(at) || new Date(at).toISOString()!==card.recordedAt) deny("OMEGA_CAP_EVIDENCE_TIME");
+    for (const name of ["receiptDigest","requestDigest","authorityDigest","settlementDigest","contentDigest"])
+      digestId(card[name]);
+    digestId(expected.receiptDigest); digestId(expected.requestDigest);
+    commitId(card.sourceCommit); commitId(expected.sourceCommit);
+    return Object.freeze({card:Object.freeze(card),expected:Object.freeze(expected)});
+  }, ({card,expected})=>({
+    verified: verifyEvidenceCardDigest(card).ok &&
+      Object.keys(expected).every(key=>expected[key]===card[key]),
+    method:"LOCAL_HASH_AND_BINDINGS_ONLY",signed:false,
+  }), {cardSchema:"3xt-omega-phase2-evidence/v1",signatureVerification:false,timestampAttestation:false});
+
 const dagManifest = Object.freeze({
   capabilityId: PHASE2_DAG_CAPABILITY, version, deterministic: true,
   execution: "IN_PROCESS_PURE", remoteStatus: "NOT_CONNECTED", maxNodes: MAX_NODES, maxUnits: MAX_UNITS,
@@ -139,6 +269,7 @@ function normalizeDag(input) {
   for (const entry of rawNodes) {
     const id = nodeId(entry.id);
     const { manifest } = getSpec(entry.capabilityId);
+    if (manifest.dagEligible === false) deny("OMEGA_DAG_DIRECT_ONLY");
     units += manifest.units;
     if (units > MAX_UNITS || nodes.has(id)) deny("OMEGA_DAG_BUDGET_OR_DUPLICATE");
     const argNames = Object.keys(manifest.inputs);

@@ -23,5 +23,20 @@
       "bounded DAG"
     ],
     "externalGenesis": "NOT_CONNECTED"
+  },
+  "postgresFollowup": {
+    "remote": "NOT_CONNECTED",
+    "directCount": 10,
+    "compositions": [
+      "OMEGA.GENESIS.DAG.001"
+    ],
+    "directOnlyAdded": [
+      "dependency plan",
+      "range constraints",
+      "bounded optimization",
+      "rolling time series",
+      "affine transform",
+      "evidence hash and binding"
+    ]
   }
 }
