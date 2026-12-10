@@ -1,3 +1,8 @@
+import { createOmegaPhase2Runtime, prepareOmegaPhase2Task } from "../omega/phase2-runtime.mjs";
+import { createOmegaPhase2PostgresRuntime } from "../omega/phase2-postgres.mjs";
+import { createOmegaPhase3Runtime, createOmegaPhase3PostgresRuntime } from "../omega/phase3-attestation.mjs";
+import { phase2Capabilities } from "../omega/phase2-capabilities.mjs";
+import { projectOmegaExecutionEvidence } from "../continuum/execution-receipt.mjs";
 import { types } from "node:util";
 import { digestCanonicalRequest } from "../../../kratt-core/src/canonical-request.mjs";
 import { listProviderCapabilityRecords } from "../adapters/provider-capability-registry.mjs";
@@ -158,4 +163,71 @@ export function createGovernedProviderGateway({store, principalRef, authorizeLoc
   }
   return Object.freeze({execute,discover:listGatewayRoutes,
     snapshot:()=>Object.freeze({enabled,busy,blocked,counters:Object.freeze({...counters}),...boundary})});
+}
+
+/** Phase II composition of the existing Universal Gateway. Legacy v1 remains
+ * compatible, but this entry point never falls back to its unsigned runtime.
+ * A host owns the journal, local authority and principal; requests own none. */
+export const PHASE2_GATEWAY_SCHEMA = "3xt-governed-provider-gateway/v2";
+export function createGovernedPhase2Gateway({principalRef,store,pool,authority,accountId,
+  capacityUnits,sourceCommit,now=Date.now,enabled=false,lease=null,attestation}={}) {
+  if (!validId(principalRef) || typeof enabled!=="boolean" ||
+      (store===undefined)===(pool===undefined) || (pool===undefined && lease!==null))
+    throw new TypeError("GATEWAY_PHASE2_HOST_REQUIRED");
+  const config={authority,accountId,capacityUnits,sourceCommit,now,enabled};
+  // Lease and attestation are trusted host configuration, never request fields.
+  const runtime=attestation===undefined
+    ? (pool===undefined ? createOmegaPhase2Runtime({...config,store}) :
+      createOmegaPhase2PostgresRuntime({...config,pool,lease}))
+    : (pool===undefined ? createOmegaPhase3Runtime({...config,store,attestation}) :
+      createOmegaPhase3PostgresRuntime({...config,pool,lease,attestation}));
+  const local=Object.freeze(phase2Capabilities.map(manifest=>Object.freeze({
+    providerId:"genesis-local",capabilityId:manifest.capabilityId,
+    mode:"SIGNED_LOCAL_COMPUTE",manifest
+  })));
+  const discover=()=>Object.freeze({...listGatewayRoutes(),local});
+  let blocked=false;
+  async function invoke(method,raw) {
+    if (!enabled) return stop("DENIED","GATEWAY_DISABLED");
+    if (blocked) return stop("BLOCKED","GATEWAY_REOPEN_REQUIRED");
+    let r;
+    try {
+      r=record(raw,["schema","providerId","task","credential"]);
+      if (r.schema!==PHASE2_GATEWAY_SCHEMA || r.providerId!=="genesis-local")
+        return stop("DENIED","GATEWAY_ROUTE_DENIED");
+      const prepared=prepareOmegaPhase2Task(r.task);
+      if (prepared.principalId!==principalRef ||
+          !local.some(x=>x.capabilityId===prepared.capabilityId))
+        return stop("DENIED","GATEWAY_PRINCIPAL_OR_CAPABILITY_DENIED");
+    } catch { return stop("DENIED","GATEWAY_REQUEST_INVALID"); }
+    try {
+      // Runtime snapshots request and credential synchronously before queuing.
+      if (method==="attest" && typeof runtime.attest!=="function")
+        return stop("DENIED","GATEWAY_ATTESTATION_DISABLED");
+      const out=await runtime[method](r.task,r.credential);
+      if (["COMPLETED","REPLAYED","VERIFIED_LOCAL_RECORD"].includes(out.status)) {
+        const continuum=projectOmegaExecutionEvidence(out);
+        if (!continuum) {
+          blocked=true;
+          return stop("BLOCKED","GATEWAY_RECEIPT_UNVERIFIED");
+        }
+        return Object.freeze({...out,...boundary,continuum});
+      }
+      return Object.freeze({...out,...boundary});
+    } catch {
+      blocked=true;
+      return stop("BLOCKED","GATEWAY_LOCAL_OUTCOME_UNCERTAIN");
+    }
+  }
+  const submit=raw=>invoke("process",raw);
+  const receipt=raw=>invoke("inspect",raw);
+  const status=async raw=>{
+    const result=await receipt(raw);
+    if (result.status==="VERIFIED_LOCAL_RECORD")
+      return Object.freeze({status:"SETTLED",projection:result.projection,...boundary});
+    return result;
+  };
+  return Object.freeze({execute:submit,submit,status,receipt,
+    reconcile:raw=>invoke("reconcileProjection",raw),
+    attest:raw=>invoke("attest",raw),discover});
 }

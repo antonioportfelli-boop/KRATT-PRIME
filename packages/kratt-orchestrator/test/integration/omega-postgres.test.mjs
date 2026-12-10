@@ -1,3 +1,4 @@
+import {createGovernedPhase2Gateway,PHASE2_GATEWAY_SCHEMA} from "../../src/host/governed-provider-gateway.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
@@ -206,4 +207,19 @@ test("Phase III signs verified PostgreSQL settlement after restart without extra
   assert.equal(verifier.verify(signed.bundle,{taskId:prepared.taskId,requestDigest:prepared.requestDigest,
     sourceCommit:SOURCE}).status,"VERIFIED_LOCAL_ATTESTATION");
   assert.deepEqual(await store().readAll(),before);
+});
+
+test("Phase II gateway uses PostgreSQL journal, restores evidence and does not resettle", {skip:DISABLED}, async t=>{
+  const {pool,other,store,signedTask,authority}=await fixture(t);
+  const [task,credential]=signedTask();
+  const request={schema:PHASE2_GATEWAY_SCHEMA,providerId:"genesis-local",task,credential};
+  const build=connection=>createGovernedPhase2Gateway({pool:connection,principalRef:PRINCIPAL,
+    authority,accountId:ACCOUNT,capacityUnits:1,sourceCommit:SOURCE,now:clock,enabled:true});
+  const first=await build(pool).submit(request);
+  assert.equal(first.status,"COMPLETED",JSON.stringify(first));
+  const reopened=build(other);
+  assert.equal((await reopened.status(request)).status,"SETTLED");
+  assert.deepEqual((await reopened.receipt(request)).continuum,first.continuum);
+  assert.equal((await reopened.submit(request)).status,"REPLAYED");
+  assert.deepEqual((await store().readAll()).map(row=>row.key),LIFECYCLE);
 });
