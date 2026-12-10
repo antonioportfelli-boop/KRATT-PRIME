@@ -1,3 +1,4 @@
+import {createGovernedPhase2Gateway,PHASE2_GATEWAY_SCHEMA} from "../../src/host/governed-provider-gateway.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
@@ -61,7 +62,7 @@ async function fixture(t) {
     capacityUnits:1,sourceCommit:SOURCE,now:clock,enabled:true});
   const composed = pool => createOmegaPhase2PostgresRuntime({pool,authority,accountId:ACCOUNT,
     capacityUnits:1,sourceCommit:SOURCE,now:clock,enabled:true});
-  return {pool,other,store,runtime,signedTask,composed};
+  return {pool,other,store,runtime,signedTask,composed,authority};
 }
 
 test("PostgreSQL persists signed OMEGA result, spend and JACKBOT event across new owners", {skip:DISABLED}, async t => {
@@ -184,4 +185,19 @@ test("a corrupted PostgreSQL entry with an unchanged head is rejected on reopen"
   assert.equal(result.receipt,undefined);
   assert.equal(Number((await pool.query(
     "SELECT count(*) FROM omega_journal_entries WHERE journal_id=$1",[ACCOUNT])).rows[0].count),5);
+});
+
+test("Phase II gateway uses PostgreSQL journal, restores evidence and does not resettle", {skip:DISABLED}, async t=>{
+  const {pool,other,store,signedTask,authority}=await fixture(t);
+  const [task,credential]=signedTask();
+  const request={schema:PHASE2_GATEWAY_SCHEMA,providerId:"genesis-local",task,credential};
+  const build=connection=>createGovernedPhase2Gateway({pool:connection,principalRef:PRINCIPAL,
+    authority,accountId:ACCOUNT,capacityUnits:1,sourceCommit:SOURCE,now:clock,enabled:true});
+  const first=await build(pool).submit(request);
+  assert.equal(first.status,"COMPLETED",JSON.stringify(first));
+  const reopened=build(other);
+  assert.equal((await reopened.status(request)).status,"SETTLED");
+  assert.deepEqual((await reopened.receipt(request)).continuum,first.continuum);
+  assert.equal((await reopened.submit(request)).status,"REPLAYED");
+  assert.deepEqual((await store().readAll()).map(row=>row.key),LIFECYCLE);
 });
