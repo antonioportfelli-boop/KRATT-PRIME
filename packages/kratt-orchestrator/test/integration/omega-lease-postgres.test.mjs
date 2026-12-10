@@ -362,3 +362,53 @@ test("all twelve advertised capabilities settle and replay through one signed fe
   }
   assert.deepEqual(await store(second).readAll(),before);
 });
+
+test("fenced PostgreSQL loopback transport archives signed evidence after takeover", {skip,timeout:60000},async t=>{
+  const {createOmegaSandboxTransport}=await import("../../src/host/omega-sandbox-transport.mjs");
+  const {createOmegaExecutionArchive}=await import("../../src/continuum/execution-archive.mjs");
+  const {canonicalizeRequest}=await import("../../../kratt-core/src/canonical-request.mjs");
+  const {mkdtemp,rm}=await import("node:fs/promises");
+  const {tmpdir}=await import("node:os");
+  const {join}=await import("node:path");
+  const {randomBytes}=await import("node:crypto");
+  const dir=await mkdtemp(join(tmpdir(),"omega-fenced-archive-"));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const {first,second,manager,store,acquire,signed,authority}=await fixture(t);
+  const [task,credential]=signed("loopback-archive");
+  const request={schema:PHASE2_GATEWAY_SCHEMA,providerId:"genesis-local",task,credential};
+  const keys=generateKeyPairSync("ed25519");
+  const identity={issuer:"archive-evidence",keyId:"archive-key",audience:"offline-review",accountId:ACCOUNT};
+  const token=randomBytes(32).toString("base64url");
+  const archive=()=>createOmegaExecutionArchive({path:join(dir,"evidence.jsonl"),
+    trust:{...identity,publicKey:keys.publicKey},sourceCommits:[sourceCommit]});
+  const build=(pool,lease)=>createOmegaSandboxTransport({enabled:true,transportToken:token,archive:archive(),
+    gatewayOptions:{pool,lease,principalRef:principalId,authority,accountId:ACCOUNT,
+      capacityUnits:1,sourceCommit,now:clock,enabled:true,attestation:{...identity,privateKey:keys.privateKey}}});
+  const call=async(url,path)=>{
+    const res=await fetch(url+path,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},
+      body:canonicalizeRequest(request).text});
+    return res.json();
+  };
+  const lease=await acquire("transport-initial",first,60000);
+  const initial=build(first,lease),url=await initial.listen();
+  let receipt;
+  try{
+    const result=await call(url,"/omega/submit");
+    assert.equal(result.status,"COMPLETED",JSON.stringify(result));
+    receipt=result.receipt;
+    assert.deepEqual(receipt.result,{rate:42});
+  }finally{await initial.close();}
+  const before=await store(first).readAll();
+  assert.equal((await manager(first).release(lease)).status,"RELEASED");
+  const next=await acquire("transport-successor",second,60000);
+  const reopened=build(second,next),nextUrl=await reopened.listen();
+  try{
+    assert.equal((await call(nextUrl,"/omega/archive")).status,"ARCHIVED");
+    const saved=await call(nextUrl,"/omega/archive/read");
+    assert.equal(saved.status,"VERIFIED_ARCHIVED_RECORD");
+    assert.deepEqual(saved.bundle.receipt,receipt);
+    assert.equal((await call(nextUrl,"/omega/archive")).status,"REPLAYED");
+    assert.equal((await call(nextUrl,"/omega/submit")).status,"REPLAYED");
+    assert.deepEqual(await store(second).readAll(),before);
+  }finally{await reopened.close();}
+});
