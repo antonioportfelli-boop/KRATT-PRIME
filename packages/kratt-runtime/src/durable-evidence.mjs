@@ -101,6 +101,15 @@ export class DurableEvidenceRepository {
     return operation;
   }
 
+  async readCard(cardId) {
+    if (typeof cardId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/.test(cardId)) return null;
+    await this.#tail;
+    await this.open();
+    if ((await this.#store.verify())?.ok !== true) return null;
+    const card = this.#cards.get(cardId);
+    return card ? structuredClone(card) : null;
+  }
+
   async list({ afterSequence = 0, limit = 100 } = {}) {
     await this.#tail;
     await this.open();
