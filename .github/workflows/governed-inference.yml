@@ -41,4 +41,5 @@ jobs:
       - run: npm test
       - run: node --test packages/kratt-orchestrator/test/integration/openai-postgres.test.mjs
       - run: node --test packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs
+      - run: node --test packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs
       - run: npm run build

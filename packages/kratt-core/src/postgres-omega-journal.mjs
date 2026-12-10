@@ -1,3 +1,4 @@
+import { pinOmegaLease } from "./postgres-omega-lease.mjs";
 import { digestCanonicalRequest } from "./canonical-request.mjs";
 
 const ZERO = "0".repeat(64);
@@ -58,9 +59,10 @@ const same = (a,b) => a.sequence===b.sequence && a.hash===b.hash;
  * than optimistically re-authorizing against a different resource balance.
  * When COMMIT is attempted but not acknowledged, do not reuse this owner.
  */
-export function createPostgresOmegaJournal({pool,journalId}={}) {
+export function createPostgresOmegaJournal({pool,journalId,lease=null}={}) {
   if (typeof pool?.connect!=="function" || typeof pool?.query!=="function" || !matches(JOURNAL,journalId))
     stop("OMEGA_PG_HOST_CONFIG");
+  const grant=lease===null?null:pinOmegaLease(lease,journalId);
   let pinned, uncertain=false;
   let tail=Promise.resolve();
 
@@ -79,7 +81,16 @@ export function createPostgresOmegaJournal({pool,journalId}={}) {
     pinned=snapshot.head;
     return snapshot.entries;
   }
+  async function assertFence(client) {
+    if (!grant) return;
+    const bound=await client.query(`
+      SELECT 1 FROM omega_journal_heads WHERE journal_id=$1 AND lease_required
+        AND lease_owner=$2 AND lease_epoch=$3::bigint AND lease_until>clock_timestamp()`,
+      [journalId,grant.ownerId,grant.fence]);
+    if (bound.rowCount!==1) stop("OMEGA_PG_STALE_FENCE");
+  }
   const store=Object.freeze({
+    ...(grant?{assertLease:()=>serialize(()=>assertFence(pool))}:{}),
     open:()=>serialize(async()=>{await verified(pool);return store;}),
     readAll:()=>serialize(async()=>Object.freeze(await verified(pool))),
     put(record) {
@@ -100,6 +111,12 @@ export function createPostgresOmegaJournal({pool,journalId}={}) {
           await connection.query("SET LOCAL synchronous_commit = on");
           const locked=head((await connection.query(
             "SELECT sequence,hash FROM omega_journal_heads WHERE journal_id=$1 FOR UPDATE",[journalId])).rows[0]);
+          if (grant) {
+            await assertFence(connection);
+            await connection.query(
+              "SELECT set_config('omega.fence_owner',$1,true), set_config('omega.fence_epoch',$2,true)",
+              [grant.ownerId,grant.fence]);
+          }
           if (pinned && !same(pinned,locked)) stop("OMEGA_PG_STALE_OWNER");
           const entries=await verified(connection);
           const prior=entries.find(r=>r.id===id);

@@ -1,10 +1,14 @@
 import { types } from "node:util";
+import { canonicalizeRequest } from "../../../kratt-core/src/canonical-request.mjs";
 import { RATE_CAPABILITY, OMEGA_REQUEST_SCHEMA, validateOmegaRequest } from "./contract-rate.mjs";
 import { executeGenesis } from "./genesis-rate.mjs";
 import { planJackbotWork } from "./jackbot-work-plan.mjs";
 import { verifyEvidenceCardDigest } from "../../../kratt-core/src/evidence-integrity.mjs";
 
 export const PHASE2_DAG_CAPABILITY = "OMEGA.GENESIS.DAG.001";
+export const PHASE3_TYPED_DAG_CAPABILITY = "OMEGA.GENESIS.DAG.002";
+export const isOmegaDagCapability = capabilityId =>
+  capabilityId === PHASE2_DAG_CAPABILITY || capabilityId === PHASE3_TYPED_DAG_CAPABILITY;
 export const STATISTICS_CAPABILITY = "OMEGA.GENESIS.MEAN.001";
 export const MATRIX_CAPABILITY = "OMEGA.GENESIS.MATRIX.DOT.001";
 export const GRAPH_CAPABILITY = "OMEGA.GENESIS.GRAPH.DISTANCE.001";
@@ -20,6 +24,10 @@ const MAX_NODES = 16;
 const MAX_UNITS = 32;
 const NODE_ID = /^[A-Za-z][A-Za-z0-9_-]{0,31}(?![\s\S])/;
 const version = "kratt.omega-capabilities/v1";
+const TYPED_VERSION = "kratt.omega-capabilities/v2";
+const TYPED_MAX_UNITS = 48;
+const TYPED_MAX_FANOUT = 8;
+const TYPED_MAX_BYTES = 24_576;
 const own = Object.hasOwn;
 const deny = code => { throw new TypeError(code); };
 
@@ -245,6 +253,11 @@ const dagManifest = Object.freeze({
 });
 
 export const phase2Capabilities = Object.freeze([...specs.values()].map(s => s.manifest).concat(dagManifest));
+export const omegaCapabilities = Object.freeze([...phase2Capabilities,Object.freeze({
+  ...dagManifest, capabilityId:PHASE3_TYPED_DAG_CAPABILITY, version:TYPED_VERSION,
+  maxUnits:TYPED_MAX_UNITS, maxFanOut:TYPED_MAX_FANOUT, maxBytes:TYPED_MAX_BYTES,
+  inputs:Object.freeze({nodes:"nodes with explicit capabilityVersion and maxUnits; typed literals or field references",output:"node id"})
+})]);
 const getSpec = id => specs.get(id) ?? deny("OMEGA_CAP_UNKNOWN");
 const nodeId = value => typeof value === "string" && NODE_ID.test(value) ? value : deny("OMEGA_DAG_NODE_ID");
 
@@ -261,24 +274,82 @@ function normalizeArg(arg, type) {
   return Object.freeze({ node: nodeId(node), field: nodeId(field) });
 }
 
-function normalizeDag(input) {
+// Typed DAG edges use an explicit closed vocabulary; only vector aliases
+// interoperate. The receiving capability still enforces its narrower bounds.
+const vectorType = type => type === "vector" || type === "scalar[]";
+const compatible = (source, target) => source === target || vectorType(source) && vectorType(target);
+
+function typedValue(type, value) {
+  const scalar = n => number(n, 1e18);
+  const integer = n => {
+    if (!Number.isSafeInteger(n)) deny("OMEGA_DAG_TYPE");
+    return n === 0 ? 0 : n;
+  };
+  const record = (v, shape) => {
+    const out=fields(v,Object.keys(shape));
+    return Object.freeze(Object.fromEntries(Object.entries(shape).map(([k, read])=>[k,read(out[k])])));
+  };
+  const ids = v => array(v,16,nodeId,0);
+  if (type === "scalar") return scalar(value);
+  if (vectorType(type)) return array(value,64,scalar);
+  if (type === "integer") return integer(value);
+  if (type === "graph") return array(value,16,row=>array(row,16,integer,0));
+  if (type === "boolean" && typeof value === "boolean") return value;
+  if (type === "id[]") return ids(value);
+  if (type === "index[]") return array(value,32,integer,0);
+  const option = {id:nodeId,cost:integer,score:scalar};
+  if (type === "ScoredCandidate[]") return array(value,32,v=>record(v,option));
+  if (type === "{id,cost,score}|null") return value === null ? null : record(value,option);
+  if (type === "DependencyTask[]") return array(value,16,v=>record(v,{id:nodeId,dependsOn:ids,durationMs:integer}));
+  if (type === "ClosedRangePredicate[]") return array(value,32,v=>record(v,{value:scalar,min:scalar,max:scalar}));
+  if (type === "{taskIds:id[],durationMs:integer}") return record(value,{taskIds:ids,durationMs:integer});
+  if (type === "EvidenceBindings") return record(value,{receiptDigest:digestId,requestDigest:digestId,sourceCommit:commitId});
+  if (type === "OMEGA phase II evidence v1") return record(value,{
+    schema:match("3xt-omega-phase2-evidence/v1"),receiptDigest:digestId,sourceCommit:commitId,
+    requestDigest:digestId,authorityDigest:digestId,settlementDigest:digestId,
+    recordedAt:v=>typeof v==="string" && v.length===24?v:deny("OMEGA_DAG_TYPE"),
+    signed:match(false),contentDigest:digestId
+  });
+  if (type === "LOCAL_HASH_AND_BINDINGS_ONLY") return match(type)(value);
+  if (type === "false") return match(false)(value);
+  return deny("OMEGA_DAG_TYPE");
+}
+
+const match = expected => value => value===expected ? value : deny("OMEGA_DAG_TYPE");
+function typedArg(arg,type) {
+  if (!arg || typeof arg!=="object" || types.isProxy(arg)) deny("OMEGA_DAG_ARG");
+  if (own(arg,"value")) return Object.freeze({value:typedValue(type,fields(arg,["value"]).value)});
+  const {node,field}=fields(arg,["node","field"]);
+  return Object.freeze({node:nodeId(node),field:nodeId(field)});
+}
+function typedOutput(result,typesByField) {
+  const out=fields(result,Object.keys(typesByField));
+  return Object.freeze(Object.fromEntries(Object.entries(typesByField).map(([key,type])=>[key,typedValue(type,out[key])])));
+}
+
+function normalizeDag(input, typed=false) {
   const { nodes: raw, output } = fields(input, ["nodes", "output"]);
   const nodes = new Map();
   let units = 1; // scheduler unit plus the sum of the admitted capability costs
-  const rawNodes = array(raw, MAX_NODES, node => fields(node, ["id", "capabilityId", "args"]));
+  const edges = new Map();
+  const rawNodes = array(raw, MAX_NODES, node => fields(node, typed ?
+    ["id","capabilityId","capabilityVersion","maxUnits","args"] : ["id","capabilityId","args"]));
   for (const entry of rawNodes) {
     const id = nodeId(entry.id);
     const { manifest } = getSpec(entry.capabilityId);
-    if (manifest.dagEligible === false) deny("OMEGA_DAG_DIRECT_ONLY");
+    if (!typed && manifest.dagEligible === false) deny("OMEGA_DAG_DIRECT_ONLY");
+    if (typed && (entry.capabilityVersion!==manifest.version || !Number.isSafeInteger(entry.maxUnits) ||
+        entry.maxUnits<manifest.units || entry.maxUnits>TYPED_MAX_UNITS)) deny("OMEGA_DAG_NODE_PIN_OR_BUDGET");
     units += manifest.units;
-    if (units > MAX_UNITS || nodes.has(id)) deny("OMEGA_DAG_BUDGET_OR_DUPLICATE");
+    if (units > (typed ? TYPED_MAX_UNITS : MAX_UNITS) || nodes.has(id)) deny("OMEGA_DAG_BUDGET_OR_DUPLICATE");
     const argNames = Object.keys(manifest.inputs);
     const args = fields(entry.args, argNames);
-    const normalizedArgs = Object.freeze(Object.fromEntries(argNames.map(key => [key, normalizeArg(args[key], manifest.inputs[key])])));
+    const normalizedArgs = Object.freeze(Object.fromEntries(argNames.map(key => [key, (typed ? typedArg : normalizeArg)(args[key], manifest.inputs[key])])));
     if (argNames.every(key => own(normalizedArgs[key], "value"))) {
       getSpec(entry.capabilityId).normalize(Object.fromEntries(argNames.map(key => [key, normalizedArgs[key].value])));
     }
-    nodes.set(id, Object.freeze({ id, capabilityId: manifest.capabilityId, args: normalizedArgs }));
+    nodes.set(id, Object.freeze({ id, capabilityId: manifest.capabilityId,
+      ...(typed ? {capabilityVersion:entry.capabilityVersion,maxUnits:entry.maxUnits} : {}),args: normalizedArgs }));
   }
   if (!nodes.has(nodeId(output))) deny("OMEGA_DAG_OUTPUT");
   const visiting = new Set();
@@ -288,9 +359,16 @@ function normalizeDag(input) {
     if (visiting.has(id)) deny("OMEGA_DAG_CYCLE");
     visiting.add(id);
     const node = nodes.get(id);
-    for (const arg of Object.values(node.args)) if (own(arg, "node")) {
+    for (const [key,arg] of Object.entries(node.args)) if (own(arg, "node")) {
       const source = nodes.get(arg.node);
       if (!source || !own(getSpec(source.capabilityId).manifest.outputs, arg.field)) deny("OMEGA_DAG_REFERENCE");
+      if (typed) {
+        if (!compatible(getSpec(source.capabilityId).manifest.outputs[arg.field],
+          getSpec(node.capabilityId).manifest.inputs[key])) deny("OMEGA_DAG_EDGE_TYPE");
+        const count=(edges.get(arg.node)??0)+1;
+        if (count>TYPED_MAX_FANOUT) deny("OMEGA_DAG_FANOUT");
+        edges.set(arg.node,count);
+      }
       visit(arg.node);
     }
     visiting.delete(id);
@@ -298,21 +376,24 @@ function normalizeDag(input) {
   }
   visit(output);
   if (ordered.size !== nodes.size) deny("OMEGA_DAG_DISCONNECTED");
-  return { units, input: Object.freeze({ nodes: Object.freeze([...ordered.values()]), output }) };
+  const normalized=Object.freeze({nodes:Object.freeze([...ordered.values()]),output});
+  if (typed) canonicalizeRequest(normalized,{maxBytes:TYPED_MAX_BYTES});
+  return {units,input:normalized};
 }
 
 export function preparePhase2Capability(capabilityId, input) {
-  const prepared = capabilityId === PHASE2_DAG_CAPABILITY ? normalizeDag(input) : (() => {
+  const typed=capabilityId===PHASE3_TYPED_DAG_CAPABILITY;
+  const prepared = isOmegaDagCapability(capabilityId) ? normalizeDag(input,typed) : (() => {
     const spec = getSpec(capabilityId);
     return { units: spec.manifest.units, input: spec.normalize(input) };
   })();
-  return Object.freeze({ capabilityId, version, ...prepared });
+  return Object.freeze({ capabilityId, version:typed?TYPED_VERSION:version, ...prepared });
 }
 
 export function executePhase2Capability(capabilityId, input) {
   const prepared = preparePhase2Capability(capabilityId, input);
   let result;
-  if (capabilityId !== PHASE2_DAG_CAPABILITY) {
+  if (!isOmegaDagCapability(capabilityId)) {
     result = Object.freeze(getSpec(capabilityId).run(prepared.input));
   } else {
     const steps = new Map();
@@ -320,10 +401,15 @@ export function executePhase2Capability(capabilityId, input) {
       const spec = getSpec(node.capabilityId);
       const resolved = Object.fromEntries(Object.entries(node.args).map(([key, arg]) =>
         [key, own(arg, "value") ? arg.value : steps.get(arg.node).result[arg.field]]));
-      steps.set(node.id, Object.freeze({ id: node.id, capabilityId: node.capabilityId,
-        result: Object.freeze(spec.run(spec.normalize(resolved))) }));
+      const output=spec.run(spec.normalize(resolved));
+      const typed=capabilityId===PHASE3_TYPED_DAG_CAPABILITY;
+      steps.set(node.id, Object.freeze({id:node.id,capabilityId:node.capabilityId,
+        ...(typed ? {capabilityVersion:node.capabilityVersion,units:spec.manifest.units} : {}),
+        result:typed ? typedOutput(output,spec.manifest.outputs) : Object.freeze(output)}));
     }
     result = Object.freeze({ output: steps.get(prepared.input.output).result, steps: Object.freeze([...steps.values()]) });
   }
-  return Object.freeze({ capabilityId, version, result });
+  if (capabilityId===PHASE3_TYPED_DAG_CAPABILITY)
+    canonicalizeRequest(result,{maxBytes:TYPED_MAX_BYTES});
+  return Object.freeze({capabilityId,version:prepared.version,result});
 }

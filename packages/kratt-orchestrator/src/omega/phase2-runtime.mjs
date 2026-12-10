@@ -5,7 +5,7 @@ import { FABRIC_EVENT_SCHEMA, validateFabricEvent } from "../../../kratt-core/sr
 import { createJackbotEventStore } from "../jackbot-event-store.mjs";
 import { planJackbotWork } from "./jackbot-work-plan.mjs";
 import { isOmegaAuthority } from "./phase2-authority.mjs";
-import { PHASE2_DAG_CAPABILITY, executePhase2Capability, preparePhase2Capability } from "./phase2-capabilities.mjs";
+import { isOmegaDagCapability, executePhase2Capability, preparePhase2Capability } from "./phase2-capabilities.mjs";
 
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}(?![\s\S])/;
 const DIGEST = /^sha256:[0-9a-f]{64}(?![\s\S])/;
@@ -57,7 +57,7 @@ export function prepareOmegaPhase2Task(input) {
   const wire = freeze({...task,input:prepared.input,resourceLimits:{computeUnits:limits.computeUnits}});
   const inputDigest = digest(wire.input);
   const requestDigest = digest({...wire,inputDigest});
-  const requiredCapabilities=wire.capabilityId===PHASE2_DAG_CAPABILITY?
+  const requiredCapabilities=isOmegaDagCapability(wire.capabilityId)?
     [...new Set(wire.input.nodes.map(node=>node.capabilityId))].sort():[];
   return freeze({...wire,inputDigest,requestDigest,capabilityVersion:prepared.version,
     units:prepared.units,requiredCapabilities});
@@ -300,6 +300,7 @@ export function createOmegaPhase2Runtime({store,authority,accountId,capacityUnit
             claimedAt>=r.validUntil) return reply("DENIED","AUTHORITY_NO_LONGER_VALID");
         const claim={...identityFor(r),claimedAt,fence:digest(identityFor(r))};
         await append(KEY.claimed,address(accountId,task.taskId,"claimed"),claim);
+        if (typeof store.assertLease==="function") await store.assertLease();
         const finalAdmission=authorize();
         if (finalAdmission?.status!=="ALLOW" || finalAdmission.credentialDigest!==r.credentialDigest ||
             clock()>=r.validUntil) return reply("RECOVERY_REQUIRED","CLAIM_AUTHORITY_NO_LONGER_VALID");

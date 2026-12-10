@@ -1,0 +1,240 @@
+import { createOmegaPhase2PostgresRuntime } from "../../src/omega/phase2-postgres.mjs";
+import { createOmegaPhase3PostgresRuntime, createOmegaAttestationVerifier } from "../../src/omega/phase3-attestation.mjs";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
+import { poolFor } from "./inference-fixture.mjs";
+import { createPostgresOmegaJournal } from "../../../kratt-core/src/postgres-omega-journal.mjs";
+import { createPostgresOmegaLeaseManager } from "../../../kratt-core/src/postgres-omega-lease.mjs";
+import { RATE_CAPABILITY } from "../../src/omega/contract-rate.mjs";
+import { canonicalOmegaAuthorityPayload, createOmegaAuthority } from "../../src/omega/phase2-authority.mjs";
+import { createOmegaPhase2Runtime, prepareOmegaPhase2Task } from "../../src/omega/phase2-runtime.mjs";
+
+const migrations = await Promise.all([
+  "0005_omega_postgres_journal.sql",
+  "0006_omega_execution_lease.sql",
+].map(name=>readFile(new URL(`../../../kratt-core/migrations/${name}`,import.meta.url),"utf8")));
+const skip = process.env.KRATT_INFERENCE_TEST_DATABASE_URL
+  ? false : "disposable loopback PostgreSQL not configured";
+const ACCOUNT = "lease-test-account";
+const policyVersion = "lease-policy";
+const principalId = "local-principal";
+const now = Date.parse("2026-12-09T12:00:00.000Z");
+const clock = () => now;
+const ttlMs = 10_000;
+const sourceCommit = "28bd823dbca6dfd4a806f043806eba8aa2e8b7f8";
+const entry = id => ({idempotencyKey:id,key:"test-entry",value:{sequenceMarker:id}});
+
+async function fixture(t) {
+  const schema = "test_" + randomUUID().replaceAll("-","");
+  const first = poolFor(schema);
+  const second = poolFor(schema);
+  t.after(async () => {
+    try {
+      await second.end();
+      await first.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+    } finally { await first.end(); }
+  });
+  await first.query("CREATE SCHEMA " + schema);
+  for (const migration of migrations) await first.query(migration);
+  await first.query("INSERT INTO omega_journal_heads(journal_id,lease_required) VALUES($1,true)",[ACCOUNT]);
+  const manager = (pool=first,journalId=ACCOUNT) => createPostgresOmegaLeaseManager({pool,journalId});
+  const store = (pool,lease,journalId=ACCOUNT) => createPostgresOmegaJournal({
+    pool,journalId,...(lease ? {lease}:{}),
+  });
+  async function acquire(ownerId,pool=first,leaseTtl=ttlMs) {
+    const result=await manager(pool).acquire({ownerId,ttlMs:leaseTtl});
+    assert.equal(result.status,"ACQUIRED",JSON.stringify(result));
+    assert.equal(result.lease.journalId,ACCOUNT);
+    assert.equal(result.lease.ownerId,ownerId);
+    assert.ok(BigInt(result.lease.fence)>0n);
+    return result.lease;
+  }
+  const {privateKey,publicKey}=generateKeyPairSync("ed25519");
+  const audience=`omega-local:${ACCOUNT}`,issuer="local-fixture",keyId="fixture-key";
+  const authority=createOmegaAuthority({audience,policyVersion,now:clock,trustedKeys:[
+    {issuer,keyId,publicKey,principals:[principalId],capabilities:[RATE_CAPABILITY]},
+  ]});
+  const runtime = journal => createOmegaPhase2Runtime({
+    store:journal,authority,accountId:ACCOUNT,capacityUnits:1,sourceCommit,now:clock,enabled:true,
+  });
+  function signed(taskId="signed-calculation") {
+    const task={schemaVersion:2,taskId,correlationId:taskId,causationId:null,capabilityId:RATE_CAPABILITY,
+      input:{quantity:84,duration:2},principalId,policyVersion,resourceLimits:{computeUnits:1},
+      deadline:now+60_000,idempotencyKey:taskId};
+    const {inputDigest,requestDigest}=prepareOmegaPhase2Task(task);
+    const unsigned={schema:"3xt-omega-authority/v1",issuer,keyId,audience,taskId,
+      requestDigest,inputDigest,principalId,capabilityId:RATE_CAPABILITY,policyVersion,
+      nonce:`lease-fixture-nonce-${taskId}`,issuedAt:new Date(now-1000).toISOString(),
+      expiresAt:new Date(now+30_000).toISOString()};
+    const grant={...unsigned,signature:sign(null,canonicalOmegaAuthorityPayload(unsigned),privateKey).toString("base64url")};
+    return [task,grant];
+  }
+  const composed = (pool,lease) => createOmegaPhase2PostgresRuntime({
+    pool,accountId:ACCOUNT,capacityUnits:1,sourceCommit,now:clock,enabled:true,authority,lease,
+  });
+  return {first,second,manager,store,acquire,runtime,signed,composed,authority};
+}
+
+test("one of two independent PostgreSQL connections acquires the journal; release increments the fence", {skip}, async t=>{
+  const {first,second,manager,acquire}=await fixture(t);
+  const candidates=[
+    {manager:manager(first),ownerId:"concurrent-a"},
+    {manager:manager(second),ownerId:"concurrent-b"},
+  ];
+  const outcomes=await Promise.all(candidates.map(({manager,ownerId})=>manager.acquire({ownerId,ttlMs})));
+  assert.deepEqual(outcomes.map(x=>x.status).sort(),["ACQUIRED","BUSY"]);
+  const index=outcomes.findIndex(x=>x.status==="ACQUIRED");
+  const original=outcomes[index].lease;
+  assert.equal((await candidates[index].manager.renew({lease:original,ttlMs})).status,"RENEWED");
+  assert.equal((await candidates[index].manager.release(original)).status,"RELEASED");
+  const next=await acquire("replacement",second);
+  assert.ok(BigInt(next.fence)>BigInt(original.fence));
+  assert.equal((await candidates[index].manager.renew({lease:original,ttlMs})).status,"STALE");
+  assert.equal((await candidates[index].manager.release(original)).status,"STALE");
+  assert.equal((await manager(first).acquire({ownerId:"late",ttlMs})).status,"BUSY");
+});
+
+test("an expired owner cannot append even before takeover; successor uses a higher fence", {skip,timeout:15_000}, async t=>{
+  const {first,second,manager,store,acquire}=await fixture(t);
+  const original=await acquire("short-lived",first,150);
+  await sleep(350);
+  await assert.rejects(async()=>store(first,original).put(entry("expired")));
+  let outcome, limit=Date.now()+5000;
+  do {
+    outcome=await manager(second).acquire({ownerId:"db-clock-successor",ttlMs});
+    if (outcome.status==="BUSY") await sleep(50);
+  } while (outcome.status==="BUSY" && Date.now()<limit);
+  assert.equal(outcome.status,"ACQUIRED",JSON.stringify(outcome));
+  assert.ok(BigInt(outcome.lease.fence)>BigInt(original.fence));
+  assert.equal((await store(second,outcome.lease).put(entry("new-owner"))).ok,true);
+  assert.deepEqual((await store(second).readAll()).map(x=>x.id),["new-owner"]);
+});
+
+test("a durable append to a fenced journal rejects missing and superseded fences at the same head", {skip}, async t=>{
+  const {first,second,manager,store,acquire}=await fixture(t);
+  const old=await acquire("old-owner");
+  const pinned=store(first,old);
+  await pinned.open();
+  assert.equal((await manager(first).release(old)).status,"RELEASED");
+  const replacement=await acquire("new-owner",second);
+  // No new entry has been written yet: rejection must be based on the lease, not head movement.
+  await assert.rejects(async()=>pinned.put(entry("stale")));
+  await assert.rejects(async()=>store(first).put(entry("missing")));
+  assert.deepEqual(await store(first).readAll(),[]);
+  assert.equal((await store(second,replacement).put(entry("accepted"))).sequence,1);
+  assert.deepEqual((await store(second).readAll()).map(x=>x.id),["accepted"]);
+});
+
+test("a fenced journal replays the same signed 84 ÷ 2 receipt after a new owner takes over", {skip},async t=>{
+  const {first,second,manager,store,acquire,runtime,signed}=await fixture(t);
+  const firstLease=await acquire("initial-worker");
+  const task=signed();
+  const completed=await runtime(store(first,firstLease)).process(...task);
+  assert.equal(completed.status,"COMPLETED",JSON.stringify(completed));
+  assert.deepEqual(completed.receipt.result,{rate:42});
+  assert.equal((await manager(first).release(firstLease)).status,"RELEASED");
+  const secondLease=await acquire("new-worker",second);
+  const replay=await runtime(store(second,secondLease)).process(...task);
+  assert.equal(replay.status,"REPLAYED",JSON.stringify(replay));
+  assert.deepEqual(replay.receipt,completed.receipt);
+  assert.deepEqual((await store(second).readAll()).map(x=>x.key),
+    ["omega2-account-v1","omega2-reserved-v1","omega2-claimed-v1","omega2-settled-v1","jackbot-event-v1"]);
+});
+
+test("lease takeover holds an orphaned claim and cannot start a second claim or settlement", {skip},async t=>{
+  const {first,second,manager,store,acquire,runtime,signed}=await fixture(t);
+  const old=await acquire("orphaned-worker");
+  const actual=store(first,old);
+  const interrupted={
+    open:()=>actual.open(),
+    readAll:()=>actual.readAll(),
+    async put(row) {
+      const result=await actual.put(row);
+      if (row.key==="omega2-claimed-v1") throw Error("test boundary: interrupted after durable claim");
+      return result;
+    },
+  };
+  const task=signed("orphaned-task");
+  assert.equal((await runtime(interrupted).process(...task)).status,"BLOCKED");
+  assert.equal((await manager(first).release(old)).status,"RELEASED");
+  const replacement=await acquire("recovering-worker",second);
+  const recovery=runtime(store(second,replacement));
+  const result=await recovery.process(...task);
+  assert.equal(result.status,"RECOVERY_REQUIRED",JSON.stringify(result));
+  const balances=await recovery.status();
+  assert.equal(balances.reservedUnits,1);
+  assert.equal(balances.committedUnits,0);
+  assert.equal(balances.availableUnits,0);
+  assert.deepEqual((await store(second).readAll()).map(x=>x.key),
+    ["omega2-account-v1","omega2-reserved-v1","omega2-claimed-v1"]);
+});
+
+test("the database enforces the fence at COMMIT, atomically rolling back entry and head", {skip},async t=>{
+  const {first,second,store,acquire}=await fixture(t);
+  const lease=await acquire("expiring-during-write");
+  let injected=false;
+  const injectedPool={
+    query:(...args)=>first.query(...args),
+    async connect() {
+      const connection=await first.connect();
+      return {
+        release:(...args)=>connection.release(...args),
+        async query(sql,args) {
+          // Use the test administrator to advance this transaction's lease cutoff,
+          // deterministically reproducing expiry after both writes but before COMMIT.
+          if (sql==="COMMIT") {
+            const result=await connection.query(
+              "UPDATE omega_journal_heads SET lease_until=clock_timestamp()-interval '1 millisecond' WHERE journal_id=$1",
+              [ACCOUNT]);
+            assert.equal(result.rowCount,1);
+            injected=true;
+          }
+          return connection.query(sql,args);
+        },
+      };
+    },
+  };
+  await assert.rejects(async()=>store(injectedPool,lease).put(entry("must-rollback")));
+  assert.equal(injected,true);
+  assert.deepEqual(await store(second).readAll(),[]);
+  assert.equal((await store(second,lease).put(entry("after-rollback"))).sequence,1);
+});
+
+test("reusing an owner name cannot resurrect an epoch or authorize a different journal", {skip},async t=>{
+  const {first,second,manager,store,acquire}=await fixture(t);
+  const old=await acquire("same-name");
+  assert.equal((await manager(first).release(old)).status,"RELEASED");
+  const current=await acquire("same-name",second);
+  assert.notEqual(current.fence,old.fence);
+  await assert.rejects(async()=>store(first,old).put(entry("old-epoch")));
+  const otherJournal="separate-lease-account";
+  await first.query("INSERT INTO omega_journal_heads(journal_id,lease_required) VALUES($1,true)",[otherJournal]);
+  assert.throws(()=>store(first,current,otherJournal),/OMEGA_LEASE_BINDING_INVALID/);
+  await assert.rejects(()=>manager(first,otherJournal).renew({lease:current,ttlMs}),/OMEGA_LEASE_BINDING_INVALID/);
+  assert.deepEqual(await store(first,undefined,otherJournal).readAll(),[]);
+  assert.equal((await store(second,current).put(entry("current-epoch"))).sequence,1);
+});
+
+test("fenced PostgreSQL runtime attests durable 42 after takeover with an independent sandbox signer", {skip}, async t=>{
+  const {first,second,manager,acquire,composed,signed,authority}=await fixture(t);
+  const initial=await acquire("before-attestation");
+  const task=signed("attestation");
+  const recorded=await composed(first,initial).process(...task);
+  assert.equal(recorded.status,"COMPLETED",JSON.stringify(recorded));
+  assert.deepEqual(recorded.receipt.result,{rate:42});
+  assert.equal((await manager(first).release(initial)).status,"RELEASED");
+  const replacement=await acquire("after-attestation",second);
+  const {privateKey,publicKey}=generateKeyPairSync("ed25519");
+  const opts={audience:"offline-verifier",issuer:"test-evidence",keyId:"proof-1",accountId:ACCOUNT};
+  const runtime=createOmegaPhase3PostgresRuntime({pool:second,lease:replacement,accountId:ACCOUNT,
+    authority,capacityUnits:1,sourceCommit,now:clock,enabled:true,attestation:{...opts,privateKey}});
+  const proof=await runtime.attest(...task);
+  assert.equal(proof.status,"SIGNED_LOCAL_ATTESTATION",JSON.stringify(proof));
+  const verified=createOmegaAttestationVerifier({...opts,publicKey}).verify(proof.bundle,
+    {taskId:recorded.receipt.taskId,requestDigest:recorded.receipt.requestDigest,sourceCommit});
+  assert.equal(verified.status,"VERIFIED_LOCAL_ATTESTATION",JSON.stringify(verified));
+  assert.equal(verified.externalAuthorityVerified,false);
+});
