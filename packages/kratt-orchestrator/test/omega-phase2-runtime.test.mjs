@@ -436,7 +436,7 @@ test("Phase II gateway exposes signed local submit/status/receipt and rejects ex
   const task=wire(), credential=signing(task);
   const request={schema:PHASE2_GATEWAY_SCHEMA,providerId:"genesis-local",task,credential};
   const gateway=build();
-  assert.equal(gateway.discover().local.length,11);
+  assert.equal(gateway.discover().local.length,12);
   assert.equal((await gateway.submit({...request,providerId:"openai"})).status,"DENIED");
   assert.equal((await gateway.submit({...request,task:{...task,principalId:"other"}})).status,"DENIED");
   assert.equal((await gateway.submit({...request,credential:{...credential,signature:"invalid"}})).status,"DENIED");

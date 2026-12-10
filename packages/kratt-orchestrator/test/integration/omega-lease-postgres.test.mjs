@@ -10,7 +10,7 @@ import { poolFor } from "./inference-fixture.mjs";
 import { createPostgresOmegaJournal } from "../../../kratt-core/src/postgres-omega-journal.mjs";
 import { createPostgresOmegaLeaseManager } from "../../../kratt-core/src/postgres-omega-lease.mjs";
 import { RATE_CAPABILITY } from "../../src/omega/contract-rate.mjs";
-import { phase2Capabilities, PHASE2_DAG_CAPABILITY, STATISTICS_CAPABILITY, MATRIX_CAPABILITY,
+import { omegaCapabilities, PHASE2_DAG_CAPABILITY, PHASE3_TYPED_DAG_CAPABILITY, STATISTICS_CAPABILITY, MATRIX_CAPABILITY,
   GRAPH_CAPABILITY, DEPENDENCY_CAPABILITY, CONSTRAINT_CAPABILITY, OPTIMIZATION_CAPABILITY,
   TIME_SERIES_CAPABILITY, DATA_TRANSFORM_CAPABILITY, EVIDENCE_CAPABILITY } from "../../src/omega/phase2-capabilities.mjs";
 import { canonicalOmegaAuthorityPayload, createOmegaAuthority } from "../../src/omega/phase2-authority.mjs";
@@ -285,8 +285,12 @@ test("converged Gateway v2 respects the PostgreSQL fence and signs durable evide
 });
 
 
-test("all eleven advertised capabilities settle and replay through one signed fenced Gateway v2", {skip,timeout:60000},async t=>{
-  const ids=phase2Capabilities.map(x=>x.capabilityId);
+test("all twelve advertised capabilities settle and replay through one signed fenced Gateway v2", {skip,timeout:60000},async t=>{
+  const ids=omegaCapabilities.map(x=>x.capabilityId);
+  const node=(id,capabilityId,args)=>{
+    const manifest=omegaCapabilities.find(x=>x.capabilityId===capabilityId);
+    return {id,capabilityId,capabilityVersion:manifest.version,maxUnits:manifest.units,args};
+  };
   const {first,second,manager,store,acquire,signed,authority}=await fixture(t,{capabilities:ids});
   const lease=await acquire("registry-gateway",first,60000);
   const make=(pool,grant)=>createGovernedPhase2Gateway({pool,lease:grant,
@@ -310,6 +314,12 @@ test("all eleven advertised capabilities settle and replay through one signed fe
       {id:"dot",capabilityId:MATRIX_CAPABILITY,args:{left:{value:[2,0]},right:{value:[1,17]}}},
       {id:"ratio",capabilityId:RATE_CAPABILITY,args:{quantity:{node:"mean",field:"mean"},duration:{node:"dot",field:"dot"}}},
     ]},null],
+    [PHASE3_TYPED_DAG_CAPABILITY,{output:"rate",nodes:[
+      node("rate",RATE_CAPABILITY,{quantity:{node:"mean",field:"mean"},duration:{value:2}}),
+      node("roll",TIME_SERIES_CAPABILITY,{values:{node:"affine",field:"transformed"},window:{value:2}}),
+      node("mean",STATISTICS_CAPABILITY,{values:{node:"roll",field:"means"}}),
+      node("affine",DATA_TRANSFORM_CAPABILITY,{values:{value:[40,42,44]},scale:{value:2},offset:{value:0}}),
+    ]},null],
   ];
   const recorded=[];
   let spent=0;
@@ -318,7 +328,7 @@ test("all eleven advertised capabilities settle and replay through one signed fe
     const request={schema:PHASE2_GATEWAY_SCHEMA,providerId:"genesis-local",task,credential};
     const result=await gateway.submit(request);
     assert.equal(result.status,"COMPLETED",capabilityId+" "+JSON.stringify(result));
-    if(capabilityId===PHASE2_DAG_CAPABILITY) assert.deepEqual(result.receipt.result.output,{rate:42});
+    if([PHASE2_DAG_CAPABILITY,PHASE3_TYPED_DAG_CAPABILITY].includes(capabilityId)) assert.deepEqual(result.receipt.result.output,{rate:42});
     else assert.deepEqual(result.receipt.result,expected,capabilityId);
     assert.equal(result.continuum.receiptDigest,result.receipt.receiptDigest);
     assert.equal(result.continuum.external_attestation,false);
@@ -333,11 +343,11 @@ test("all eleven advertised capabilities settle and replay through one signed fe
   }
   await submit(EVIDENCE_CAPABILITY,{card:firstResult.evidence,expected:{receiptDigest:firstResult.receipt.receiptDigest,
     requestDigest:firstResult.receipt.requestDigest,sourceCommit:firstResult.receipt.sourceCommit}},
-    {verified:true,method:"LOCAL_HASH_AND_BINDINGS_ONLY",signed:false},10);
+    {verified:true,method:"LOCAL_HASH_AND_BINDINGS_ONLY",signed:false},tasks.length);
   assert.deepEqual(recorded.map(x=>x.request.task.capabilityId).sort(),[...ids].sort());
   const before=await store(first).readAll();
-  assert.equal(before.filter(x=>x.key==="omega2-settled-v1").length,11);
-  assert.equal(before.filter(x=>x.key==="jackbot-event-v1").length,11);
+  assert.equal(before.filter(x=>x.key==="omega2-settled-v1").length,12);
+  assert.equal(before.filter(x=>x.key==="jackbot-event-v1").length,12);
   assert.equal(before.filter(x=>x.key==="omega2-account-v1").length,1);
   assert.equal((await createOmegaPhase2Runtime({store:store(first,lease),authority,accountId:ACCOUNT,
     capacityUnits:1000,sourceCommit,now:clock,enabled:true}).status()).committedUnits,spent);

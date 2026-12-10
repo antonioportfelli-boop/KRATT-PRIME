@@ -1,7 +1,7 @@
 import { createOmegaPhase2Runtime, prepareOmegaPhase2Task } from "../omega/phase2-runtime.mjs";
 import { createOmegaPhase2PostgresRuntime } from "../omega/phase2-postgres.mjs";
 import { createOmegaPhase3Runtime, createOmegaPhase3PostgresRuntime } from "../omega/phase3-attestation.mjs";
-import { phase2Capabilities } from "../omega/phase2-capabilities.mjs";
+import { omegaCapabilities } from "../omega/phase2-capabilities.mjs";
 import { projectOmegaExecutionEvidence } from "../continuum/execution-receipt.mjs";
 import { types } from "node:util";
 import { digestCanonicalRequest } from "../../../kratt-core/src/canonical-request.mjs";
@@ -181,7 +181,7 @@ export function createGovernedPhase2Gateway({principalRef,store,pool,authority,a
       createOmegaPhase2PostgresRuntime({...config,pool,lease}))
     : (pool===undefined ? createOmegaPhase3Runtime({...config,store,attestation}) :
       createOmegaPhase3PostgresRuntime({...config,pool,lease,attestation}));
-  const local=Object.freeze(phase2Capabilities.map(manifest=>Object.freeze({
+  const local=Object.freeze(omegaCapabilities.map(manifest=>Object.freeze({
     providerId:"genesis-local",capabilityId:manifest.capabilityId,
     mode:"SIGNED_LOCAL_COMPUTE",manifest
   })));
