@@ -1,3 +1,5 @@
+import {createGovernedPhase2Gateway,PHASE2_GATEWAY_SCHEMA} from "../src/host/governed-provider-gateway.mjs";
+import {projectOmegaExecutionEvidence} from "../src/continuum/execution-receipt.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync, sign} from "node:crypto";
@@ -424,4 +426,33 @@ test("fresh authorization repairs a late projection without re-execution or a se
   const rows=await new PrimeStore({path:f.path}).readAll();
   for(const key of ["omega2-reserved-v1","omega2-claimed-v1","omega2-settled-v1","jackbot-event-v1"])
     assert.equal(rows.filter(r=>r.key===key).length,1);
+});
+
+test("Phase II gateway exposes signed local submit/status/receipt and rejects external routes", async t => {
+  const {store,signing,authorityOptions}=await setup(t);
+  const build=()=>createGovernedPhase2Gateway({store:store(),principalRef:"test-principal",
+    authority:createOmegaAuthority({...authorityOptions,now:()=>NOW}),accountId:ACCOUNT,
+    capacityUnits:1,sourceCommit:SOURCE,now:()=>NOW,enabled:true});
+  const task=wire(), credential=signing(task);
+  const request={schema:PHASE2_GATEWAY_SCHEMA,providerId:"genesis-local",task,credential};
+  const gateway=build();
+  assert.equal(gateway.discover().local.length,11);
+  assert.equal((await gateway.submit({...request,providerId:"openai"})).status,"DENIED");
+  assert.equal((await gateway.submit({...request,task:{...task,principalId:"other"}})).status,"DENIED");
+  assert.equal((await gateway.submit({...request,credential:{...credential,signature:"invalid"}})).status,"DENIED");
+  assert.equal((await store().readAll()).length,0);
+  const first=await gateway.submit(request);
+  assert.equal(first.status,"COMPLETED",JSON.stringify(first));
+  assert.deepEqual(first.receipt.result,{rate:42});
+  assert.equal(first.continuum.receiptDigest,first.receipt.receiptDigest);
+  assert.equal(first.continuum.external_attestation,false);
+  assert.equal(projectOmegaExecutionEvidence({...first,receipt:{...first.receipt,result:{rate:43}}}),null);
+  const reopened=build();
+  assert.equal((await reopened.status(request)).status,"SETTLED");
+  const saved=await reopened.receipt(request);
+  assert.deepEqual(saved.receipt,first.receipt);
+  assert.deepEqual(saved.continuum,first.continuum);
+  assert.equal((await reopened.reconcile(request)).status,"RECONCILED_LOCAL_PROJECTION");
+  assert.equal((await reopened.submit(request)).status,"REPLAYED");
+  assert.equal((await store().readAll()).length,5);
 });
