@@ -18,10 +18,13 @@ const hash = v => digestCanonicalRequest(v,{maxBytes:32768}).digest;
 
 // Reject proxies before any reflective operations, including nested values.
 // Copy to plain immutable-by-ownership data before hashing; never invoke getters.
-function data(value, state={nodes:0,active:new WeakSet()}, depth=0) {
+function data(value, state={nodes:0,bytes:0,active:new WeakSet()}, depth=0) {
   requireValue(++state.nodes<=20000 && depth<=24,"ATTESTATION_DATA_LIMIT");
   if (value===null || ["string","boolean","number"].includes(typeof value)) {
-    if (typeof value==="string") requireValue(Buffer.byteLength(value)<=32768,"ATTESTATION_STRING_LIMIT");
+    if (typeof value==="string") {
+      const size=Buffer.byteLength(value);
+      requireValue(size<=32768 && (state.bytes+=size)<=131072,"ATTESTATION_STRING_LIMIT");
+    }
     if (typeof value==="number") requireValue(Number.isFinite(value),"ATTESTATION_NUMBER");
     return value;
   }
@@ -33,10 +36,11 @@ function data(value, state={nodes:0,active:new WeakSet()}, depth=0) {
     requireValue(keys.length<=4097 && (array?Object.getPrototypeOf(value)===Array.prototype:
       [null,Object.prototype].includes(Object.getPrototypeOf(value))),"ATTESTATION_DATA_SHAPE");
     const out=array?[]:Object.create(null);
-    const names=array?Array.from({length:value.length},(_,i)=>String(i)):keys;
     requireValue(!array || (value.length<=4096 && keys.length===value.length+1),"ATTESTATION_ARRAY_SHAPE");
+    const names=array?Array.from({length:value.length},(_,i)=>String(i)):keys;
     for (const k of names) {
       requireValue(typeof k==="string" && !["__proto__","constructor","prototype"].includes(k),"ATTESTATION_KEY");
+      requireValue((state.bytes+=Buffer.byteLength(k))<=131072,"ATTESTATION_DATA_LIMIT");
       const d=Object.getOwnPropertyDescriptor(value,k);
       requireValue(d?.enumerable && Object.hasOwn(d,"value"),"ATTESTATION_ACCESSOR");
       out[k]=data(d.value,state,depth+1);
@@ -130,7 +134,6 @@ export function createOmegaAttestationVerifier({issuer,keyId,audience,accountId,
  * read-only inspection after durable settlement, never an admission bypass.
  */
 export function createOmegaPhase3Runtime({attestation, ...options}={}) {
-  const runtime=createOmegaPhase2Runtime(options);
   let signer=null;
   if (attestation!==undefined) {
     const trust=identity({...attestation,accountId:options.accountId});
@@ -139,6 +142,7 @@ export function createOmegaPhase3Runtime({attestation, ...options}={}) {
     requireValue(typeof isRevoked==="function","ATTESTATION_REVOCATION_CONFIG");
     signer={trust,privateKey,isRevoked};
   }
+  const runtime=createOmegaPhase2Runtime(options);
   return Object.freeze({...runtime,async attest(task,credential) {
     if (!signer || options.enabled!==true) return denied();
     try {
