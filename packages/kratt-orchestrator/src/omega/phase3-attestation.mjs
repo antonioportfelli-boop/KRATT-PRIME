@@ -4,7 +4,8 @@ import { types } from "node:util";
 import { canonicalizeRequest, digestCanonicalRequest } from "../../../kratt-core/src/canonical-request.mjs";
 import { verifyEvidenceCardDigest } from "../../../kratt-core/src/evidence-integrity.mjs";
 import { createPostgresOmegaJournal } from "../../../kratt-core/src/postgres-omega-journal.mjs";
-import { createOmegaPhase2Runtime } from "./phase2-runtime.mjs";
+import { createOmegaPhase2Runtime, prepareOmegaPhase2Task } from "./phase2-runtime.mjs";
+import { executePhase2Capability } from "./phase2-capabilities.mjs";
 
 export const OMEGA_ATTESTATION_SCHEMA = "3xt-omega-local-attestation/v1";
 const DOMAIN = "3xt:omega:local-attestation:v1\0";
@@ -166,4 +167,54 @@ export function createOmegaPhase3PostgresRuntime({pool,accountId,lease=null,...o
     throw new TypeError("OMEGA_LEASED_ACCOUNT_AUTHORITY_MISMATCH");
   return createOmegaPhase3Runtime({...options,accountId,
     store:createPostgresOmegaJournal({pool,journalId:accountId,lease})});
+}
+
+
+/**
+ * Offline semantic verification, separate from the durable runtime and signer.
+ * The expected source and task come from an independent trusted reviewer.
+ * Reuses the same versioned deterministic capability implementation, so this
+ * is reproducibility evidence, NOT an independently implemented math oracle,
+ * authorization verification, journal inclusion proof or external truth.
+ */
+export function createOmegaComputationVerifier({sourceCommit,...trust}={}) {
+  requireValue(matches(sourceCommit,SHA),"COMPUTATION_SOURCE_PIN_REQUIRED");
+  const attestation=createOmegaAttestationVerifier(trust);
+  const reject=reason=>Object.freeze({status:"DENIED",reason,
+    externalAuthorityVerified:false,executionAuthorized:false});
+  return Object.freeze({verify(input,expectedTask) {
+    try {
+      // Snapshot both inputs once. No caller-owned data survives verification.
+      const bundle=data(input),task=prepareOmegaPhase2Task(data(expectedTask));
+      const proof=attestation.verify(bundle,{taskId:task.taskId,
+        requestDigest:task.requestDigest,sourceCommit});
+      if (proof.status!=="VERIFIED_LOCAL_ATTESTATION")
+        return reject("COMPUTATION_ATTESTATION_UNVERIFIED");
+      const receipt=bundle.receipt;
+      const fields=["taskId","correlationId","causationId","idempotencyKey","principalId",
+        "policyVersion","capabilityId","capabilityVersion","inputDigest","requestDigest"];
+      if (fields.some(k=>receipt[k]!==task[k]) ||
+          receipt.settlement.units!==task.units ||
+          task.units>task.resourceLimits.computeUnits ||
+          !Number.isSafeInteger(receipt.settlement.committedAt) ||
+          receipt.settlement.committedAt<=0 ||
+          receipt.settlement.committedAt>=task.deadline)
+        return reject("COMPUTATION_TASK_OR_RESOURCE_MISMATCH");
+      // Re-execute pure computation only after authenticating its exact scope.
+      const computed=executePhase2Capability(task.capabilityId,task.input);
+      if (computed.version!==task.capabilityVersion ||
+          hash(computed.result)!==receipt.resultDigest)
+        return reject("COMPUTATION_RESULT_MISMATCH");
+      return Object.freeze({status:"VERIFIED_LOCAL_RECOMPUTATION",sourceCommit,
+        taskId:task.taskId,capabilityId:task.capabilityId,capabilityVersion:computed.version,
+        requestDigest:task.requestDigest,resultDigest:receipt.resultDigest,
+        receiptDigest:proof.receiptDigest,evidenceDigest:proof.evidenceDigest,
+        computeUnits:task.units,localSignatureVerified:true,
+        deterministicRecomputationVerified:true,independentImplementation:false,
+        admissionAuthorityVerified:false,journalInclusionVerified:false,
+        externalAuthorityVerified:false,executionAuthorized:false});
+    } catch {
+      return reject("COMPUTATION_VERIFICATION_FAILED");
+    }
+  }});
 }
