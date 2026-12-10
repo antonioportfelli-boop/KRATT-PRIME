@@ -16,7 +16,7 @@ const ACTION = "omega-local-compute";
 const TARGET_TYPE = "omega-local-capability";
 const AUTHORITY = "omega-local-signed-grant";
 const MAX_BYTES = 2048;
-const AUTHORITIES = new WeakSet();
+const AUTHORITIES = new WeakMap();
 const LIFETIME_LIMIT = 300_000;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
@@ -125,6 +125,7 @@ function localPolicy(grant, current) {
 }
 
 export function isOmegaAuthority(value) { return AUTHORITIES.has(value); }
+export function isOmegaAuthorityFor(value,audience) { return AUTHORITIES.has(value) && AUTHORITIES.get(value)===audience; }
 
 /**
  * Trusted configuration must come from the host, never a request. For a
@@ -188,6 +189,6 @@ export function createOmegaAuthority({
       }
     }
   });
-  AUTHORITIES.add(authority);
+  AUTHORITIES.set(authority,audience);
   return authority;
 }

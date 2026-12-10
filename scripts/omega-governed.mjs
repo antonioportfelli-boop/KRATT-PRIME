@@ -3,7 +3,7 @@ import { lstat, realpath } from "node:fs/promises";
 import { dirname, basename, join, resolve } from "node:path";
 import { PrimeStore } from "../packages/kratt-core/src/prime-store.mjs";
 import { createOmegaAuthority } from "../packages/kratt-orchestrator/src/omega/phase2-authority.mjs";
-import { phase2Capabilities } from "../packages/kratt-orchestrator/src/omega/phase2-capabilities.mjs";
+import { omegaCapabilities } from "../packages/kratt-orchestrator/src/omega/phase2-capabilities.mjs";
 import { createOmegaPhase2Runtime, prepareOmegaPhase2Task } from "../packages/kratt-orchestrator/src/omega/phase2-runtime.mjs";
 import { readBoundedOmegaJson } from "./lib/omega-json.mjs";
 
@@ -42,7 +42,7 @@ async function privateJournal(path) {
 async function main(args) {
   const [command,configFile,journalFile,taskFile,grantFile]=args;
   if (command==="--capabilities" && args.length===1) {
-    print(phase2Capabilities); return 0;
+    print(omegaCapabilities); return 0;
   }
   if (command==="--describe" && args.length===2) {
     const {taskId,requestDigest,inputDigest,principalId,capabilityId,policyVersion,

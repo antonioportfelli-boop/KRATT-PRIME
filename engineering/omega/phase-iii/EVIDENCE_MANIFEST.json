@@ -1,0 +1,10 @@
+{
+  "status":"PARTIAL",
+  "baseMain":"74201c7b0ad30a39e8ae4aa20b823bea21353fbd",
+  "phaseIIHead":"28bd823dbca6dfd4a806f043806eba8aa2e8b7f8",
+  "phaseIIMergedStack":"577c426875bcfc6c5a5babaae3aa45da6ed52eeb",
+  "reconciledBaseTree":"413a64c006711709c2106357a31fcfe0325f16c2",
+  "commands":["npm ci","npm test","npm run build","node --test packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs","node --test packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs"],
+  "exactHeadAndCiEvidence":"See immutable GitHub commit and run linked in the draft PR",
+  "externalRuntime":"NOT_RUN"
+}

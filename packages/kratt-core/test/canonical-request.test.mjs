@@ -42,3 +42,14 @@ test("rejects non-finite and unsupported values", () => {
   assert.throws(() => canonicalizeRequest({ n: Number.NaN }), /CANONICAL_NUMBER_NOT_FINITE/);
   assert.throws(() => canonicalizeRequest({ fn() {} }), /CANONICAL_TYPE_UNSUPPORTED/);
 });
+
+test("reject root, nested, array and revoked proxies before running any traps", () => {
+  let traps=0;
+  const handler={ownKeys(){traps++;return [];},getPrototypeOf(){traps++;return Object.prototype;},
+    get(){traps++;return undefined;},getOwnPropertyDescriptor(){traps++;return undefined;}};
+  const object=new Proxy({},handler), array=new Proxy([],handler);
+  const revoked=Proxy.revocable({},handler);revoked.revoke();
+  for(const input of [object,{nested:object},[array],revoked.proxy])
+    assert.throws(()=>canonicalizeRequest(input),/CANONICAL_PROXY_UNSUPPORTED/);
+  assert.equal(traps,0);
+});

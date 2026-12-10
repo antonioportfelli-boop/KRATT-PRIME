@@ -8,6 +8,7 @@ import { createJackbotEventStore } from "../../src/jackbot-event-store.mjs";
 import { RATE_CAPABILITY } from "../../src/omega/contract-rate.mjs";
 import { canonicalOmegaAuthorityPayload, createOmegaAuthority } from "../../src/omega/phase2-authority.mjs";
 import { createOmegaPhase2PostgresRuntime } from "../../src/omega/phase2-postgres.mjs";
+import { createOmegaPhase3PostgresRuntime, createOmegaAttestationVerifier } from "../../src/omega/phase3-attestation.mjs";
 import { createOmegaPhase2Runtime, prepareOmegaPhase2Task } from "../../src/omega/phase2-runtime.mjs";
 
 const MIGRATION = await readFile(new URL("../../../kratt-core/migrations/0005_omega_postgres_journal.sql",
@@ -61,7 +62,7 @@ async function fixture(t) {
     capacityUnits:1,sourceCommit:SOURCE,now:clock,enabled:true});
   const composed = pool => createOmegaPhase2PostgresRuntime({pool,authority,accountId:ACCOUNT,
     capacityUnits:1,sourceCommit:SOURCE,now:clock,enabled:true});
-  return {pool,other,store,runtime,signedTask,composed};
+  return {pool,other,store,runtime,signedTask,composed,authority};
 }
 
 test("PostgreSQL persists signed OMEGA result, spend and JACKBOT event across new owners", {skip:DISABLED}, async t => {
@@ -184,4 +185,25 @@ test("a corrupted PostgreSQL entry with an unchanged head is rejected on reopen"
   assert.equal(result.receipt,undefined);
   assert.equal(Number((await pool.query(
     "SELECT count(*) FROM omega_journal_entries WHERE journal_id=$1",[ACCOUNT])).rows[0].count),5);
+});
+
+test("Phase III signs verified PostgreSQL settlement after restart without extra writes", {skip:DISABLED}, async t=>{
+  const {pool,other,store,signedTask,composed,authority}=await fixture(t);
+  const request=signedTask();
+  const completed=await composed(pool).process(...request);
+  assert.equal(completed.status,"COMPLETED");
+  const before=await store().readAll();
+  const evidenceKeys=generateKeyPairSync("ed25519");
+  const identity={issuer:"sandbox-evidence",keyId:"evidence-1",audience:"offline-review",accountId:ACCOUNT};
+  const restarted=createOmegaPhase3PostgresRuntime({pool:other,authority,accountId:ACCOUNT,
+    capacityUnits:1,sourceCommit:SOURCE,now:clock,enabled:true,
+    attestation:{...identity,privateKey:evidenceKeys.privateKey}});
+  const signed=await restarted.attest(...request);
+  assert.equal(signed.status,"SIGNED_LOCAL_ATTESTATION",JSON.stringify(signed));
+  assert.deepEqual(signed.bundle.receipt.result,{rate:42});
+  const prepared=prepareOmegaPhase2Task(request[0]);
+  const verifier=createOmegaAttestationVerifier({...identity,publicKey:evidenceKeys.publicKey});
+  assert.equal(verifier.verify(signed.bundle,{taskId:prepared.taskId,requestDigest:prepared.requestDigest,
+    sourceCommit:SOURCE}).status,"VERIFIED_LOCAL_ATTESTATION");
+  assert.deepEqual(await store().readAll(),before);
 });
