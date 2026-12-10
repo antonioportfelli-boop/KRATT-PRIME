@@ -8,7 +8,7 @@ import {PrimeStore} from "../../kratt-core/src/prime-store.mjs";
 import {RATE_CAPABILITY} from "../src/omega/contract-rate.mjs";
 import {createOmegaAuthority,canonicalOmegaAuthorityPayload} from "../src/omega/phase2-authority.mjs";
 import {prepareOmegaPhase2Task} from "../src/omega/phase2-runtime.mjs";
-import {createOmegaPhase3Runtime,createOmegaAttestationVerifier} from "../src/omega/phase3-attestation.mjs";
+import {createOmegaPhase3Runtime,createOmegaAttestationVerifier,createOmegaComputationVerifier} from "../src/omega/phase3-attestation.mjs";
 
 const NOW=Date.parse("2026-12-09T12:00:00.000Z");
 const SOURCE="28bd823dbca6dfd4a806f043806eba8aa2e8b7f8";
@@ -119,4 +119,86 @@ test("offline verifier CLI accepts a pinned public key and rejects changed claim
   assert.equal(JSON.parse((await cli()).stdout).status,"VERIFIED_LOCAL_ATTESTATION");
   await writeFile(evidenceFile,JSON.stringify({...bundle,attestation:{...bundle.attestation,taskId:"other"}}));
   await assert.rejects(cli,{code:1});
+});
+
+
+test("offline computation verifier rechecks signed task and result without journal writes",async t=>{
+  const {path,task,credential,build,evidence}=await setup(t);
+  const runtime=build();
+  assert.equal((await runtime.process(task,credential)).status,"COMPLETED");
+  const {bundle}=await runtime.attest(task,credential);
+  const before=await readFile(path);
+  const config={...identity,publicKey:evidence.publicKey,sourceCommit:SOURCE};
+  const v=createOmegaComputationVerifier(config);
+  const proof=v.verify(bundle,task);
+  assert.equal(proof.status,"VERIFIED_LOCAL_RECOMPUTATION",JSON.stringify(proof));
+  assert.equal(proof.computeUnits,1);
+  assert.equal(proof.localSignatureVerified,true);
+  assert.equal(proof.deterministicRecomputationVerified,true);
+  for (const key of ["independentImplementation","admissionAuthorityVerified","journalInclusionVerified",
+    "externalAuthorityVerified","executionAuthorized"]) assert.equal(proof[key],false);
+  for (const changed of [{...task,input:{quantity:86,duration:2}},{...task,principalId:"other"},
+    {...task,correlationId:"other"},{...task,resourceLimits:{computeUnits:2}}])
+    assert.equal(v.verify(bundle,changed).status,"DENIED");
+  assert.equal(createOmegaComputationVerifier({...config,sourceCommit:"0".repeat(40)}).verify(bundle,task).status,"DENIED");
+  assert.throws(()=>createOmegaComputationVerifier({...config,sourceCommit:undefined}),/COMPUTATION_SOURCE_PIN_REQUIRED/);
+  let traps=0;
+  assert.equal(v.verify(bundle,new Proxy(task,{ownKeys(){traps++;return [];}})).status,"DENIED");
+  assert.equal(traps,0);
+  assert.deepEqual(await readFile(path),before);
+});
+
+test("valid signature over false result or incorrect accounting is insufficient for computation proof",async t=>{
+  const {task,credential,build,verifier,evidence,expected}=await setup(t);
+  const runtime=build();
+  assert.equal((await runtime.process(task,credential)).status,"COMPLETED");
+  const {bundle}=await runtime.attest(task,credential);
+  const {digestCanonicalRequest,canonicalizeRequest}=await import("../../kratt-core/src/canonical-request.mjs");
+  const {computeEvidenceCardDigest}=await import("../../kratt-core/src/evidence-integrity.mjs");
+  const digest=v=>digestCanonicalRequest(v,{maxBytes:32768}).digest;
+  const v=createOmegaComputationVerifier({...identity,publicKey:evidence.publicKey,sourceCommit:SOURCE});
+  for (const [modify,reason] of [
+    [b=>{b.receipt.result.rate=99;},"COMPUTATION_RESULT_MISMATCH"],
+    [b=>{b.receipt.settlement.units=2;},"COMPUTATION_TASK_OR_RESOURCE_MISMATCH"],
+    [b=>{b.receipt.principalId="other";},"COMPUTATION_TASK_OR_RESOURCE_MISMATCH"],
+    [b=>{b.receipt.settlement.committedAt=task.deadline;},"COMPUTATION_TASK_OR_RESOURCE_MISMATCH"]
+  ]) {
+    const forged=structuredClone(bundle);modify(forged);
+    const r=forged.receipt,e=forged.evidence,a=forged.attestation;
+    r.resultDigest=digest(r.result);
+    r.settlement.resultDigest=r.resultDigest;
+    r.settlementDigest=digest(r.settlement);
+    delete r.receiptDigest;r.receiptDigest=digest(r);
+    e.receiptDigest=r.receiptDigest;e.settlementDigest=r.settlementDigest;
+    e.recordedAt=new Date(r.settlement.committedAt).toISOString();
+    e.contentDigest=computeEvidenceCardDigest(e);
+    Object.assign(a,{receiptDigest:r.receiptDigest,resultDigest:r.resultDigest,
+      settlementDigest:r.settlementDigest,evidenceDigest:e.contentDigest,recordedAt:e.recordedAt});
+    delete a.signature;
+    a.signature=sign(null,Buffer.from("3xt:omega:local-attestation:v1\0"+
+      canonicalizeRequest(a,{maxBytes:4096}).text),evidence.privateKey).toString("base64url");
+    assert.equal(verifier().verify(forged,expected).status,"VERIFIED_LOCAL_ATTESTATION");
+    assert.equal(v.verify(forged,task).reason,reason);
+  }
+});
+
+test("computation verifier CLI verifies pinned task and rejects altered task without writing journal",async t=>{
+  const {execFile}=await import("node:child_process");
+  const {promisify}=await import("node:util");
+  const {fileURLToPath}=await import("node:url");
+  const {path,task,credential,build,evidence}=await setup(t);
+  const runtime=build();
+  assert.equal((await runtime.process(task,credential)).status,"COMPLETED");
+  const {bundle}=await runtime.attest(task,credential);
+  const before=await readFile(path);
+  const files=[path+".evidence",path+".trust",path+".task"];
+  await Promise.all([bundle,{...identity,sourceCommit:SOURCE,
+    publicKey:evidence.publicKey.export({format:"pem",type:"spki"})},task]
+    .map((value,i)=>writeFile(files[i],JSON.stringify(value),{mode:0o600})));
+  const cli=()=>promisify(execFile)(process.execPath,[
+    fileURLToPath(new URL("../../../scripts/omega-verify-computation.mjs",import.meta.url)),...files]);
+  assert.equal(JSON.parse((await cli()).stdout).status,"VERIFIED_LOCAL_RECOMPUTATION");
+  await writeFile(files[2],JSON.stringify({...task,input:{quantity:100,duration:2}}));
+  await assert.rejects(cli,{code:1});
+  assert.deepEqual(await readFile(path),before);
 });
