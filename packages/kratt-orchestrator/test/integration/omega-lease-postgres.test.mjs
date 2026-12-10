@@ -10,6 +10,9 @@ import { poolFor } from "./inference-fixture.mjs";
 import { createPostgresOmegaJournal } from "../../../kratt-core/src/postgres-omega-journal.mjs";
 import { createPostgresOmegaLeaseManager } from "../../../kratt-core/src/postgres-omega-lease.mjs";
 import { RATE_CAPABILITY } from "../../src/omega/contract-rate.mjs";
+import { phase2Capabilities, PHASE2_DAG_CAPABILITY, STATISTICS_CAPABILITY, MATRIX_CAPABILITY,
+  GRAPH_CAPABILITY, DEPENDENCY_CAPABILITY, CONSTRAINT_CAPABILITY, OPTIMIZATION_CAPABILITY,
+  TIME_SERIES_CAPABILITY, DATA_TRANSFORM_CAPABILITY, EVIDENCE_CAPABILITY } from "../../src/omega/phase2-capabilities.mjs";
 import { canonicalOmegaAuthorityPayload, createOmegaAuthority } from "../../src/omega/phase2-authority.mjs";
 import { createOmegaPhase2Runtime, prepareOmegaPhase2Task } from "../../src/omega/phase2-runtime.mjs";
 
@@ -28,7 +31,7 @@ const ttlMs = 10_000;
 const sourceCommit = "28bd823dbca6dfd4a806f043806eba8aa2e8b7f8";
 const entry = id => ({idempotencyKey:id,key:"test-entry",value:{sequenceMarker:id}});
 
-async function fixture(t) {
+async function fixture(t,{capabilities=[RATE_CAPABILITY]}={}) {
   const schema = "test_" + randomUUID().replaceAll("-","");
   const first = poolFor(schema);
   const second = poolFor(schema);
@@ -56,18 +59,18 @@ async function fixture(t) {
   const {privateKey,publicKey}=generateKeyPairSync("ed25519");
   const audience=`omega-local:${ACCOUNT}`,issuer="local-fixture",keyId="fixture-key";
   const authority=createOmegaAuthority({audience,policyVersion,now:clock,trustedKeys:[
-    {issuer,keyId,publicKey,principals:[principalId],capabilities:[RATE_CAPABILITY]},
+    {issuer,keyId,publicKey,principals:[principalId],capabilities},
   ]});
   const runtime = journal => createOmegaPhase2Runtime({
     store:journal,authority,accountId:ACCOUNT,capacityUnits:1,sourceCommit,now:clock,enabled:true,
   });
-  function signed(taskId="signed-calculation") {
+  function signed(taskId="signed-calculation",overrides={}) {
     const task={schemaVersion:2,taskId,correlationId:taskId,causationId:null,capabilityId:RATE_CAPABILITY,
       input:{quantity:84,duration:2},principalId,policyVersion,resourceLimits:{computeUnits:1},
-      deadline:now+60_000,idempotencyKey:taskId};
+      deadline:now+60_000,idempotencyKey:taskId,...overrides};
     const {inputDigest,requestDigest}=prepareOmegaPhase2Task(task);
     const unsigned={schema:"3xt-omega-authority/v1",issuer,keyId,audience,taskId,
-      requestDigest,inputDigest,principalId,capabilityId:RATE_CAPABILITY,policyVersion,
+      requestDigest,inputDigest,principalId,capabilityId:task.capabilityId,policyVersion,
       nonce:`lease-fixture-nonce-${taskId}`,issuedAt:new Date(now-1000).toISOString(),
       expiresAt:new Date(now+30_000).toISOString()};
     const grant={...unsigned,signature:sign(null,canonicalOmegaAuthorityPayload(unsigned),privateKey).toString("base64url")};
@@ -278,5 +281,74 @@ test("converged Gateway v2 respects the PostgreSQL fence and signs durable evide
   const verifier=createOmegaAttestationVerifier({...identity,publicKey:keys.publicKey});
   assert.equal(verifier.verify(attested.bundle,{taskId:prepared.taskId,
     requestDigest:prepared.requestDigest,sourceCommit}).status,"VERIFIED_LOCAL_ATTESTATION");
+  assert.deepEqual(await store(second).readAll(),before);
+});
+
+
+test("all eleven advertised capabilities settle and replay through one signed fenced Gateway v2", {skip,timeout:60000},async t=>{
+  const ids=phase2Capabilities.map(x=>x.capabilityId);
+  const {first,second,manager,store,acquire,signed,authority}=await fixture(t,{capabilities:ids});
+  const lease=await acquire("registry-gateway",first,60000);
+  const make=(pool,grant)=>createGovernedPhase2Gateway({pool,lease:grant,
+    principalRef:principalId,authority,accountId:ACCOUNT,capacityUnits:1000,sourceCommit,now:clock,enabled:true});
+  const gateway=make(first,lease);
+  assert.deepEqual(gateway.discover().local.map(x=>x.capabilityId).sort(),[...ids].sort());
+  const tasks=[
+    [RATE_CAPABILITY,{quantity:84,duration:2},{rate:42}],
+    [STATISTICS_CAPABILITY,{values:[80,88]},{mean:84}],
+    [MATRIX_CAPABILITY,{left:[2,0],right:[1,17]},{dot:2}],
+    [GRAPH_CAPABILITY,{adjacency:[[1,2],[3],[3],[]],from:0,to:3},{distance:2}],
+    [DEPENDENCY_CAPABILITY,{tasks:[{id:"a",dependsOn:[],durationMs:5},{id:"b",dependsOn:["a"],durationMs:2}]},
+      {order:["a","b"],criticalPath:{taskIds:["a","b"],durationMs:7}}],
+    [CONSTRAINT_CAPABILITY,{ranges:[{value:5,min:0,max:4}]},{satisfied:false,failed:[0]}],
+    [OPTIMIZATION_CAPABILITY,{budget:3,candidates:[{id:"b",cost:2,score:12},{id:"a",cost:2,score:12}]},
+      {feasible:true,selection:{id:"a",cost:2,score:12}}],
+    [TIME_SERIES_CAPABILITY,{values:[2,6,4],window:2},{means:[4,5],min:2,max:6}],
+    [DATA_TRANSFORM_CAPABILITY,{values:[-2,0,3],scale:2,offset:1},{transformed:[-3,1,7]}],
+    [PHASE2_DAG_CAPABILITY,{output:"ratio",nodes:[
+      {id:"mean",capabilityId:STATISTICS_CAPABILITY,args:{values:{value:[80,88]}}},
+      {id:"dot",capabilityId:MATRIX_CAPABILITY,args:{left:{value:[2,0]},right:{value:[1,17]}}},
+      {id:"ratio",capabilityId:RATE_CAPABILITY,args:{quantity:{node:"mean",field:"mean"},duration:{node:"dot",field:"dot"}}},
+    ]},null],
+  ];
+  const recorded=[];
+  let spent=0;
+  async function submit(capabilityId,input,expected,index) {
+    const [task,credential]=signed("registry-case-"+index,{capabilityId,input,resourceLimits:{computeUnits:100}});
+    const request={schema:PHASE2_GATEWAY_SCHEMA,providerId:"genesis-local",task,credential};
+    const result=await gateway.submit(request);
+    assert.equal(result.status,"COMPLETED",capabilityId+" "+JSON.stringify(result));
+    if(capabilityId===PHASE2_DAG_CAPABILITY) assert.deepEqual(result.receipt.result.output,{rate:42});
+    else assert.deepEqual(result.receipt.result,expected,capabilityId);
+    assert.equal(result.continuum.receiptDigest,result.receipt.receiptDigest);
+    assert.equal(result.continuum.external_attestation,false);
+    spent+=prepareOmegaPhase2Task(task).units;
+    recorded.push({request,receipt:result.receipt,continuum:result.continuum});
+    return result;
+  }
+  let firstResult;
+  for(const [index,[id,input,expected]] of tasks.entries()) {
+    const result=await submit(id,input,expected,index);
+    if(index===0) firstResult=result;
+  }
+  await submit(EVIDENCE_CAPABILITY,{card:firstResult.evidence,expected:{receiptDigest:firstResult.receipt.receiptDigest,
+    requestDigest:firstResult.receipt.requestDigest,sourceCommit:firstResult.receipt.sourceCommit}},
+    {verified:true,method:"LOCAL_HASH_AND_BINDINGS_ONLY",signed:false},10);
+  assert.deepEqual(recorded.map(x=>x.request.task.capabilityId).sort(),[...ids].sort());
+  const before=await store(first).readAll();
+  assert.equal(before.filter(x=>x.key==="omega2-settled-v1").length,11);
+  assert.equal(before.filter(x=>x.key==="jackbot-event-v1").length,11);
+  assert.equal(before.filter(x=>x.key==="omega2-account-v1").length,1);
+  assert.equal((await createOmegaPhase2Runtime({store:store(first,lease),authority,accountId:ACCOUNT,
+    capacityUnits:1000,sourceCommit,now:clock,enabled:true}).status()).committedUnits,spent);
+  assert.equal((await manager(first).release(lease)).status,"RELEASED");
+  const next=await acquire("registry-replay",second,60000);
+  const reopened=make(second,next);
+  for(const item of recorded) {
+    const replay=await reopened.submit(item.request);
+    assert.equal(replay.status,"REPLAYED",JSON.stringify(replay));
+    assert.deepEqual(replay.receipt,item.receipt);
+    assert.deepEqual(replay.continuum,item.continuum);
+  }
   assert.deepEqual(await store(second).readAll(),before);
 });
