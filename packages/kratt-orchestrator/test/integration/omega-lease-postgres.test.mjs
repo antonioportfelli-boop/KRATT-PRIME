@@ -1,3 +1,4 @@
+import {createGovernedPhase2Gateway,PHASE2_GATEWAY_SCHEMA} from "../../src/host/governed-provider-gateway.mjs";
 import { createOmegaPhase2PostgresRuntime } from "../../src/omega/phase2-postgres.mjs";
 import { createOmegaPhase3PostgresRuntime, createOmegaAttestationVerifier } from "../../src/omega/phase3-attestation.mjs";
 import test from "node:test";
@@ -237,4 +238,45 @@ test("fenced PostgreSQL runtime attests durable 42 after takeover with an indepe
     {taskId:recorded.receipt.taskId,requestDigest:recorded.receipt.requestDigest,sourceCommit});
   assert.equal(verified.status,"VERIFIED_LOCAL_ATTESTATION",JSON.stringify(verified));
   assert.equal(verified.externalAuthorityVerified,false);
+});
+
+test("converged Gateway v2 respects the PostgreSQL fence and signs durable evidence after takeover", {skip}, async t=>{
+  const {first,second,manager,store,acquire,signed,authority}=await fixture(t);
+  const [task,credential]=signed();
+  const request={schema:PHASE2_GATEWAY_SCHEMA,providerId:"genesis-local",task,credential};
+  const keys=generateKeyPairSync("ed25519");
+  const identity={issuer:"gateway-evidence",keyId:"gateway-key",audience:"offline-review",accountId:ACCOUNT};
+  const build=(pool,lease,attestation)=>createGovernedPhase2Gateway({
+    pool,lease,attestation,principalRef:principalId,authority,accountId:ACCOUNT,
+    capacityUnits:2,sourceCommit,now:clock,enabled:true,
+  });
+  const withoutLease=build(first,null);
+  assert.equal((await withoutLease.submit(request)).status,"BLOCKED");
+  assert.deepEqual(await store(first).readAll(),[]);
+  const initialLease=await acquire("gateway-initial");
+  const initial=build(first,initialLease);
+  assert.equal((await initial.attest(request)).status,"DENIED");
+  const completed=await initial.submit(request);
+  assert.equal(completed.status,"COMPLETED",JSON.stringify(completed));
+  assert.deepEqual(completed.receipt.result,{rate:42});
+  assert.equal(completed.continuum.external_attestation,false);
+  const before=await store(first).readAll();
+  assert.equal((await manager(first).release(initialLease)).status,"RELEASED");
+  const replacement=await acquire("gateway-successor",second);
+  const [otherTask,otherGrant]=signed("different-task");
+  const stale=await initial.submit({...request,task:otherTask,credential:otherGrant});
+  assert.equal(stale.status,"BLOCKED",JSON.stringify(stale));
+  assert.deepEqual(await store(second).readAll(),before);
+  const current=build(second,replacement,{...identity,privateKey:keys.privateKey});
+  assert.equal((await current.submit(request)).status,"REPLAYED");
+  assert.equal((await current.status(request)).status,"SETTLED");
+  assert.deepEqual((await current.receipt(request)).continuum,completed.continuum);
+  assert.equal((await current.attest({...request,task:{...task,principalId:"wrong"}})).status,"DENIED");
+  const attested=await current.attest(request);
+  assert.equal(attested.status,"SIGNED_LOCAL_ATTESTATION",JSON.stringify(attested));
+  const prepared=prepareOmegaPhase2Task(task);
+  const verifier=createOmegaAttestationVerifier({...identity,publicKey:keys.publicKey});
+  assert.equal(verifier.verify(attested.bundle,{taskId:prepared.taskId,
+    requestDigest:prepared.requestDigest,sourceCommit}).status,"VERIFIED_LOCAL_ATTESTATION");
+  assert.deepEqual(await store(second).readAll(),before);
 });
