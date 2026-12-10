@@ -42,4 +42,8 @@ jobs:
       - run: node --test packages/kratt-orchestrator/test/integration/openai-postgres.test.mjs
       - run: node --test packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs
       - run: node --test packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs
+      - run: node --test packages/kratt-orchestrator/test/integration/omega-roles-postgres.test.mjs packages/kratt-orchestrator/test/integration/omega-delivery-postgres.test.mjs
+      - run: node --test packages/kratt-orchestrator/test/integration/omega-system-benchmark.test.mjs
+        env:
+          OMEGA_BENCH_SAMPLES: "8"
       - run: npm run build
