@@ -1,6 +1,6 @@
 import {createGovernedPhase2Gateway,PHASE2_GATEWAY_SCHEMA} from "../../src/host/governed-provider-gateway.mjs";
 import { createOmegaPhase2PostgresRuntime } from "../../src/omega/phase2-postgres.mjs";
-import { createOmegaPhase3PostgresRuntime, createOmegaAttestationVerifier } from "../../src/omega/phase3-attestation.mjs";
+import { createOmegaPhase3PostgresRuntime, createOmegaAttestationVerifier, createOmegaComputationVerifier } from "../../src/omega/phase3-attestation.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
@@ -293,8 +293,12 @@ test("all twelve advertised capabilities settle and replay through one signed fe
   };
   const {first,second,manager,store,acquire,signed,authority}=await fixture(t,{capabilities:ids});
   const lease=await acquire("registry-gateway",first,60000);
+  const keys=generateKeyPairSync("ed25519");
+  const trust={issuer:"registry-evidence",keyId:"offline-key",audience:"offline-review",accountId:ACCOUNT};
+  const verifier=createOmegaComputationVerifier({...trust,publicKey:keys.publicKey,sourceCommit});
   const make=(pool,grant)=>createGovernedPhase2Gateway({pool,lease:grant,
-    principalRef:principalId,authority,accountId:ACCOUNT,capacityUnits:1000,sourceCommit,now:clock,enabled:true});
+    principalRef:principalId,authority,accountId:ACCOUNT,capacityUnits:1000,sourceCommit,now:clock,enabled:true,
+    attestation:{...trust,privateKey:keys.privateKey}});
   const gateway=make(first,lease);
   assert.deepEqual(gateway.discover().local.map(x=>x.capabilityId).sort(),[...ids].sort());
   const tasks=[
@@ -359,6 +363,13 @@ test("all twelve advertised capabilities settle and replay through one signed fe
     assert.equal(replay.status,"REPLAYED",JSON.stringify(replay));
     assert.deepEqual(replay.receipt,item.receipt);
     assert.deepEqual(replay.continuum,item.continuum);
+    const attested=await reopened.attest(item.request);
+    assert.equal(attested.status,"SIGNED_LOCAL_ATTESTATION",JSON.stringify(attested));
+    const verified=verifier.verify(attested.bundle,item.request.task);
+    assert.equal(verified.status,"VERIFIED_LOCAL_RECOMPUTATION",JSON.stringify(verified));
+    assert.equal(verified.receiptDigest,item.receipt.receiptDigest);
+    assert.equal(verified.computeUnits,prepareOmegaPhase2Task(item.request.task).units);
+    assert.equal(verified.externalAuthorityVerified,false);
   }
   assert.deepEqual(await store(second).readAll(),before);
 });
