@@ -40,7 +40,7 @@ async function setup(t){
   const call=async(url,route,value=request,auth=token,raw=false)=>{
     const res=await fetch(url+route,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+auth},
       body:raw?value:canonicalizeRequest(value).text});
-    return {code:res.status,...await res.json()};
+    return {...await res.json(),httpStatus:res.status};
   };
   return {make,archive,archivePath,journal,call,request,expected:{taskId:task.taskId,requestDigest:prepared.requestDigest,sourceCommit:SOURCE}};
 }
@@ -49,7 +49,7 @@ test("real loopback signed transport archives independently verified evidence an
   const f=await setup(t);
   const server=f.make(), url=await server.listen();
   try {
-    assert.equal((await f.call(url,"/omega/submit",f.request,"wrong")).code,403);
+    assert.equal((await f.call(url,"/omega/submit",f.request,"wrong")).httpStatus,403);
     assert.equal((await f.call(url,"/omega/archive")).status,"DENIED");
     const first=await f.call(url,"/omega/submit");
     assert.equal(first.status,"COMPLETED",JSON.stringify(first));
@@ -80,10 +80,12 @@ test("transport fails closed on disabled host, duplicate keys, forged grant, rem
   await assert.rejects(f.make(false).listen(),/TRANSPORT_LISTEN_DENIED/);
   const server=f.make(),url=await server.listen();
   try{
-    assert.equal((await f.call(url,"/omega/submit",'{"x":1,"x":2}',undefined,true)).code,400);
-    assert.equal((await f.call(url,"/omega/submit",{...f.request,providerId:"openai"})).code,403);
-    assert.equal((await f.call(url,"/omega/submit",{...f.request,credential:{...f.request.credential,signature:"invalid"}})).code,403);
-    assert.equal((await f.call(url,"/omega/other")).code,400);
+    assert.equal((await f.call(url,"/omega/submit",'{"x":1,"x":2}',undefined,true)).httpStatus,400);
+    const denied=await f.call(url,"/omega/submit",{...f.request,providerId:"openai"});
+    assert.equal(denied.httpStatus,403);
+    assert.equal(denied.code,"GATEWAY_ROUTE_DENIED");
+    assert.equal((await f.call(url,"/omega/submit",{...f.request,credential:{...f.request.credential,signature:"invalid"}})).httpStatus,403);
+    assert.equal((await f.call(url,"/omega/other")).httpStatus,400);
     assert.equal((await new PrimeStore({path:f.journal}).readAll()).length,0);
   }finally{await server.close();}
 });
