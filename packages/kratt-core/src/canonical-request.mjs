@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { types } from "node:util";
 
 const MAX_BYTES = 256 * 1024;
 const MAX_DEPTH = 24;
@@ -31,6 +32,7 @@ function encode(value, state, depth) {
   }
   if (typeof value !== "object") fail("CANONICAL_TYPE_UNSUPPORTED");
 
+  if (types.isProxy(value)) fail("CANONICAL_PROXY_UNSUPPORTED");
   if (state.active.has(value)) fail("CANONICAL_CYCLE_DETECTED");
   state.active.add(value);
   try {

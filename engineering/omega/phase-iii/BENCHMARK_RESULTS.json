@@ -1,0 +1,21 @@
+{
+  "status": "CONFIRMED_BY_TEST",
+  "scope": "pure typed DAG microbenchmark; excludes storage/auth/network",
+  "node": "v24.22.3",
+  "platform": "Linux x64",
+  "cpu": "AMD EPYC 9V74",
+  "warmup": 2000,
+  "sampleSize": 10000,
+  "nodes": 4,
+  "measuredP50Ms": 0.06405,
+  "measuredP95Ms": 0.15057,
+  "measuredP99Ms": 0.2581,
+  "systemBenchmark": "NOT_RUN",
+  "archiveSynthetic": {
+    "rows": 100000,
+    "full512RowSegments": 195,
+    "elapsedMs": 1243.62,
+    "rowsPerSecond": 80410,
+    "scope": "synthetic PG row generation, JSONL and streaming verification; no database, disk IO or trusted-head generation"
+  }
+}
