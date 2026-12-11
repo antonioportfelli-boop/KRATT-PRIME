@@ -37,11 +37,6 @@ function evidence(id, sourceId, recordId) {
     schema_version: KRATT_SCHEMA_VERSION,
     evidence_id: id,
     subject: recordId,
-function evidence(id, sourceId) {
-  return {
-    schema_version: KRATT_SCHEMA_VERSION,
-    evidence_id: id,
-    subject: record.record_id,
     claim_type: "TESTS_PASSED",
     source: { source_type: "github", source_id: sourceId, revision: null },
     observed_at: at,
@@ -54,7 +49,6 @@ function evidence(id, sourceId) {
 
 function reflection(record, { conflict = false } = {}) {
   const items = [evidence("evidence-1", "independent-source-1", record.record_id), evidence("evidence-2", "independent-source-2", record.record_id)];
-  const items = [evidence("evidence-1", "independent-source-1"), evidence("evidence-2", "independent-source-2")];
   return {
     analysis_id: conflict ? "meridian-conflict-01" : "meridian-support-01",
     record_id: record.record_id,

@@ -31,6 +31,7 @@ export function canonicalJson(value) {
           if (typeof key !== "string" || !/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= input.length) {
             throw new TypeError("CANONICAL_JSON_ARRAY_PROPERTIES_INVALID");
           }
+        }
         if (keys.length !== input.length + 1 || !keys.includes("length")) {
           throw new TypeError("CANONICAL_JSON_ARRAY_PROPERTIES_INVALID");
         }

@@ -5,27 +5,6 @@ on:
     branches:
       - feature/phase11-phase-upgrade-engine-v1
       - feature/phase11-wave10-reconciled-2026-11-23
-    paths:
-      - "packages/kratt-core/src/hardware-capabilities.mjs"
-      - "packages/kratt-core/src/phase-upgrade-engine.mjs"
-      - "packages/kratt-core/src/observed-operation.mjs"
-      - "packages/kratt-core/src/runtime-observatory.mjs"
-      - "packages/kratt-core/src/phase11-wave10-integration.mjs"
-      - "packages/kratt-core/src/phase11-migration-contract.mjs"
-      - "packages/kratt-orchestrator/src/runtime-observatory-api.mjs"
-      - "packages/kratt-orchestrator/src/phase11-runtime.mjs"
-      - "packages/kratt-orchestrator/test/phase11-runtime.test.mjs"
-      - "packages/kratt-orchestrator/test/runtime-observatory-api.test.mjs"
-      - "packages/kratt-orchestrator/src/phase11-runtime.mjs"
-      - "packages/kratt-orchestrator/test/phase11-runtime.test.mjs"
-      - "packages/kratt-core/test/phase-upgrade-engine.test.mjs"
-      - "packages/kratt-core/test/phase11-wave10-integration.test.mjs"
-      - "packages/kratt-core/test/phase11-migration-contract.test.mjs"
-      - "scripts/wave8-apply-migration.mjs"
-      - "package.json"
-      - ".github/workflows/phase11-phase-upgrade-engine.yml"
-  pull_request:
-    branches:
       - feature/wave10-observatory-hardening-remediation-v1
     paths:
       - "packages/kratt-core/src/hardware-capabilities.mjs"
@@ -38,9 +17,27 @@ on:
       - "packages/kratt-orchestrator/src/phase11-runtime.mjs"
       - "packages/kratt-orchestrator/test/phase11-runtime.test.mjs"
       - "packages/kratt-orchestrator/test/runtime-observatory-api.test.mjs"
+      - "packages/kratt-core/test/phase-upgrade-engine.test.mjs"
+      - "packages/kratt-core/test/phase11-wave10-integration.test.mjs"
+      - "packages/kratt-core/test/phase11-migration-contract.test.mjs"
+      - "scripts/wave8-apply-migration.mjs"
+      - "package.json"
+      - ".github/workflows/phase11-phase-upgrade-engine.yml"
+  pull_request:
+    branches:
+      - feature/wave10-observatory-hardening-remediation-v1
+      - feature/phase10-runtime-observatory-v1
+    paths:
+      - "packages/kratt-core/src/hardware-capabilities.mjs"
+      - "packages/kratt-core/src/phase-upgrade-engine.mjs"
+      - "packages/kratt-core/src/observed-operation.mjs"
+      - "packages/kratt-core/src/runtime-observatory.mjs"
+      - "packages/kratt-core/src/phase11-wave10-integration.mjs"
+      - "packages/kratt-core/src/phase11-migration-contract.mjs"
+      - "packages/kratt-orchestrator/src/runtime-observatory-api.mjs"
       - "packages/kratt-orchestrator/src/phase11-runtime.mjs"
       - "packages/kratt-orchestrator/test/phase11-runtime.test.mjs"
-      - "package.json"
+      - "packages/kratt-orchestrator/test/runtime-observatory-api.test.mjs"
       - "packages/kratt-core/test/phase-upgrade-engine.test.mjs"
       - "packages/kratt-core/test/phase11-wave10-integration.test.mjs"
       - "packages/kratt-core/test/phase11-migration-contract.test.mjs"
@@ -70,8 +67,6 @@ jobs:
           node --check packages/kratt-core/src/phase11-migration-contract.mjs
           node --check packages/kratt-orchestrator/src/phase11-runtime.mjs
           node --check packages/kratt-orchestrator/src/runtime-observatory-api.mjs
-          node --check scripts/wave8-apply-migration.mjs
-      - name: Run Phase 11 integration and migration contracts
           node --check scripts/wave8-apply-migration.mjs
       - name: Run Phase 11, Wave 10 integration and migration contracts
         run: |
