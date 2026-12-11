@@ -58,7 +58,11 @@ test("valid Ed25519 approval becomes one atomic nonce claim plus queued outbox i
  assert.equal(reservation.providerPayload.task.task_id,task.task_id);
 });
 test("signature tampering fails closed before nonce reservation",async()=>{
- const f=build();const bad={...f.approval,signature:f.approval.signature.slice(0,-2)+"AA"};
+ const f=build();
+ const bytes=Buffer.from(f.approval.signature,"base64url");
+ bytes[0]^=1;
+ const bad={...f.approval,signature:bytes.toString("base64url")};
+ assert.notEqual(bad.signature,f.approval.signature);
  const result=await f.runtime.execute({principal:"trusted-session",task:f.task,approval:bad});
  assert.equal(result.status,"DENIED");
  assert.equal(result.reason,"APPROVAL_INVALID_OR_MISSING");
