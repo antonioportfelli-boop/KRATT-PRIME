@@ -32,8 +32,11 @@ export function canonicalJson(value) {
             throw new TypeError("CANONICAL_JSON_ARRAY_PROPERTIES_INVALID");
           }
         }
-        if (keys.length !== input.length + 1 || !keys.includes("length")) {
+        if (!keys.includes("length") || keys.length > input.length + 1) {
           throw new TypeError("CANONICAL_JSON_ARRAY_PROPERTIES_INVALID");
+        }
+        if (keys.length < input.length + 1) {
+          throw new TypeError("CANONICAL_JSON_SPARSE_ARRAY");
         }
         const parts = [];
         for (let index = 0; index < input.length; index += 1) {
