@@ -118,12 +118,14 @@ test("rejects expired, future-dated, and non-UTC timestamps", () => {
   const future = verifyTrinityEnvelope(makeEnvelope({
     createdAt: "2026-12-11T12:01:00.000Z",
   }), verifyOptions());
-  const offsetTime = verifyTrinityEnvelope(makeEnvelope({
+  const unsignedOffset = makeEnvelope();
+  const offsetTime = verifyTrinityEnvelope({
+    ...unsignedOffset,
     createdAt: "2026-12-11T11:59:00+02:00",
-  }), verifyOptions());
+  }, verifyOptions());
   assert.equal(expired.reason, "TUIP_EXPIRED");
   assert.equal(future.reason, "TUIP_NOT_YET_VALID");
-  assert.equal(offsetTime.status, "DENIED");
+  assert.equal(offsetTime.reason, "TUIP_TIME_WINDOW_INVALID");
 });
 
 test("denies mismatched authorization references and duplicate replay claims", async () => {
