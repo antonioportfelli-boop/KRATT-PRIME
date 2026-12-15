@@ -32,7 +32,7 @@ test('CRF actual Git checkout verifies bytes, not index or remote label alone',t
  git('remote','set-url','origin','https://github.com/example/native.git');
  // Untracked external config cannot be imported from a local include.
  const externalConfig=join(root+'-external-config');
- writeFileSync(externalConfig,'[core]\\n\\tfsmonitor = true\\n');
+ writeFileSync(externalConfig,'[core]\n\tfsmonitor = true\n');
  git('config','--local','include.path',externalConfig);
  assert.equal(inspect().status,'BLOCKED');
  git('config','--local','--unset','include.path');
