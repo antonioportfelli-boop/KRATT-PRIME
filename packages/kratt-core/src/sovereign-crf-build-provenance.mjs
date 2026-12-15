@@ -1,0 +1,204 @@
+import { createHash } from 'node:crypto';
+import { exact, digest, isDigest, isId, isSha, validWindow } from './sovereign-cia-trust.mjs';
+
+const VERSION='sovereign-crf-build-provenance/v1';
+const ID=/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+const SHA256=/^sha256:[a-f0-9]{64}$/;
+const SHA1=/^[a-f0-9]{40}$/;
+const BODY_FIELDS=[
+  'version','keyId','issuedAt','expiresAt','tenant','componentId',
+  'sourceIdentityDigest','manifestDigest','sourceArtifactDigest','provider',
+  'repositoryId','repositoryPath','commitSHA','modulePath',
+  'dependencyLockPath','dependencyLockDigest','buildConfigPath','buildConfigDigest',
+  'buildArtifactDigest','buildArtifactSize','builderId','builderVersion',
+  'workflowId','jobId','runtimeComponentId','runtimeArtifactDigest',
+  'runtimeIdentityDigest'
+];
+const RUNTIME_FIELDS=['schema','componentId','artifactDigest','instanceId','environment','observedAt'];
+
+const blocked=reason=>Object.freeze({
+  status:'BLOCKED',reason,admission:'DENY',buildProvenanceVerified:false,
+  reproducibleBuildVerified:false,runtimeVerified:false,productionAdmission:'DENY'
+});
+const hash=(bytes)=>'sha256:'+createHash('sha256').update(bytes).digest('hex');
+const gitBlobHash=(bytes)=>createHash('sha1').update('blob '+bytes.length+'\0','utf8').update(bytes).digest('hex');
+const safePath=value=>typeof value==='string' && value.length<=512 &&
+  !value.startsWith('/') && !value.includes('\\') &&
+  value.split('/').every(part=>part && part!=='.' && part!=='..' && part!=='.git');
+
+function asBytes(value,maxBytes) {
+  if(!Buffer.isBuffer(value) && !(value instanceof Uint8Array)) return null;
+  const bytes=Buffer.from(value);
+  return bytes.length>0 && bytes.length<=maxBytes ? bytes : null;
+}
+
+function inspectAcquisition(acquisition) {
+  if(acquisition?.status!=='PROVIDER_SOURCE_ACQUIRED' ||
+     acquisition.providerAuthenticated!==true ||
+     acquisition.sourceAcquisitionVerified!==true ||
+     acquisition.buildProvenanceVerified!==false ||
+     acquisition.runtimeVerified!==false ||
+     acquisition.admission!=='DENY' ||
+     !['github','gitlab'].includes(acquisition.provider) ||
+     !/^[1-9][0-9]{0,19}$/.test(acquisition.repositoryId??'') ||
+     !isSha(acquisition.commitSHA) ||
+     !isDigest(acquisition.artifactDigest) ||
+     !Array.isArray(acquisition.files) || acquisition.files.length<1 ||
+     acquisition.files.length>512) return null;
+
+  const identity={
+    tenant:acquisition.tenant,componentId:acquisition.componentId,
+    provider:acquisition.provider,repositoryId:acquisition.repositoryId,
+    repositoryPath:acquisition.repositoryPath,commitSHA:acquisition.commitSHA,
+    modulePath:acquisition.modulePath
+  };
+  if(!isId(identity.tenant)||!isId(identity.componentId) ||
+     typeof identity.repositoryPath!=='string' ||
+     !safePath(identity.modulePath) && identity.modulePath!=='.') return null;
+
+  const files=[],seen=new Set();
+  let totalBytes=0;
+  for(const file of acquisition.files) {
+    if(!exact(file,['path','mode','blobSha','size','sha256','contentBase64']) ||
+       !safePath(file.path) || !['100644','100755'].includes(file.mode) ||
+       !SHA1.test(file.blobSha??'') || !Number.isSafeInteger(file.size) ||
+       file.size<1 || !SHA256.test(file.sha256??'') ||
+       typeof file.contentBase64!=='string' || seen.has(file.path)) return null;
+    const bytes=Buffer.from(file.contentBase64,'base64');
+    if(bytes.toString('base64')!==file.contentBase64 ||
+       bytes.length!==file.size || gitBlobHash(bytes)!==file.blobSha ||
+       hash(bytes)!==file.sha256) return null;
+    seen.add(file.path);
+    totalBytes+=bytes.length;
+    if(totalBytes>16*1024*1024) return null;
+    files.push({
+      path:file.path,mode:file.mode,blobSha:file.blobSha,
+      size:file.size,sha256:file.sha256
+    });
+  }
+  files.sort((a,b)=>a.path.localeCompare(b.path));
+  if(acquisition.totalBytes!==totalBytes) return null;
+  const artifactDigest=hash(Buffer.from(JSON.stringify({
+    schema:'crf-source-artifact/v1',identity,files
+  }),'utf8'));
+  if(artifactDigest!==acquisition.artifactDigest) return null;
+  return {identity,files,artifactDigest,totalBytes};
+}
+
+/**
+ * Verifies a host-trusted GENESIS build statement against the exact provider
+ * acquisition and raw lock/config/build bytes. It authenticates a build claim;
+ * it does not claim an independent rebuild or live runtime observation.
+ */
+export function verifyCrfBuildProvenance({
+  sourceIdentityEvidence,sourceAcquisition,dependencyLock,buildConfig,
+  buildArtifact,runtimeDescriptor,statement,host
+}={}) {
+  try {
+    const identity=sourceIdentityEvidence?.identity;
+    const acquired=inspectAcquisition(sourceAcquisition);
+    const lockBytes=asBytes(dependencyLock,4*1024*1024);
+    const configBytes=asBytes(buildConfig,2*1024*1024);
+    const artifactBytes=asBytes(buildArtifact,128*1024*1024);
+    if(sourceIdentityEvidence?.status!=='SOURCE_IDENTITY_V2_SIGNED_ONLY' ||
+       sourceIdentityEvidence.admission!=='DENY' ||
+       sourceIdentityEvidence.sourceAuthenticated!==false ||
+       sourceIdentityEvidence.sourceAcquisitionVerified!==false ||
+       !identity || !acquired || !lockBytes || !configBytes || !artifactBytes)
+      return blocked('CRF_BUILD_INPUT_UNVERIFIED');
+
+    const identityKeys=['tenant','componentId','provider','repositoryId','repositoryPath','commitSHA','modulePath'];
+    if(identityKeys.some(key=>identity[key]!==acquired.identity[key]) ||
+       sourceIdentityEvidence.identityDigest!==digest('crf-repository-identity-v2',identity) ||
+       sourceIdentityEvidence.manifestDigest===undefined)
+      return blocked('CRF_BUILD_SOURCE_BINDING');
+
+    const lockFile=acquired.files.find(file=>file.path==='package-lock.json' || file.path==='pnpm-lock.yaml' || file.path==='yarn.lock');
+    const configFile=acquired.files.find(file=>file.path==='Dockerfile' || file.path==='vite.config.ts' || file.path==='tsconfig.json');
+    const sourceFile=(path)=>sourceAcquisition.files.find(file=>file.path===path);
+    const lockSource=lockFile && sourceFile(lockFile.path);
+    const configSource=configFile && sourceFile(configFile.path);
+    if(!lockFile || !configFile || !lockSource || !configSource ||
+       hash(lockBytes)!==lockFile.sha256 || hash(configBytes)!==configFile.sha256 ||
+       !lockBytes.equals(Buffer.from(lockSource.contentBase64,'base64')) ||
+       !configBytes.equals(Buffer.from(configSource.contentBase64,'base64')))
+      return blocked('CRF_BUILD_MATERIAL_MISMATCH');
+
+    const runtime=runtimeDescriptor;
+    if(!exact(runtime,RUNTIME_FIELDS) ||
+       runtime.schema!=='crf-runtime-identity/v1' ||
+       runtime.componentId!==identity.componentId ||
+       runtime.environment!=='sandbox' ||
+       !isId(runtime.instanceId) ||
+       !Number.isSafeInteger(runtime.observedAt) ||
+       runtime.artifactDigest!==hash(artifactBytes))
+      return blocked('CRF_BUILD_RUNTIME_DESCRIPTOR');
+
+    if(!exact(statement,['body','signature']) ||
+       !exact(statement.body,BODY_FIELDS)) return blocked('CRF_BUILD_STATEMENT_SHAPE');
+    const body=statement.body;
+    const now=host?.now;
+    if(body.version!==VERSION || body.tenant!==identity.tenant ||
+       body.componentId!==identity.componentId ||
+       body.sourceIdentityDigest!==sourceIdentityEvidence.identityDigest ||
+       body.manifestDigest!==sourceIdentityEvidence.manifestDigest ||
+       body.sourceArtifactDigest!==acquired.artifactDigest ||
+       body.provider!==identity.provider ||
+       body.repositoryId!==identity.repositoryId ||
+       body.repositoryPath!==identity.repositoryPath ||
+       body.commitSHA!==identity.commitSHA ||
+       body.modulePath!==identity.modulePath ||
+       body.dependencyLockPath!==lockFile.path ||
+       body.dependencyLockDigest!==hash(lockBytes) ||
+       body.buildConfigPath!==configFile.path ||
+       body.buildConfigDigest!==hash(configBytes) ||
+       body.buildArtifactDigest!==hash(artifactBytes) ||
+       body.buildArtifactSize!==artifactBytes.length ||
+       !isId(body.builderId)||!isId(body.builderVersion)||
+       !isId(body.workflowId)||!isId(body.jobId) ||
+       body.runtimeComponentId!==runtime.componentId ||
+       body.runtimeArtifactDigest!==runtime.artifactDigest ||
+       body.runtimeIdentityDigest!==digest('crf-runtime-identity-v1',runtime) ||
+       !SHA256.test(body.sourceArtifactDigest) ||
+       !SHA256.test(body.dependencyLockDigest) ||
+       !SHA256.test(body.buildConfigDigest) ||
+       !SHA256.test(body.buildArtifactDigest) ||
+       !SHA256.test(body.runtimeArtifactDigest) ||
+       !SHA256.test(body.runtimeIdentityDigest) ||
+       !validWindow(body,now) ||
+       !isId(host?.tenant) || host.tenant!==identity.tenant ||
+       !isSha(host?.builderSourceSha) ||
+       typeof host?.trust?.verify!=='function')
+      return blocked('CRF_BUILD_STATEMENT_BINDING');
+
+    const trusted=host.trust.verify('crf-build-provenance-v1',statement,{
+      component:'genesis',tenant:identity.tenant,sourceSha:host.builderSourceSha,now
+    });
+    if(trusted!==true) return blocked('CRF_BUILD_SIGNATURE_INVALID');
+
+    return Object.freeze({
+      status:'CRF_BUILD_PROVENANCE_VERIFIED',
+      admission:'DENY',
+      sourceAcquisitionVerified:true,
+      buildProvenanceVerified:true,
+      reproducibleBuildVerified:false,
+      runtimeDescriptorSigned:true,
+      runtimeVerified:false,
+      productionAdmission:'DENY',
+      sourceIdentityDigest:sourceIdentityEvidence.identityDigest,
+      sourceArtifactDigest:acquired.artifactDigest,
+      dependencyLockDigest:body.dependencyLockDigest,
+      buildConfigDigest:body.buildConfigDigest,
+      buildArtifactDigest:body.buildArtifactDigest,
+      runtimeIdentityDigest:body.runtimeIdentityDigest,
+      builderId:body.builderId,
+      workflowId:body.workflowId,
+      jobId:body.jobId
+    });
+  } catch {
+    return blocked('CRF_BUILD_PROVENANCE_UNAVAILABLE');
+  }
+}
+
+export const CRF_BUILD_PROVENANCE_V1=VERSION;
+export const CRF_BUILD_PROVENANCE_FIELDS=Object.freeze([...BODY_FIELDS]);
