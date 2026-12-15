@@ -1,0 +1,38 @@
+name: Sovereign UIP cross-language conformance
+on:
+  pull_request:
+    paths:
+      - 'contracts/sovereign-uip/**'
+      - 'packages/kratt-core/src/sovereign-uip.mjs'
+      - 'packages/kratt-core/src/sovereign-cia-trust.mjs'
+      - 'packages/kratt-core/src/evidence-integrity.mjs'
+      - 'packages/kratt-core/test/sovereign-uip.test.mjs'
+      - 'scripts/uip-cross-language.mjs'
+      - '.github/workflows/sovereign-uip.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  conformance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Toolchain identities
+        run: |
+          node --version
+          rustc --version
+          g++ --version
+          python3 --version
+          node node_modules/typescript/bin/tsc --version
+      - name: UIP signed transport tests
+        run: node --test packages/kratt-core/test/sovereign-uip.test.mjs
+      - name: Four-language canonical conformance
+        run: node scripts/uip-cross-language.mjs
