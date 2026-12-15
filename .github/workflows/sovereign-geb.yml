@@ -70,6 +70,17 @@ jobs:
           grep -Fx '# fail 0' "$RUNNER_TEMP/geb-postgres.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/geb-postgres.log"
           grep -F 'GEB_POSTGRES_RESTART_CONFIRMED' "$RUNNER_TEMP/geb-postgres.log"
+      - name: FTC-18 CRF role isolation and SQL denial matrix
+        env:
+          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://postgres:disposable-ci-only@127.0.0.1:5432/kratt_inference_test
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test packages/kratt-orchestrator/test/integration/sovereign-crf-roles-postgres.test.mjs | tee "$RUNNER_TEMP/crf-roles.log"
+          grep -Fx '# tests 1' "$RUNNER_TEMP/crf-roles.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/crf-roles.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/crf-roles.log"
+          grep -F 'FTC_ROLE_ISOLATION_CONFIRMED' "$RUNNER_TEMP/crf-roles.log"
       - name: DRC independent role processes and mutual TLS gate
         env:
           KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://postgres:disposable-ci-only@127.0.0.1:5432/kratt_inference_test
