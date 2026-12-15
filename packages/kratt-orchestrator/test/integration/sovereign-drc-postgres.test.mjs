@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp,rm,writeFile,readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fork,execFileSync } from 'node:child_process';
+import { once } from 'node:events';
+import { generateKeyPairSync,randomUUID,X509Certificate } from 'node:crypto';
+import { poolFor } from './inference-fixture.mjs';
+import { CIA_VERSION,digest,signStatement } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
+import { canonicalTaskDigest } from '../../../kratt-core/src/policy.mjs';
+import { issueChallenge } from '../../../kratt-core/src/sovereign-uip.mjs';
+import { GEB_ACTION,reservationId } from '../../src/omega/sovereign-geb.mjs';
+import { drcCall } from '../../src/omega/sovereign-drc-transport.mjs';
+import { createPostgresOmegaJournal } from '../../../kratt-core/src/postgres-omega-journal.mjs';
+
+const entry=fileURLToPath(new URL('../../src/omega/sovereign-drc-process.mjs',import.meta.url));
+const migrations=await Promise.all(['0005_omega_postgres_journal.sql','0006_omega_execution_lease.sql'].map(n=>readFile(new URL('../../../kratt-core/migrations/'+n,import.meta.url),'utf8')));
+const skip=process.env.KRATT_INFERENCE_TEST_DATABASE_URL?false:'disposable database required';
+const pem=(key,kind)=>key.export({format:'pem',type:kind});
+const keypair=()=>generateKeyPairSync('ed25519');
+const openssl=(...args)=>execFileSync('openssl',args,{stdio:'ignore',timeout:15000});
+const serviceRoles=['cerberus','toepaera','pandora','omega','jackbot','goliath-os'];
+
+test('DRC separate role processes, mTLS, governed settlement, process loss, replay and key rotation',{skip,timeout:120000},async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'drc-')),schema='test_'+randomUUID().replaceAll('-',''),pool=poolFor(schema);
+ const children=new Set(),configs=new Map(),endpoints={},pids=new Set();
+ t.after(async()=>{
+  await Promise.all([...children].map(async p=>{if(p.exitCode!==null||p.signalCode!==null)return;const done=once(p,'exit');p.kill('SIGKILL');await done;}));
+  try{await pool.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');}finally{await pool.end();await rm(dir,{recursive:true,force:true});}
+ });
+ await pool.query('CREATE SCHEMA '+schema);
+ for(const m of migrations)await pool.query(m);
+ const tenant='ci-drc',accountId='sandbox-'+tenant,policyVersion='drc-policy-1';
+ await pool.query('INSERT INTO omega_journal_heads(journal_id,lease_required) VALUES($1,true)',[accountId]);
+ const certRoles=[...serviceRoles,'frame-9','unknown'];
+ const caKey=join(dir,'ca.key'),caCert=join(dir,'ca.pem');
+ openssl('req','-x509','-newkey','ed25519','-nodes','-keyout',caKey,'-out',caCert,'-subj','/CN=DRC disposable CA','-days','1');
+ const ca=await readFile(caCert,'utf8'),tls={},fingerprints={};
+ for(const [i,role] of certRoles.entries()){
+  const k=join(dir,role+'.key'),csr=join(dir,role+'.csr'),crt=join(dir,role+'.pem');
+  openssl('req','-new','-newkey','ed25519','-nodes','-keyout',k,'-out',csr,'-subj','/CN='+role);
+  openssl('x509','-req','-in',csr,'-CA',caCert,'-CAkey',caKey,'-set_serial',String(i+1),'-out',crt,'-days','1');
+  const cert=await readFile(crt,'utf8');
+  tls[role]={key:await readFile(k,'utf8'),cert,ca};
+  fingerprints[role]=new X509Certificate(cert).fingerprint256;
+ }
+ const signingRoles=['ARHIDEKT','goliath-os','kratt-prime','omega','cerberus','toepaera','pandora'];
+ const keys=Object.fromEntries(signingRoles.map(r=>[r,keypair()]));
+ const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+ assert.match(commit,/^[a-f0-9]{40}$/);
+ const pins=Object.fromEntries(signingRoles.map(r=>[r,commit]));
+ const start=Date.now(),window={issuedAt:start-1000,expiresAt:start+120000};
+ const keyEntry=(role,key,keyId)=>({keyId,component:role,tenant,sourceSha:commit,publicKeyPem:pem(key.publicKey,'spki'),notBefore:start-10000,notAfter:start+180000,revoked:false});
+ const snapshot={revision:1,keys:signingRoles.map(r=>keyEntry(r,keys[r],'key:'+r))};
+ const native=keypair(),evidenceKey=keypair(),challenge=issueChallenge();
+ const expected={tenant,source:'goliath-os',destination:'kratt-prime',sourceSha:commit,destinationSha:commit,challenge};
+ const target={resource_type:'omega-sandbox-account',resource_id:accountId};
+ const context={schema_version:'kratt-prime/v0.1',authorities:['sandbox-compute'],allowed_targets:[target],
+  policies:[{action:GEB_ACTION,required_authority:'sandbox-compute',target_types:[target.resource_type],side_effect_class:'READ_ONLY'}],
+  evaluated_at:new Date(window.issuedAt).toISOString(),expires_at:new Date(window.expiresAt).toISOString(),kill_switch:false};
+ const task={schema_version:'kratt-prime/v0.1',task_id:'drc-rate',actor:'goliath-os',action:GEB_ACTION,target,
+  constraints:{quantity:84,duration:2,challenge,omegaSourceSha:commit,policyVersion},required_evidence:[{claim_type:'INTEGRATION_VERIFIED',subject:accountId,required:true,revision:commit}],
+  created_at:new Date(window.issuedAt).toISOString(),requested_authority:[],status:'PENDING'};
+ // Explicit preapproved fixture evidence, not an assertion of external integration.
+ const evidence=[{schema_version:'kratt-prime/v0.1',evidence_id:'drc-fixture-evidence',subject:accountId,claim_type:'INTEGRATION_VERIFIED',
+  source:{source_type:'test',source_id:'disposable-drc-fixture',revision:commit},observed_at:new Date(window.issuedAt).toISOString(),
+  verification_method:'fixture',result:'VERIFIED',artifact_digest:null,metadata:{}}];
+ const budget={units:1,currency:'compute-unit',reservationId:reservationId(tenant,task.task_id)};
+ const root=signStatement('grant',{version:CIA_VERSION,keyId:'key:ARHIDEKT',...window,
+  tenant,source:expected.source,destination:expected.destination,sourceSha:commit,destinationSha:commit,taskId:task.task_id,
+  taskDigest:canonicalTaskDigest(task),capability:GEB_ACTION,nonce:challenge,issuer:'ARHIDEKT',subject:'goliath-os',parentDigest:null},keys.ARHIDEKT.privateKey);
+ const input={op:'submit',task,root,evidence,budget};
+ const common={enabled:true,tenant,accountId,policyVersion,pins,context,expected,snapshot,minimumRevision:1,
+  approvedEvidenceDigests:evidence.map(e=>digest('evidence-record',e)),nativeGrantPublic:pem(native.publicKey,'spki')};
+ function cfg(role){
+  const c={...common,role,keyId:'key:'+role,tls:tls[role],floorPath:join(dir,role+'.floor'),
+   peers:[{role:role==='goliath-os'?'frame-9':'goliath-os',fingerprint:fingerprints[role==='goliath-os'?'frame-9':'goliath-os']}]};
+  if(['goliath-os','cerberus','toepaera','pandora'].includes(role))c.signingKey=pem(keys[role].privateKey,'pkcs8');
+  if(role==='cerberus')c.nativeGrantPrivate=pem(native.privateKey,'pkcs8');
+  if(['omega','jackbot'].includes(role)){c.databaseUrl=process.env.KRATT_INFERENCE_TEST_DATABASE_URL;c.schema=schema;}
+  if(role==='omega'){c.evidenceIdentity={issuer:'drc-evidence',keyId:'drc-evidence-key',audience:'drc-review'};c.evidencePrivate=pem(evidenceKey.privateKey,'pkcs8');c.evidencePublic=pem(evidenceKey.publicKey,'spki');}
+  if(role==='goliath-os')c.endpoints={...endpoints};
+  return c;
+ }
+ async function child(c){
+  const path=join(dir,randomUUID()+'.json');await writeFile(path,JSON.stringify(c),{mode:0o600,flag:'wx'});
+  const p=fork(entry,[path],{stdio:['ignore','ignore','pipe','ipc']});
+  children.add(p);let err='';p.stderr.on('data',d=>{err+=d.toString().slice(0,1000);});
+  const response=await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>{p.kill('SIGKILL');reject(Error('DRC_CHILD_TIMEOUT '+c.role));},20000);
+   p.once('message',msg=>{clearTimeout(timer);resolve(msg);});
+   p.once('exit',code=>{clearTimeout(timer);reject(Error('DRC_CHILD_EXIT '+c.role+' '+code+' '+err));});
+   p.once('error',e=>{clearTimeout(timer);reject(e);});
+  });
+  return {p,response};
+ }
+ async function startRole(role,c=cfg(role)){
+  const x=await child(c);assert.equal(x.response.pid,x.p.pid);assert.ok(x.response.port>0);
+  pids.add(x.p.pid);configs.set(role,{...x,c});
+  endpoints[role]={port:x.response.port,fingerprint:fingerprints[role]};
+ }
+ async function stop(role,signal='SIGTERM'){
+  const {p}=configs.get(role);const done=once(p,'exit');p.kill(signal);await done;children.delete(p);
+ }
+ async function frame(body=input){
+  const x=await child({mode:'frame-client',role:'frame-9',tls:tls['frame-9'],endpoint:endpoints['goliath-os'],input:body});
+  pids.add(x.p.pid);return x.response.result;
+ }
+ for(const role of serviceRoles)await startRole(role);
+ assert.equal(pids.size,6);
+ await assert.rejects(drcCall(tls.unknown,endpoints['goliath-os'],input));
+ await assert.rejects(drcCall(tls['frame-9'],{...endpoints['goliath-os'],fingerprint:fingerprints.omega},input));
+ await assert.rejects(drcCall({ca},endpoints['goliath-os'],input));
+ assert.equal((await frame({...input,budget:{...budget,units:2}})).status,'DENIED');
+ assert.equal((await frame({...input,evidence:[{...evidence[0],metadata:{tampered:true}}]})).status,'DENIED');
+ const first=await frame();
+ assert.equal(first.status,'COMPLETED',JSON.stringify(first));
+ assert.deepEqual(first.bundle.receipt.result,{rate:42});
+ assert.equal(first.event.evidenceRef,first.bundle.evidence.contentDigest);
+ assert.equal(first.financialOperationsAllowed,false);
+ assert.equal(first.remoteDispatchAllowed,false);
+ assert.ok(pids.size>=9);
+ const readJournal=()=>createPostgresOmegaJournal({pool,journalId:accountId}).readAll();
+ const before=await readJournal();
+ assert.deepEqual(before.map(r=>r.key),['omega2-account-v1','omega2-reserved-v1','omega2-claimed-v1','omega2-settled-v1','jackbot-event-v1']);
+ // Actual abrupt process termination after commit, then fresh role processes.
+ await stop('goliath-os','SIGKILL');await stop('omega','SIGKILL');await stop('jackbot','SIGKILL');
+ await startRole('omega');await startRole('jackbot');await startRole('goliath-os');
+ const replay=await frame();
+ assert.equal(replay.status,'REPLAYED',JSON.stringify(replay));assert.deepEqual(replay.bundle,first.bundle);
+ assert.deepEqual(await readJournal(),before);
+ const tele=await drcCall(tls['frame-9'],endpoints['goliath-os'],{op:'telemetry'});
+ assert.equal(tele.status,'OK');assert.ok(tele.counts.accepted>=1);
+ // Rotated, revoked GOLIATH signing key rejected by all newly provisioned
+ // roles; no second settlement. Durable per-role revision floor blocks rollback.
+ const newKey=keypair(),rotated={revision:2,keys:[...snapshot.keys.map(k=>k.component==='goliath-os'?{...k,revoked:true}:k),keyEntry('goliath-os',newKey,'key:goliath-os:2')]};
+ const oldOmega=configs.get('omega').c;
+ await stop('omega');await startRole('omega',{...oldOmega,snapshot:rotated});
+ await stop('omega');
+ await assert.rejects(child(oldOmega),/DRC_CHILD_EXIT/);
+ assert.deepEqual(await readJournal(),before);
+ console.log('DRC_MULTIPROCESS_CONFIRMED six services plus FRAME client; mTLS; process restart; one durable settlement/event; revision rollback denied');
+});
