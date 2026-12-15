@@ -1,0 +1,17 @@
+{
+  "body": {
+    "capabilities": "diagnostics.read,health.read",
+    "challenge": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "destination": "kratt-prime",
+    "destinationSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "expiresAt": 1797336060000,
+    "issuedAt": 1797336000000,
+    "keyId": "key:frame-9",
+    "source": "frame-9",
+    "sourceSha": "cccccccccccccccccccccccccccccccccccccccc",
+    "tenant": "sandbox-a",
+    "version": "sovereign-uip/v1",
+    "versions": "1,2"
+  },
+  "canonical": "{\"body\":{\"capabilities\":\"diagnostics.read,health.read\",\"challenge\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"destination\":\"kratt-prime\",\"destinationSha\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"expiresAt\":1797336060000,\"issuedAt\":1797336000000,\"keyId\":\"key:frame-9\",\"source\":\"frame-9\",\"sourceSha\":\"cccccccccccccccccccccccccccccccccccccccc\",\"tenant\":\"sandbox-a\",\"version\":\"sovereign-uip/v1\",\"versions\":\"1,2\"},\"domain\":\"sovereign-cia/v1\",\"kind\":\"uip-hello\"}"
+}
