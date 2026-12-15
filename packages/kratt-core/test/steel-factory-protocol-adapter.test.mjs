@@ -45,3 +45,23 @@ test("rejects impossible calendar timestamps in STEEL action receipts",async()=>
  const result=await adapter.verifyReceipt({envelope,receipt:invalid,expectedAction:"repo:write",expectedScope:envelope.scope});
  assert.equal(result.reason,"STEEL_PROTOCOL_INPUT_INVALID");
 });
+
+test("rejects non-JSON and over-budget STEEL evidence before consulting verifier", async () => {
+ let calls=0;
+ const adapter=createSteelFactoryProtocolAdapter({verifyActionReceipt:async()=>{calls++;return true;}});
+ const args={envelope,receipt,expectedAction:"repo:write",expectedScope:envelope.scope};
+ for(const evidence of [{received:new Date(at)},{artifact:"a".repeat(262145)}]){
+  const result=await adapter.verifyReceipt({...args,receipt:{...receipt,evidence}});
+  assert.equal(result.reason,"STEEL_PROTOCOL_INPUT_INVALID");
+ }
+ assert.equal(calls,0);
+ assert.equal((await adapter.verifyReceipt(args)).ok,true);
+ assert.equal(calls,1);
+});
+
+test("copies a validated evidence mapping before use", () => {
+ const claimMap={tests_passed:"TESTS_PASSED"};
+ const adapter=createSteelFactoryProtocolAdapter({verifyActionReceipt:async()=>true,evidenceClaimMap:claimMap});
+ delete claimMap.tests_passed;
+ assert.equal(adapter.adaptTask({envelope,action:"repo:write",scope:envelope.scope,actor:"FORGE-001",createdAt:at}).ok,true);
+});
