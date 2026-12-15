@@ -75,3 +75,8 @@ jobs:
           grep -Fx '# fail 0' "$RUNNER_TEMP/crf.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/crf.log"
           grep -F 'CRF_DURABLE_PROOF_CONFIRMED' "$RUNNER_TEMP/crf.log"
+          node --test packages/kratt-orchestrator/test/integration/sovereign-crf-ftc-p072.test.mjs | tee "$RUNNER_TEMP/crf-ftc.log"
+          grep -Fx '# tests 1' "$RUNNER_TEMP/crf-ftc.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/crf-ftc.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/crf-ftc.log"
+          grep -F 'CRF_FEDERATED_TRUST_CHAIN_CONFIRMED' "$RUNNER_TEMP/crf-ftc.log"

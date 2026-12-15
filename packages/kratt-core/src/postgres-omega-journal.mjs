@@ -158,3 +158,24 @@ export function createPostgresOmegaJournal({pool,journalId,lease=null}={}) {
   });
   return store;
 }
+
+
+/**
+ * Read-only projection over the canonical OMEGA journal. Configure its pool
+ * with the dedicated OMEGA evidence-reader database role.
+ */
+export function createPostgresOmegaJournalReader({pool,journalId}={}) {
+  if (typeof pool?.query!=="function" || !matches(JOURNAL,journalId))
+    stop("OMEGA_PG_READER_HOST_CONFIG");
+  let tail=Promise.resolve();
+  async function readAll() {
+    const next=tail.then(async()=>{
+      const rows=(await pool.query(SELECT,[journalId])).rows;
+      const snapshot=verifyRows(journalId,rows);
+      return Object.freeze(snapshot.entries.map(row=>Object.freeze({...row})));
+    });
+    tail=next.catch(()=>{});
+    return next;
+  }
+  return Object.freeze({schema:"omega-journal-reader/v1",journalId,readAll});
+}
