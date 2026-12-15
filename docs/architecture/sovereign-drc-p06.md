@@ -37,13 +37,21 @@ no distributed consensus, anti-rollback hardware, hot reload or atomic
 fleet-wide rotation. Test rotates the OMEGA snapshot to revoke the old GOLIATH
 signing key and refuses rollback on a fresh process.
 
-Persistence: reuse existing journal reservation/claim/settlement and JACKBOT
-event projection; no independent durable ingress queue, external publication,
-delivery acknowledgement or exactly-once external effects. A process loss
-after settlement permits authenticated replay only within proof lifetime;
-uncertain claims remain fail-closed under existing OMEGA recovery rules.
-Gateway itself is stateless. Telemetry reports process-local aggregate counts,
-not durable OBSERVATORY ingestion.
+Persistence: migration 0009 adds a transport-only inbox and outbox. The
+gateway persists the signed wire before execution; after verified OMEGA
+settlement it atomically stores the signed bundle and delivery intent.
+After JACKBOT independently reads the existing journal event, the gateway
+atomically records its digest and delivered status. Exact wire, nonce and task
+identity are bound; no cached result is returned without fresh GEB proof and
+OMEGA replay. The OMEGA journal remains the sole execution ledger. The gateway
+transaction is not atomic with the OMEGA settlement; authenticated retry
+within proof lifetime reconciles it, with no automatic re-execution. No remote
+broker, external delivery, autonomous recovery of expired grants or exactly-once
+external effects. A pending delivery is recoverable on client retry.
+The test database uses disposable shared-schema roles; least privilege for the
+new gateway tables is a future deployment gate. Signed wire/bundle persistence
+requires host-controlled access, retention and encryption for non-fixture data.
+Telemetry is process-local aggregate counts, not durable OBSERVATORY ingestion.
 
 ## Verification
 
@@ -52,8 +60,8 @@ node --test packages/kratt-orchestrator/test/integration/sovereign-drc-postgres.
 
 Uses ephemeral CA/role certs, keys, isolated schema and actual child processes.
 Checks valid chain, unknown client cert, wrong server pin, no client cert,
-tampered evidence, budget rejection, one settlement and event, SIGKILL of three
-services and replay after fresh processes, telemetry, revoked key and durable
+tampered evidence, budget rejection, one settlement and event, JACKBOT outage with a durable pending signed receipt,
+SIGKILL of three services and delivery/replay after fresh processes, telemetry, revoked key and durable
 revision rollback. Existing PostgreSQL 16 and 17 workflows require zero skips
 and the explicit multi-process marker. CI evidence must be read on exact head.
 
@@ -71,8 +79,8 @@ and the explicit multi-process marker. CI evidence must be read on exact head.
 | DRC-08 | Separate sandbox FRAME client; external FRAME.9 repo not connected |
 | DRC-09 | Ephemeral per-role provisioning harness and owner-only config |
 | DRC-10 | Per-role durable revision floor, staged revocation/restart test |
-| DRC-11 | Existing durable journal and local event projection; new queue/outbox absent |
-| DRC-12 | Process restart/replay with existing OMEGA fencing and recovery |
+| DRC-11 | Transactional transport inbox, signed receipt/outbox, local delivery acknowledgement; remote broker absent |
+| DRC-12 | Process restart, pending delivery reconciliation and replay with existing OMEGA fencing |
 | DRC-13 | Aggregate authenticated process-local telemetry; OBSERVATORY service absent |
 | DRC-14 | Actual multi-process integration test |
 | DRC-15 | Existing PG16/17 CI gates; cross-repository runtime remains unverified |
