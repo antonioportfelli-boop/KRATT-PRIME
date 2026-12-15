@@ -1,0 +1,119 @@
+{
+  "version": "sovereign-crf/v1",
+  "tenant": "3xtrinity",
+  "releaseId": "p07-source-candidate",
+  "revision": 1,
+  "components": [
+    {
+      "id": "goliath-os",
+      "candidates": [
+        {
+          "repository": "gitlab.com/3xtrinity/goliath-os",
+          "sha": "e7d281574a5b5e649bc58c2009a8b784b4cbcf59",
+          "modulePath": "."
+        },
+        {
+          "repository": "gitlab.com/ARHIDEKT/goliath-os",
+          "sha": "e7d281574a5b5e649bc58c2009a8b784b4cbcf59",
+          "modulePath": "."
+        }
+      ],
+      "selected": null
+    },
+    {
+      "id": "cerberus",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "toepaera",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "kratt-prime",
+      "candidates": [
+        {
+          "repository": "github.com/antonioportfelli-boop/KRATT-PRIME",
+          "sha": "c70c0d885f9cf94b11b227d5e96fbe510bf815fd",
+          "modulePath": "packages/kratt-core"
+        }
+      ],
+      "selected": null
+    },
+    {
+      "id": "omega",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "jackbot",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "prometheus",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "genesis",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "rastik",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "pandora",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "frame-9",
+      "candidates": [
+        {
+          "repository": "github.com/antonioportfelli-boop/FRAME.9",
+          "sha": "18eab40a83c72b8977ce896ce8d72a29226aeb50",
+          "modulePath": "."
+        }
+      ],
+      "selected": null
+    },
+    {
+      "id": "steel",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "aura",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "ether-net9",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "koljat",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "observatory",
+      "candidates": [],
+      "selected": null
+    },
+    {
+      "id": "nexus-omnilink",
+      "candidates": [],
+      "selected": null
+    }
+  ],
+  "defaultPolicy": "DENY",
+  "autoMerge": false,
+  "liveFinancialOperations": false
+}
