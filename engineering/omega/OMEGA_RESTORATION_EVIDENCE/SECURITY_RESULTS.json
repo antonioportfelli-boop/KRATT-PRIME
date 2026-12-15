@@ -1,0 +1,10 @@
+{
+  "mainBranchProtectedFlag": false,
+  "ruleset": {
+    "id": 27078112,
+    "enforcement": "disabled"
+  },
+  "branchProtectionDetails": "BLOCKED: GET returned 403",
+  "securityClaim": "Draft only; do not treat report-only npm audit or workflow success as mandatory remediation. No paid providers, live Telegram, or production activation.",
+  "externalAuthority": "NOT_CONNECTED"
+}

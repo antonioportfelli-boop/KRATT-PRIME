@@ -1,0 +1,180 @@
+{
+  "sources": {
+    "packages/kratt-core/src/postgres-omega-lease.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "46d6e47d52ec18d667f735a9438805cddf7a9abe",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "46d6e47d52ec18d667f735a9438805cddf7a9abe"
+    },
+    "packages/kratt-core/src/canonical-request.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "f8c6c99b18253b2b37e93ca80fbd372d851ed786",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "f8c6c99b18253b2b37e93ca80fbd372d851ed786"
+    },
+    "packages/kratt-core/src/postgres-omega-journal.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "dc56cc55e229f3e1983dd36b0c2750dedb1ba875",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "dc56cc55e229f3e1983dd36b0c2750dedb1ba875",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "7df1d8bb7b3f5022428efbaa1d208a6696c568ac"
+    },
+    "packages/kratt-core/test/omega-journal-archive.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "9d2fab0d2952eab00b047196a097615341761dbe",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "9d2fab0d2952eab00b047196a097615341761dbe"
+    },
+    "packages/kratt-orchestrator/src/omega/phase2-authority.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "894dbb95b29a76007b028d2fabdcf8e6c1dad4ea",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "894dbb95b29a76007b028d2fabdcf8e6c1dad4ea"
+    },
+    "packages/kratt-core/migrations/0005_omega_postgres_journal.sql": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "728490d6b4e5b2d36ca4bd838f74f3d8929a97a8",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "728490d6b4e5b2d36ca4bd838f74f3d8929a97a8",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "728490d6b4e5b2d36ca4bd838f74f3d8929a97a8"
+    },
+    "packages/kratt-core/migrations/0006_omega_execution_lease.sql": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "df57bbba78008f0662dac79aac90b55b966e91e3",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "df57bbba78008f0662dac79aac90b55b966e91e3"
+    },
+    "packages/kratt-orchestrator/src/omega/phase2-runtime.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "3328d3cfe9c654a04526d0f1bcb7eb4c7bb9facc",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "3328d3cfe9c654a04526d0f1bcb7eb4c7bb9facc"
+    },
+    "packages/kratt-orchestrator/src/omega/phase2-postgres.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "4c2b703fb396551241db70654637846a56ce1d67",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "4c2b703fb396551241db70654637846a56ce1d67",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "4f91db3c7d40a9b036a7d33944b02db888c9eae1"
+    },
+    "packages/kratt-core/src/omega-journal-archive.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "50ca11379ea181316c7b096c83961c37b52fa25a",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "50ca11379ea181316c7b096c83961c37b52fa25a"
+    },
+    "packages/kratt-orchestrator/src/omega/phase2-capabilities.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "9617d89ce2e0a0a058362d7ef0d8c0ac1b0f4ed4",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "9617d89ce2e0a0a058362d7ef0d8c0ac1b0f4ed4",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "aee3115a3fac56ed31123b270606a758e1535923"
+    },
+    "packages/kratt-core/test/canonical-request.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "a07c094a25ae4dc395266205219aaa582305fed6",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "a07c094a25ae4dc395266205219aaa582305fed6"
+    },
+    "packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "5f7eea37d024a36c2ed4a62cde84f37853deb758",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "02adf3acf00dad1e6ef91df4d27027331df45b89"
+    },
+    "packages/kratt-orchestrator/test/omega-phase2-registry-extension.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "e7607d37715c4f0a7e44a212d874c20abb70bd36",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "e7607d37715c4f0a7e44a212d874c20abb70bd36",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "e7607d37715c4f0a7e44a212d874c20abb70bd36"
+    },
+    "packages/kratt-orchestrator/test/omega-phase3-attestation.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "512422dd4f951ffb65be75328af36bc639f1aa78",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "be5d3aad244393d18c9b95e27a896b1942abbcd1"
+    },
+    "packages/kratt-orchestrator/src/omega/phase3-attestation.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "285ebe348ebeb61e11426d764a588f15a8859466",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "8dee890141741cdc37684d00ea351e622410d3b6"
+    },
+    "packages/kratt-orchestrator/test/omega-phase2-capabilities.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "725ab0c01f0aa997da49d03613bcd947e4c7fd81",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "725ab0c01f0aa997da49d03613bcd947e4c7fd81",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "725ab0c01f0aa997da49d03613bcd947e4c7fd81"
+    },
+    "packages/kratt-orchestrator/src/continuum/execution-receipt.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "e314ddfa56e861179a3469d260a0be9188708bb7",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "e314ddfa56e861179a3469d260a0be9188708bb7"
+    },
+    "packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "8da2d728fb73d567004214c1111393199cf4b368",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "9d26d38ba90d01baa2667f3066cd7f9436219680",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "69908bb960abcb55da8151d1cab4184952987ae7"
+    },
+    "scripts/omega-governed.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "84db7806ad7fbe6e7d77d0916310b3043cac73cd",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "84db7806ad7fbe6e7d77d0916310b3043cac73cd"
+    },
+    "packages/kratt-orchestrator/test/omega-phase3-typed-dag.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "017d5715a28cfc2b2b5d8ee24263cd5b80ff9648",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "017d5715a28cfc2b2b5d8ee24263cd5b80ff9648"
+    },
+    "packages/kratt-orchestrator/src/host/governed-provider-gateway.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "49d7a2799eb674d1126cc4c97d63264bf037dce7",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "6b5f49bbe9a31e618471b7872e77f3bd20d252ca"
+    },
+    "scripts/omega-verify-evidence.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "356bc57409e66e058f4419de4b06953b759ee464",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "356bc57409e66e058f4419de4b06953b759ee464"
+    },
+    "packages/kratt-orchestrator/test/omega-phase2-runtime.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "9f2ccf09bcddebe280bf80aa2f6dfe0be7d88cd6",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "5e8db7b90a56feef01b0f554e4bd14ad4daa0306"
+    },
+    "packages/kratt-orchestrator/test/openai-governed-inference.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "b77565b8cac683899515510e949346eeca8cc810",
+      "ab91c96b3ccd515fe1f0004b5b3613962cf48502": "8f1436126991485597b705901d79c795f9b9fb8c"
+    },
+    "packages/kratt-orchestrator/test/openai-responses-contract.test.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "1edad18b819b81b6f4a98a294ea9db2d7a67327d",
+      "ab91c96b3ccd515fe1f0004b5b3613962cf48502": "1edad18b819b81b6f4a98a294ea9db2d7a67327d"
+    },
+    "packages/kratt-orchestrator/src/adapters/openai-responses-contract.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "dae955ee5c96e4c297f9edfe0e99739b5bcab4c1",
+      "ab91c96b3ccd515fe1f0004b5b3613962cf48502": "dae955ee5c96e4c297f9edfe0e99739b5bcab4c1"
+    },
+    "packages/kratt-orchestrator/src/adapters/openai-governed-inference.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "0fc391c12734774e422c5b747a6b5f3ef0d15919",
+      "ab91c96b3ccd515fe1f0004b5b3613962cf48502": "481329cb7895a0bbd4663bd8fc853420a894c3fd"
+    },
+    "packages/kratt-orchestrator/src/adapters/provider-capability-registry.mjs": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "11c212e5028cf9560c7ee6eb9541e5fcb117a85f",
+      "ab91c96b3ccd515fe1f0004b5b3613962cf48502": "43572c861f8ce450a549f3385295fe4d57dc3756"
+    }
+  },
+  "tests": [
+    "ok 31 - ledger rejects unverified and revoked approvals",
+    "ok 67 - reject root, nested, array and revoked proxies before running any traps",
+    "ok 247 - streamed PostgreSQL archive verifies 512, 513, and 10,000 synthetic rows against a separate pin",
+    "ok 249 - archive accepts actual PrimeStore bytes without converting the hash format",
+    "ok 250 - verifier rejects wrong pins, truncated archives, and overlong streams",
+    "ok 251 - corruption is localized to the first affected row without validating a prefix as a complete archive",
+    "ok 252 - archive rejects duplicate fields, invalid chain predecessors and oversized input",
+    "ok 256 - invalid provider receipt is durably failed and emits dispatch.failed",
+    "ok 266 - outbox worker never emits completion telemetry without a committed durable receipt",
+    "ok 294 - snapshot and inbox receipt commit atomically with immutable event digest",
+    "ok 351 - rejects raw payload fields and requires a durable receipt before completion success",
+    "ok 408 - receipt must bind task, branch base, action and scope and pass independent verification",
+    "ok 409 - receipt claims are not accepted from the protocol flag alone",
+    "ok 410 - rejects impossible calendar timestamps in STEEL action receipts",
+    "ok 457 - W03 audio JACKBOT rejects future timestamp and uncertain write",
+    "ok 466 - WP14 detects modified receipt even if outer bundle is rehashed",
+    "ok 475 - real journal records rate, replays after restart and independently checks receipt",
+    "ok 476 - host principal namespaces receipt IDs",
+    "ok 518 - uncertain commit closes the in-memory view and recovers from the verified persisted journal",
+    "ok 580 - unverified delivery receipt is retryable and never advances the cursor",
+    "ok 614 - OMEGA receipts are immutable and bound to the exact request/result without authority",
+    "ok 644 - signed governed 84 ÷ 2 persists a single claim, settlement and JACKBOT event; replay returns that receipt",
+    "ok 647 - fresh authenticated audit reads PUBLISHED receipt after deadline without writing",
+    "ok 648 - fresh authenticated audit reads PENDING receipt after deadline without writing",
+    "ok 649 - default-off, fake ALLOW, untrusted claimant, task mutation, expired and revoked credentials do not initialize the account",
+    "ok 657 - expiry releases only unclaimed reservations, never a claim with uncertain execution",
+    "ok 668 - Phase II gateway exposes signed local submit/status/receipt and rejects external routes",
+    "ok 683 - local calculation binds digest, verifies persisted receipt and projects one JACKBOT event",
+    "ok 691 - strict CLI rejects duplicate escaped keys; read-only audit view matches actual durable receipt",
+    "ok 696 - real loopback signed transport archives independently verified evidence and reopens without execution",
+    "ok 698 - archive rejects tampered signed data, incorrect pins and corrupted journal",
+    "ok 700 - authorized one-attempt transport returns only verified receipt",
+    "ok 704 - lost reservation response is treated as uncertain and cannot trigger a second POST",
+    "ok 810 - WP04 gate denies unverified reader regardless of supplied positive receipt",
+    "ok 813 - WP05 receipt uses existing fabric and ledger contracts",
+    "ok 830 - source verifier denies missing receipt",
+    "ok 840 - merged PR evidence binds final HEAD, merge receipt and CI to the same observation",
+    "ok 6 - a stale owner cannot commit settlement or overwrite a new lease",
+    "ok 7 - receipt mismatch rolls back settlement, holds the reservation and retains provider trace",
+    "ok 15 - operator evidence for completed work can settle an uncertain attempt exactly once",
+    "ok 2 - an expired owner cannot append even before takeover; successor uses a higher fence",
+    "ok 4 - a fenced journal replays the same signed 84 ÷ 2 receipt after a new owner takes over",
+    "ok 5 - lease takeover holds an orphaned claim and cannot start a second claim or settlement",
+    "ok 8 - fenced PostgreSQL runtime attests durable 42 after takeover with an independent sandbox signer",
+    "ok 9 - converged Gateway v2 respects the PostgreSQL fence and signs durable evidence after takeover",
+    "ok 10 - all twelve advertised capabilities settle and replay through one signed fenced Gateway v2",
+    "ok 11 - fenced PostgreSQL loopback transport archives signed evidence after takeover"
+  ],
+  "testSubject": "26ed237985e86645037d48a9b6a6395d64d6f973",
+  "ciRunId": 49431339699,
+  "ciJobId": 152156977170,
+  "note": "SQL lease/archives/DAG receipts verified on guard head; no remote authority evidence."
+}

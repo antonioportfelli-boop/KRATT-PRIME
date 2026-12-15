@@ -295,3 +295,10 @@ test('appendBatch remains sequential and reports duplicates without claiming a t
   assert.equal(result.results.length, 2);
   assert.equal((await events.list()).total, 1);
 });
+
+test('event store rejects Proxy envelopes before persistence', async () => {
+  const store = memoryStore();
+  const events = createJackbotEventStore({ store });
+  await assert.rejects(events.append(new Proxy(event, {})), /JACKBOT_EVENT_SCHEMA_INVALID/);
+  assert.equal(store.entries.length, 0);
+});

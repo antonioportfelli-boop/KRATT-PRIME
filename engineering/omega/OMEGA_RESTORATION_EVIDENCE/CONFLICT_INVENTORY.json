@@ -1,0 +1,118 @@
+[
+  {
+    "pr": 36,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 397,
+      "mainBehind": 129,
+      "mergeBase": "ef3422809bbc54381a9ca3a15904727074ca0b16",
+      "status": "diverged"
+    },
+    "semanticFinding": "Main lacked the donor Observatory core/API; new opt-in path restores lifecycle and projection. Dedicated PostgreSQL schema and grants were not migrated or verified."
+  },
+  {
+    "pr": 38,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 397,
+      "mainBehind": 216,
+      "mergeBase": "ef3422809bbc54381a9ca3a15904727074ca0b16",
+      "status": "diverged"
+    },
+    "semanticFinding": "The #41 tree dropped #38 cursor pagination and prior-state validation; restored stronger #38 lifecycle/API plus the missing-first-cursor fix and a loopback check. No live Telegram."
+  },
+  {
+    "pr": 41,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 397,
+      "mainBehind": 161,
+      "mergeBase": "ef3422809bbc54381a9ca3a15904727074ca0b16",
+      "status": "diverged"
+    },
+    "semanticFinding": "Protected GET adapter recovered over #38 instead of reversing prior hardening. Validate the STEEL boundary and remaining host/schema gates separately. Candidate adds a bounded frozen snapshot before independent STEEL receipt verification; external verifier and PostgreSQL schema are still not connected."
+  },
+  {
+    "pr": 99,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 74,
+      "mainBehind": 2,
+      "mergeBase": "f7177fa0ccffa0da7dbb66ad8da9c2b4ccecc146",
+      "status": "diverged"
+    },
+    "semanticFinding": "Bounded input/output contract is byte-identical and modern runtime has stronger permanent uncertainty handling; the historical budget denial never opened credentials, but current main resolves credentials before reserveAndClaim (lines 101–117). No remote dispatch on denial, no secrets exposed. Keeping the newer order avoids claiming permanently on credential failure; full donor equivalence is not asserted."
+  },
+  {
+    "pr": 102,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 74,
+      "mainBehind": 1,
+      "mergeBase": "f7177fa0ccffa0da7dbb66ad8da9c2b4ccecc146",
+      "status": "diverged"
+    },
+    "semanticFinding": "Main carried pinning, serialization and replay integrity. #132 restores strict snapshot duplicate readback and Proxy boundary denial."
+  },
+  {
+    "pr": 103,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 74,
+      "mainBehind": 1,
+      "mergeBase": "f7177fa0ccffa0da7dbb66ad8da9c2b4ccecc146",
+      "status": "diverged"
+    },
+    "semanticFinding": "Merged #112 already carried the verifier. #133 adds current exact-pin inventory and cross-fork comparisons without changing the historical input to deterministic Evidence Continuum."
+  },
+  {
+    "pr": 104,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 74,
+      "mainBehind": 1,
+      "mergeBase": "f7177fa0ccffa0da7dbb66ad8da9c2b4ccecc146",
+      "status": "diverged"
+    },
+    "semanticFinding": "A failed or ambiguous finalization could be mistaken for provider dispatch failure. #132 separates phases and rejects malformed acknowledgement; permanent cross-lease fencing still requires work."
+  },
+  {
+    "pr": 106,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 74,
+      "mainBehind": 1,
+      "mergeBase": "f7177fa0ccffa0da7dbb66ad8da9c2b4ccecc146",
+      "status": "diverged"
+    },
+    "semanticFinding": "Main retained the stronger reconciliation. #132 selectively adds acknowledgement/readback checks without reintroducing the earlier journal."
+  },
+  {
+    "pr": 122,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 29,
+      "mainBehind": 5,
+      "mergeBase": "74201c7b0ad30a39e8ae4aa20b823bea21353fbd",
+      "status": "diverged"
+    },
+    "semanticFinding": "Merged #124 carried the core. Current main preserves exact 0005/0006, lease, typed DAG and archive blobs; later source adds stronger independent local verification and tests."
+  },
+  {
+    "pr": 123,
+    "mergeable": false,
+    "lineage": {
+      "mainAhead": 29,
+      "mainBehind": 2,
+      "mergeBase": "74201c7b0ad30a39e8ae4aa20b823bea21353fbd",
+      "status": "diverged"
+    },
+    "semanticFinding": "Merged #124 carried signed Gateway v2 and continuum projection. A later fenced Gateway exercised all twelve advertised capabilities, replay and detached attestations; v1 remains covered."
+  },
+  {
+    "pr": 75,
+    "mergeable": true,
+    "lineage": null,
+    "semanticFinding": "Dependabot rebased independently. Node 22.23.5/npm 10.9.9 EUSAGE missing lru-cache@11.6.0; downstream gates skipped. Vercel preview migration exposure not ruled out, and isolated executor unavailable."
+  }
+]

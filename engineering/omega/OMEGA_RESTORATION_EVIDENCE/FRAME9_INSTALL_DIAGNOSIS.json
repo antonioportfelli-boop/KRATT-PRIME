@@ -1,0 +1,42 @@
+{
+  "pr": 75,
+  "observedHead": "a14cbc82529e94b510216c38a5aeaf39be8803c6",
+  "synthetic": "fc6843ea759ea4fc391ef7171f77895502abb11c",
+  "install": "FAILED",
+  "node": "22.23.5",
+  "npm": "10.9.9",
+  "error": "EUSAGE: Missing: lru-cache@11.6.0 from lock file",
+  "historical": [
+    {
+      "runId": 49211396343,
+      "jobId": 151391710134
+    },
+    {
+      "runId": 49211396275,
+      "jobId": 151391709118
+    }
+  ],
+  "current": [
+    {
+      "runId": 49430987186,
+      "jobId": 152155762123
+    },
+    {
+      "runId": 49430987556,
+      "jobIds": [
+        152155762440,
+        152155762364
+      ]
+    }
+  ],
+  "secretScan": {
+    "status": "PASS",
+    "jobIds": [
+      152155761553,
+      152155761970
+    ]
+  },
+  "downstream": "NOT_RUN",
+  "previewGuard": "BLOCKED: buildCommand invokes build:deploy (includes db:migrate); external Vercel linkage unverified",
+  "next": "Regenerate on an isolated executor with npm 10.9.9, verify clean npm ci and all downstream gates; never manually edit the lockfile or update Dependabot branch."
+}

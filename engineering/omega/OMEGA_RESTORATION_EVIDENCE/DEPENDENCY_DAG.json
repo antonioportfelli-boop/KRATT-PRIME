@@ -1,0 +1,64 @@
+{
+  "observatory": [
+    "main -> #36",
+    "#36 -> #38",
+    "#38 -> #41"
+  ],
+  "candidateParents": [
+    {
+      "pr": 131,
+      "head": "26ed237985e86645037d48a9b6a6395d64d6f973",
+      "tree": "6d5bea06391fff2e38cc586f7a2de0f4994cff2f"
+    },
+    {
+      "pr": 132,
+      "head": "b931b50e2289502e93b64471756c66ee080622ea",
+      "tree": "20da2064eb373f7dd7b1c2b839c050d7e8fc760d"
+    },
+    {
+      "pr": 133,
+      "head": "f749a7b086425172717e908811f1ca8c9ba41064",
+      "tree": "dc159846b3e90dee8ae839a327a4a6f70db5cfd0"
+    },
+    {
+      "pr": 134,
+      "head": "19796226a740a595809d2bd3ec5798e8dbe2ed2e",
+      "tree": "3c0a5db6632797eb8b796b5e459619798dadcd98"
+    }
+  ],
+  "writeSet": [
+    "docs/architecture/SOURCE-OF-TRUTH-MAP.md",
+    "docs/RESTORATION-RUNTIME-OBSERVATORY.md",
+    "packages/kratt-core/src/observed-operation.mjs",
+    "packages/kratt-core/src/outbox-worker.mjs",
+    "packages/kratt-core/src/postgres-runtime-observatory-store.mjs",
+    "packages/kratt-core/src/runtime-observatory.mjs",
+    "packages/kratt-core/src/stack-integrity.mjs",
+    "packages/kratt-core/src/steel-factory-protocol-adapter.mjs",
+    "packages/kratt-core/test/observed-operation.test.mjs",
+    "packages/kratt-core/test/outbox-worker.test.mjs",
+    "packages/kratt-core/test/postgres-runtime-observatory-store.test.mjs",
+    "packages/kratt-core/test/runtime-observatory.test.mjs",
+    "packages/kratt-core/test/stack-integrity.test.mjs",
+    "packages/kratt-core/test/steel-factory-protocol-adapter.test.mjs",
+    "packages/kratt-core/test/wave8-staging-server.test.mjs",
+    "packages/kratt-orchestrator/src/jackbot-event-store.mjs",
+    "packages/kratt-orchestrator/src/jackbot-runtime.mjs",
+    "packages/kratt-orchestrator/src/observed-telegram-ingestion.mjs",
+    "packages/kratt-orchestrator/src/runtime-observatory-api.mjs",
+    "packages/kratt-orchestrator/src/runtime-observatory-http-adapter.mjs",
+    "packages/kratt-orchestrator/src/source-inventory-verifier.mjs",
+    "packages/kratt-orchestrator/src/wave8-server.mjs",
+    "packages/kratt-orchestrator/test/jackbot-event-store.test.mjs",
+    "packages/kratt-orchestrator/test/jackbot-runtime.test.mjs",
+    "packages/kratt-orchestrator/test/observed-telegram-ingestion.test.mjs",
+    "packages/kratt-orchestrator/test/runtime-observatory-http-adapter.test.mjs",
+    "packages/kratt-orchestrator/test/runtime-observatory-recovery.test.mjs",
+    "packages/kratt-orchestrator/test/source-inventory-verifier.test.mjs",
+    "reports/source-of-truth-inventory-restoration.json",
+    "scripts/stack-integrity.mjs",
+    "scripts/verify-source-inventory.mjs"
+  ],
+  "overlap": [],
+  "externalDispatch": "NOT_CONNECTED"
+}

@@ -1,0 +1,41 @@
+{
+  "identity": "antonioportfelli-boop",
+  "accountId": 301587961,
+  "krattRepoId": 1440426380,
+  "frameRepoId": 1408364881,
+  "kratt": {
+    "sha": "cc72f6bb15b344742be95cc38c0b90ea561294d7",
+    "tree": "bda3b162b72b6519ecdf80326a8772fae63d21c5",
+    "parents": [
+      "734acbe543be5a7c0792915b0b2c0089b1cd7caf"
+    ]
+  },
+  "frame": {
+    "sha": "18eab40a83c72b8977ce896ce8d72a29226aeb50",
+    "tree": "0d50dc332319cc97950f3ad35df4788bb78b9267",
+    "parents": [
+      "4fca91b73abdebf0c882266cd4877df4563b471c"
+    ]
+  },
+  "forge": {
+    "sha": "2223e726507076a517fe1aadeb3beb12df262ae6",
+    "tree": "6c57d305ce0898673d19b7f0831d71e20d33449f",
+    "parents": [
+      "6f23fa67481d656b075f088a512d0cecf42681ed"
+    ]
+  },
+  "omega124": {
+    "sha": "3ee939d02b5f588d06d07ea4590699f286a50da8",
+    "tree": "f6497d375fdef9f93f76eed2f1d5f95b6c9845c5",
+    "parents": [
+      "f18e87a80aabc75e084e27da7bbdcbbcd9dfde48"
+    ]
+  },
+  "krattBaseline": {
+    "runId": 49429846757,
+    "jobId": 152151806195,
+    "tests": 844,
+    "fail": 0,
+    "skipped": 0
+  }
+}

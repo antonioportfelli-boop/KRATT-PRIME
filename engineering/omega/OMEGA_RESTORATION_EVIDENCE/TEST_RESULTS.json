@@ -1,0 +1,70 @@
+{
+  "baseline": 844,
+  "lanes": {
+    "131": {
+      "jobId": 152156977170,
+      "repositoryTests": 849,
+      "postgresChecks": 44,
+      "build": "PASS"
+    },
+    "132": {
+      "jobId": 152157395101,
+      "repositoryTests": 848,
+      "postgresChecks": 44,
+      "build": "PASS"
+    },
+    "133": {
+      "jobId": 152157838849,
+      "runId": 49431589503,
+      "head": "f749a7b086425172717e908811f1ca8c9ba41064",
+      "counts": [
+        849,
+        19,
+        8,
+        11,
+        5,
+        1
+      ],
+      "checkedOut": [
+        "[command]/usr/bin/git checkout --progress --force f749a7b086425172717e908811f1ca8c9ba41064",
+        "[command]/usr/bin/git log -1 --format=%H"
+      ],
+      "fail": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "skip": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "134": {
+      "jobId": 152158338400,
+      "runId": 49431728905,
+      "head": "19796226a740a595809d2bd3ec5798e8dbe2ed2e",
+      "counts": [
+        880
+      ],
+      "checkedOut": [
+        "[command]/usr/bin/git checkout --progress --force refs/remotes/pull/134/merge",
+        "[command]/usr/bin/git log -1 --format=%H"
+      ],
+      "fail": [
+        0
+      ],
+      "skip": [
+        0
+      ]
+    }
+  },
+  "benchmark": "Isolated loopback and PostgreSQL, not production performance.",
+  "integration": "NOT_RUN at this evidence snapshot. See the integration draft exact-head CI after commit."
+}
