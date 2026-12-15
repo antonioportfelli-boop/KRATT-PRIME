@@ -32,6 +32,7 @@ test('FTC P0.7.2 commits only source-bound receipt and OMEGA journal evidence',{
       component.candidates[0].sha=f.pins[role];
       component.selected={...component.candidates[0]};
     }
+    const verifierIdentity={...f.verifierIdentity,isRevoked:()=>false};
     const hostSnapshot=()=>({
       tenant,minimumRevision:1,rootSourceSha:f.pins.ARHIDEKT,now:f.now,trust:f.trust,
       gebHost:activeGebHost,verifierIdentity
@@ -50,7 +51,6 @@ test('FTC P0.7.2 commits only source-bound receipt and OMEGA journal evidence',{
 
     const request=f.request('ftc-task-1',{challenge:challenge.nonce});
     activeGebHost=request.host;
-    const verifierIdentity={...f.verifierIdentity,isRevoked:()=>false};
     const omega=createOmegaPhase3Runtime({
       store:journal,authority:f.authority,accountId:f.accountId,capacityUnits:1,
       sourceCommit:f.sourceCommit,now:()=>f.now,enabled:true,attestation:f.attestation
