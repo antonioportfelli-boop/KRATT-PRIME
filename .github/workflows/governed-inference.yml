@@ -58,4 +58,14 @@ jobs:
           grep -Fx '# fail 0' "$RUNNER_TEMP/geb-postgres.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/geb-postgres.log"
           grep -F 'GEB_POSTGRES_RESTART_CONFIRMED' "$RUNNER_TEMP/geb-postgres.log"
+      - name: DRC independent role processes and mutual TLS gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          openssl version
+          node --test packages/kratt-orchestrator/test/integration/sovereign-drc-postgres.test.mjs | tee "$RUNNER_TEMP/drc.log"
+          grep -Fx '# tests 1' "$RUNNER_TEMP/drc.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/drc.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/drc.log"
+          grep -F 'DRC_MULTIPROCESS_CONFIRMED' "$RUNNER_TEMP/drc.log"
       - run: npm run build
