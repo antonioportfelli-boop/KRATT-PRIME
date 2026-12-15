@@ -1,0 +1,52 @@
+name: Sovereign governed execution sandbox
+on:
+  pull_request:
+    paths:
+      - 'packages/kratt-orchestrator/src/omega/**'
+      - 'packages/kratt-orchestrator/test/**'
+      - 'packages/kratt-core/src/**'
+      - 'packages/kratt-core/migrations/**'
+      - '.github/workflows/sovereign-geb.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: kratt_inference_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d kratt_inference_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://postgres:disposable-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/kratt_inference_test
+      GEB_CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Admission and adversarial tests
+        run: node --test packages/kratt-orchestrator/test/sovereign-geb.test.mjs
+      - name: Actual isolated PostgreSQL and restart verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GEB_CI_POSTGRES_CONTAINER"
+          node --test packages/kratt-orchestrator/test/integration/sovereign-geb-postgres.test.mjs | tee "$RUNNER_TEMP/geb-postgres.log"
+          grep -Eq '^# fail 0$' "$RUNNER_TEMP/geb-postgres.log"
+          grep -Eq '^# skipped 0$' "$RUNNER_TEMP/geb-postgres.log"
+          grep -F 'GEB_POSTGRES_RESTART_CONFIRMED' "$RUNNER_TEMP/geb-postgres.log"
