@@ -64,3 +64,14 @@ jobs:
           grep -Fx '# fail 0' "$RUNNER_TEMP/drc.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/drc.log"
           grep -F 'DRC_MULTIPROCESS_CONFIRMED' "$RUNNER_TEMP/drc.log"
+      - name: CRF persistent challenge and release equivocation gate
+        env:
+          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://postgres:disposable-ci-only@127.0.0.1:5432/kratt_inference_test
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test packages/kratt-orchestrator/test/integration/sovereign-crf-postgres.test.mjs | tee "$RUNNER_TEMP/crf.log"
+          grep -Fx '# tests 1' "$RUNNER_TEMP/crf.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/crf.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/crf.log"
+          grep -F 'CRF_DURABLE_PROOF_CONFIRMED' "$RUNNER_TEMP/crf.log"
