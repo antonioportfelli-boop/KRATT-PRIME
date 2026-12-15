@@ -47,6 +47,26 @@ jobs:
           test "$(git hash-object package-lock.json)" = e112af117e6c67acd59324e132c885f387b3708f
           test "$(sha256sum "$RUNNER_TEMP/frame9-lock.diff" | cut -d' ' -f1)" = b54e89900910712c0ac40afe44bbce42f9d1fb7f658daf1bdd92bb0b4960f212
           printf 'FRAME9_RUNNER %s %s\n' "$(uname -m)" "$(getconf GNU_LIBC_VERSION)"
+          test "$(git hash-object scripts/rdap-fetch.test.mjs)" = fa68831dc3f8d213c5da7be1461ac54fb5a3d10a
+          cat > "$RUNNER_TEMP/frame9-rdap.patch" <<'FRAME9_RDAP_PATCH'
+          diff --git a/scripts/rdap-fetch.test.mjs b/scripts/rdap-fetch.test.mjs
+          index fa68831..1470323 100644
+          --- a/scripts/rdap-fetch.test.mjs
+          +++ b/scripts/rdap-fetch.test.mjs
+          @@ -5,8 +5,6 @@
+           import assert from "node:assert/strict";
+           import { RDAP_USER_AGENT, RDAP_TIMEOUT_MS, fetchRdap } from "../src/lib/rdap-fetch.ts";
+           
+          -function stub() {
+          -  const calls = [];
+           /** Create a successful fetch stub and a log of the requests it receives. */
+           function stub() {
+             const calls = [];
+          FRAME9_RDAP_PATCH
+          git apply --check "$RUNNER_TEMP/frame9-rdap.patch"
+          git apply "$RUNNER_TEMP/frame9-rdap.patch"
+          test "$(git hash-object scripts/rdap-fetch.test.mjs)" = 14703237d1b72865a582d7dd0d618506e7031c17
+          printf 'FRAME9_RDAP_RESULT %s %s\n' "$(git hash-object scripts/rdap-fetch.test.mjs)" "$(sha256sum "$RUNNER_TEMP/frame9-rdap.patch" | cut -d' ' -f1)"
           export DATABASE_URL=
           export NITRO_PRESET=vercel
           failed=0
