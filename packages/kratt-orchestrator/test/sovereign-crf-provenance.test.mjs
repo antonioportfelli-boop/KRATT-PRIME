@@ -44,10 +44,10 @@ test('CRF actual Git checkout verifies bytes, not index or remote label alone',t
  unlinkSync(join(root,'.git','objects','info','alternates'));
  // A hard-linked tracked file can change through an external path after inspection.
  const outside=join(root+'-hardlink-source');
- writeFileSync(outside,'export const value=42;\\n');
+ writeFileSync(outside,'export const value=42;\n');
  unlinkSync(file);linkSync(outside,file);
  assert.equal(inspect().status,'BLOCKED');
- unlinkSync(file);writeFileSync(file,'export const value=42;\\n');unlinkSync(outside);
+ unlinkSync(file);writeFileSync(file,'export const value=42;\n');unlinkSync(outside);
  assert.equal(inspect().status,'LOCAL_CHECKOUT_MATCH');
  console.log('FTC_IMMUTABLE_CHECKOUT_HARDENING_CONFIRMED');
 });
