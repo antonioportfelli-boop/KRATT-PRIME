@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { types } from 'node:util';
 
 const STORE_KEY = 'jackbot-event-v1';
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,191}$/;
@@ -12,7 +13,7 @@ const EVENT_KEYS = Object.freeze([
 ]);
 
 function record(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (!value || typeof value !== 'object' || types.isProxy(value) || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
