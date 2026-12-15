@@ -62,5 +62,5 @@ export function gebFixture(){
   const wire=(changes={})=>canonical('geb-wire',{hello,candidate,credential,...changes}).toString();
   return {host,hello,candidate,packet,prepared,credential,wire};
  }
- return {request,authority,attestation,verifierIdentity,accountId,sourceCommit,now};
+ return {request,authority,attestation,verifierIdentity,accountId,sourceCommit,now,tenant,pins,trust,signed};
 }
