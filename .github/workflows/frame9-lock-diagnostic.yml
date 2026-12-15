@@ -1,0 +1,42 @@
+name: FRAME.9 npm lock diagnostic (read-only)
+on:
+  push:
+    branches:
+      - work/recovery/frame9-lock-diagnostic
+    paths:
+      - .github/workflows/frame9-lock-diagnostic.yml
+permissions: {}
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22.23.5
+      - name: Generate exact public upstream lock and verify clean install
+        shell: bash
+        env:
+          PIN: a14cbc82529e94b510216c38a5aeaf39be8803c6
+          TREE: d93849d657199133a3d947c71802b35c4f9d9351
+          INPUT_LOCK: 0d6f6088a956dbbee47f4c6739b613a7efff78aa
+          npm_config_registry: https://registry.npmjs.org/
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = v22.23.5
+          test "$(npm --version)" = 10.9.9
+          git -C "$RUNNER_TEMP" init frame9
+          cd "$RUNNER_TEMP/frame9"
+          git fetch --no-tags --depth=1 https://github.com/antonioportfelli-boop/FRAME.9.git "$PIN"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$PIN"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          test "$(git hash-object package-lock.json)" = "$INPUT_LOCK"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          test "$(git diff --name-only)" = package-lock.json
+          git diff --check
+          git diff --no-ext-diff -- package-lock.json > "$RUNNER_TEMP/frame9-lock.diff"
+          test "$(wc -c < "$RUNNER_TEMP/frame9-lock.diff")" -le 45000
+          npm ci --ignore-scripts --no-audit --no-fund
+          printf 'FRAME9_LOCK_RESULT %s %s\n' "$(git hash-object package-lock.json)" "$(sha256sum "$RUNNER_TEMP/frame9-lock.diff" | cut -d' ' -f1)"
+          base64 -w 72 "$RUNNER_TEMP/frame9-lock.diff" | sed 's/^/FRAME9_LOCK_DATA /'
