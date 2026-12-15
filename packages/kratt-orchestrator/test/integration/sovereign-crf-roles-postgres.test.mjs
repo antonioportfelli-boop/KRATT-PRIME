@@ -53,7 +53,7 @@ test('FTC-18 enforces tenant-scoped CRF writer, verifier and observatory databas
       await insertEvidence(owner,tenantB,nonceB,'task-b');
 
       for(let i=0;i<roles.length;i++) {
-        await admin.query('CREATE ROLE '+roles[i]+' LOGIN PASSWORD \' '+passwords[i]+'\'');
+        await admin.query('CREATE ROLE '+roles[i]+' LOGIN PASSWORD \''+passwords[i]+'\'');
         createdRoles.push(roles[i]);
         const access=['proof_writer','verifier','observatory'][i];
         await owner.query('SELECT crf_bind_evidence_login($1::regrole,$2,$3)',[roles[i],'tenant-ftc-a',access]);
