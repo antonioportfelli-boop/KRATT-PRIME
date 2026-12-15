@@ -39,6 +39,15 @@ jobs:
       - run: npm ci
       - name: Admission and adversarial tests
         run: node --test packages/kratt-orchestrator/test/sovereign-geb.test.mjs
+      - name: FTC-04 immutable checkout hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test packages/kratt-orchestrator/test/sovereign-crf-provenance.test.mjs | tee "$RUNNER_TEMP/crf-checkout.log"
+          grep -Fx '# tests 2' "$RUNNER_TEMP/crf-checkout.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/crf-checkout.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/crf-checkout.log"
+          grep -F 'FTC_IMMUTABLE_CHECKOUT_HARDENING_CONFIRMED' "$RUNNER_TEMP/crf-checkout.log"
       - name: FTC provider-native source identity v2 contract
         shell: bash
         run: |

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve, join, relative, sep } from 'node:path';
 import { devNull } from 'node:os';
 import { exact, isSha, digest } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
@@ -21,7 +21,15 @@ export function inspectCrfCheckout(checkout,pin){
     pin.repository.length<=256&&repoPattern.test(pin.repository)&&!pin.repository.split('/').some(x=>x==='.'||x==='..')&&
     isSha(pin.sha)&&(pin.modulePath==='.'||safePath(pin.modulePath)));
   const root=realpathSync(checkout);
-  requireValue(root===resolve(checkout)&&lstatSync(join(root,'.git')).isDirectory());
+  const gitDir=join(root,'.git');
+  requireValue(root===resolve(checkout)&&lstatSync(gitDir).isDirectory());
+  // Reject git metadata that can redirect object lookup or import external
+  // configuration; all object bytes must be self-contained in this checkout.
+  for(const metadata of ['commondir','objects/info/alternates','objects/info/http-alternates','shallow'])
+    requireValue(!existsSync(join(gitDir,metadata)));
+  const localConfig=readFileSync(join(gitDir,'config'),'utf8');
+  requireValue(!/^\s*\[\s*include(?:If)?\b/im.test(localConfig));
+  requireValue(!/^\s*(?:fsmonitor|hookspath|sshcommand|pager|attributesfile|excludesfile)\s*=/im.test(localConfig));
   const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('GIT_')));
   Object.assign(env,{GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:devNull,GIT_OPTIONAL_LOCKS:'0',GIT_NO_REPLACE_OBJECTS:'1'});
   const git=(...args)=>execFileSync('git',['-C',root,...args],{env,encoding:'utf8',timeout:5000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe']});
@@ -46,7 +54,7 @@ export function inspectCrfCheckout(checkout,pin){
     const s=lstatSync(full);
     if(s.isDirectory()){requireValue([...expected.keys()].some(k=>k.startsWith(path+'/')));walk(full);continue;}
     const e=expected.get(path);
-    requireValue(s.isFile()&&e&&!seen.has(path)&&s.size<=16*1024*1024&&(bytes+=s.size)<=64*1024*1024);
+    requireValue(s.isFile()&&s.nlink===1&&e&&!seen.has(path)&&s.size<=16*1024*1024&&(bytes+=s.size)<=64*1024*1024);
     const content=readFileSync(full);
     requireValue(content.length===s.size&&createHash('sha1').update('blob '+content.length+'\0').update(content).digest('hex')===e.sha);
     requireValue(process.platform==='win32'?e.mode==='100644':Boolean(s.mode&0o111)===(e.mode==='100755'));
