@@ -94,8 +94,8 @@ test('FTC-18 enforces tenant-scoped CRF writer, verifier and observatory databas
       console.log('FTC_ROLE_ISOLATION_CONFIRMED');
     } finally {
       for(const pool of pools) await pool.end();
-      for(const role of createdRoles) await admin.query('DROP ROLE IF EXISTS '+role);
       if(createdSchema) await admin.query('DROP SCHEMA '+schema+' CASCADE');
+      for(const role of createdRoles) await admin.query('DROP ROLE IF EXISTS '+role);
       await admin.end();
     }
   });
