@@ -1,0 +1,57 @@
+name: Sovereign LRC runtime sandbox
+on:
+  pull_request:
+    paths:
+      - 'packages/kratt-core/src/sovereign-lrc*.mjs'
+      - 'packages/kratt-core/src/sovereign-uip.mjs'
+      - 'packages/kratt-core/src/sovereign-cia-trust.mjs'
+      - 'packages/kratt-core/test/sovereign-lrc.test.mjs'
+      - 'packages/kratt-core/test/fixtures/lrc-peer.mjs'
+      - 'contracts/sovereign-uip/postgres/**'
+      - 'scripts/lrc-postgres-replay.mjs'
+      - '.github/workflows/sovereign-lrc.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Independent TLS peer and signed receipt
+        run: node --test packages/kratt-core/test/sovereign-lrc.test.mjs
+      - name: Start isolated PostgreSQL 17
+        run: |
+          docker run -d --name lrc-pg -p 127.0.0.1:54329:5432 -e POSTGRES_PASSWORD=lrc_ci_only -e POSTGRES_DB=lrc_sandbox postgres:17
+          for i in $(seq 1 60); do
+            if docker exec lrc-pg pg_isready -U postgres -d lrc_sandbox; then break; fi
+            sleep 1
+          done
+          docker exec lrc-pg pg_isready -U postgres -d lrc_sandbox
+          docker exec -i lrc-pg psql -v ON_ERROR_STOP=1 -U postgres -d lrc_sandbox < contracts/sovereign-uip/postgres/replay-v1.sql
+      - name: Concurrent atomic reservation
+        env:
+          LRC_TEST_DATABASE_URL: postgresql://postgres:lrc_ci_only@127.0.0.1:54329/lrc_sandbox
+        run: node scripts/lrc-postgres-replay.mjs before
+      - name: Restart real database container
+        run: |
+          docker restart lrc-pg
+          for i in $(seq 1 60); do
+            if docker exec lrc-pg pg_isready -U postgres -d lrc_sandbox; then break; fi
+            sleep 1
+          done
+          docker exec lrc-pg pg_isready -U postgres -d lrc_sandbox
+      - name: Fresh process verifies persistent replay refusal
+        env:
+          LRC_TEST_DATABASE_URL: postgresql://postgres:lrc_ci_only@127.0.0.1:54329/lrc_sandbox
+        run: node scripts/lrc-postgres-replay.mjs after
+      - name: Remove isolated database
+        if: always()
+        run: docker rm -f -v lrc-pg || true
