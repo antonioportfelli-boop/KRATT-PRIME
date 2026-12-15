@@ -23,7 +23,7 @@ test('FTC-18 enforces tenant-scoped CRF writer, verifier and observatory databas
       u.password=passwords[index];
       return new pg.Pool({connectionString:u.toString(),options:'-c search_path='+schema,max:1});
     };
-    const denied=async promise=>assert.rejects(promise,/permission denied|CRF_VERIFIED_EVIDENCE_TRUNCATE_DENIED|CRF_ROLE_BINDING_REFUSED/);
+    const denied=async promise=>assert.rejects(promise,/permission denied|row-level security policy|CRF_VERIFIED_EVIDENCE_TRUNCATE_DENIED|CRF_ROLE_BINDING_REFUSED/i);
     const insertEvidence=async(client,tenant,nonce,task)=>client.query(
       'INSERT INTO crf_verified_evidence (tenant,nonce,manifest_digest,observation_digest,receipt_digest,request_digest,evidence_digest,source_commit,account_id,task_id,settlement_digest,journal_id,journal_sequence,journal_entry_hash,trust_revision,verified_at,receipt,evidence) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1,$13,1,1000,$14::jsonb,$15::jsonb)',
       [tenant,nonce,digest,digest,digest,digest,digest,'d'.repeat(40),'sandbox-'+tenant,task,digest,'sandbox-'+tenant,hash,
