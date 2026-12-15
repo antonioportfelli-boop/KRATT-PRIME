@@ -5,6 +5,9 @@ import { loadWave8Config, createTelegramBotApiAdmin, createInMemoryTelegramRateL
 import { createPostgresCompetitiveIntelStore } from "../../kratt-core/src/postgres-competitive-snapshot-store.mjs";
 import { createTelegramCompetitiveIngestion } from "../../kratt-core/src/telegram-competitive-ingestion.mjs";
 import { createTelegramCompetitiveWebhookHandler } from "./telegram-competitive-webhook-handler.mjs";
+import { createObservedTelegramIngestion } from "./observed-telegram-ingestion.mjs";
+import { createRuntimeObservatoryApi } from "./runtime-observatory-api.mjs";
+import { createRuntimeObservatoryHttpAdapter } from "./runtime-observatory-http-adapter.mjs";
 
 function json(response,status,body){
  response.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store",
@@ -25,7 +28,8 @@ async function assertSchema(pool){
  if(missing.length)throw new Error("WAVE8_DATABASE_SCHEMA_MISSING:"+missing.join(","));
 }
 
-export async function createWave8StagingServer({env=process.env,PoolClass,fetchImpl=globalThis.fetch}={}){
+export async function createWave8StagingServer({env=process.env,PoolClass,fetchImpl=globalThis.fetch,
+ observatoryStore,resolveObservatoryPrincipal,authorizeObservatoryRead}={}){
  const config=loadWave8Config(env);
  const pool=await createPostgresPoolFromConfig(config,{PoolClass});
  let closed=false;
@@ -39,6 +43,11 @@ export async function createWave8StagingServer({env=process.env,PoolClass,fetchI
    allowedChannelIds:config.telegramAllowedChannelIds,parseSignal:engines.parseSignal,
    engine:engines.competitiveEngine,store,
   });
+  const observatoryHttp=observatoryStore===undefined?null:createRuntimeObservatoryHttpAdapter({
+   api:createRuntimeObservatoryApi({store:observatoryStore,authorizeRead:authorizeObservatoryRead}),
+   resolvePrincipal:resolveObservatoryPrincipal,
+  });
+  const observedIngestion=observatoryHttp?createObservedTelegramIngestion({ingestion,store:observatoryStore}):ingestion;
   const rateLimiter=createInMemoryTelegramRateLimiter({
    salt:config.telegramRateLimitSalt,limit:30,windowMs:60_000,
   });
@@ -47,7 +56,7 @@ export async function createWave8StagingServer({env=process.env,PoolClass,fetchI
   if(String(bot.id)!==config.telegramBotId)throw new Error("TELEGRAM_BOT_ID_MISMATCH");
   let webhookInfo=await telegram.getWebhookInfo();
   let dbReady=true,telegramReady=true;
-  const handler=createTelegramCompetitiveWebhookHandler({ingestion,allowRequest:rateLimiter,maxBodyBytes:64*1024});
+  const handler=createTelegramCompetitiveWebhookHandler({ingestion:observedIngestion,allowRequest:rateLimiter,maxBodyBytes:64*1024});
   const server=createServer(async(request,response)=>{
    const url=new URL(request.url??"/","http://localhost");
    if(request.method==="GET"&&url.pathname==="/health/live")
@@ -64,6 +73,12 @@ export async function createWave8StagingServer({env=process.env,PoolClass,fetchI
      checks:{postgres:dbReady,telegramApi:telegramReady,webhookConfigured:webhookReady,snapshotChain:chain.ok===true},
      webhook:{configuredUrl:config.webhookPublicUrl,activeUrl:webhookInfo.url||null},
      details:chain.ok===true?undefined:chain.reason??"CHECK_FAILED"});
+   }
+   if(observatoryHttp&&(url.pathname==="/observatory"||url.pathname.startsWith("/observatory/"))){
+    try{
+     const result=await observatoryHttp.handle({request});
+     return result?json(response,result.statusCode,result.body):json(response,404,{status:"NOT_FOUND"});
+    }catch{return json(response,503,{status:"UNAVAILABLE",reason:"OBSERVATORY_READ_FAILED"});}
    }
    if(request.method==="POST"&&url.pathname===config.webhookPath)
     return handler(request,response);
