@@ -12,7 +12,10 @@ const blocked=reason=>Object.freeze({status:"BLOCKED",reason,journalInclusionVer
  */
 export async function verifyCrfOmegaJournalInclusion({journalReader,receipt,evidence}={}) {
   try {
+    const readerKeys=journalReader && Reflect.ownKeys(journalReader);
     if(journalReader?.schema!=="omega-journal-reader/v1" ||
+       !Array.isArray(readerKeys) || readerKeys.length!==3 ||
+       !["schema","journalId","readAll"].every(key=>readerKeys.includes(key)) ||
        typeof journalReader.readAll!=="function" ||
        !ID.test(journalReader.journalId ?? "") ||
        receipt?.schema!=="3xt-omega-phase2-receipt/v1" ||
