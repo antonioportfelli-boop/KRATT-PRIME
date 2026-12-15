@@ -4,12 +4,15 @@ import { verifySourceInventory, createGitHubEvidenceReader } from '../packages/k
 
 // No network access unless the operator explicitly requests live verification.
 const args = process.argv.slice(2);
-if (args.length !== 1 || args[0] !== '--live') {
-  console.error('Usage: node scripts/verify-source-inventory.mjs --live');
+const historical = args.length === 1 && args[0] === '--live';
+const restoration = args.length === 2 && args[0] === '--live' && args[1] === '--restoration';
+if (!historical && !restoration) {
+  console.error('Usage: node scripts/verify-source-inventory.mjs --live [--restoration]');
   process.exitCode = 2;
 } else {
   try {
-    const inventory = JSON.parse(await readFile(new URL('../reports/source-of-truth-inventory.json', import.meta.url), 'utf8'));
+    const path = restoration ? '../reports/source-of-truth-inventory-restoration.json' : '../reports/source-of-truth-inventory.json';
+    const inventory = JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
     const reader = createGitHubEvidenceReader({ token: process.env.GITHUB_TOKEN || undefined });
     const receipt = await verifySourceInventory(inventory, reader);
     console.log(JSON.stringify(receipt, null, 2));

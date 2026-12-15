@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { verifySourceInventory, createGitHubEvidenceReader } from '../src/source-inventory-verifier.mjs';
 
-const original = JSON.parse(await readFile(new URL('../../../reports/source-of-truth-inventory.json', import.meta.url), 'utf8'));
+const original = JSON.parse(await readFile(new URL('../../../reports/source-of-truth-inventory-restoration.json', import.meta.url), 'utf8'));
 const hash = n => n.toString(16).padStart(40, '0');
 const workflows = { ci: 'CI', kratt_prime_ci: 'KRATT PRIME CI', hardening: 'KRATT hardening checks', governed_inference_durability: 'Governed inference durability' };
 
