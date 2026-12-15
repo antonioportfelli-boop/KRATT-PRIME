@@ -1,7 +1,7 @@
 -- FTC-18 CRF role separation. Provision LOGIN roles out of band; this
 -- migration only binds existing non-privileged LOGIN identities to one tenant.
 CREATE TABLE crf_evidence_access (
-  login_oid oid NOT NULL REFERENCES pg_catalog.pg_roles(oid),
+  login_oid oid NOT NULL,
   tenant text NOT NULL CHECK (tenant ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'),
   access_kind text NOT NULL CHECK (access_kind IN ('proof_writer','verifier','observatory')),
   PRIMARY KEY (login_oid,tenant),
