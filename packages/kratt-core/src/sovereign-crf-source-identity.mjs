@@ -4,9 +4,9 @@ import { validateFederationManifest, verifyFederationRelease } from './sovereign
 const VERSION='sovereign-crf-source-identity/v2';
 const ID=/^[1-9][0-9]{0,19}$/;
 const pathSafe=value=>typeof value==='string' && value.length<=256 &&
-  value!=='/' && !value.endsWith('/') &&
-  /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(value) &&
-  !value.split('/').some(part=>part==='.'||part==='..' );
+  (value==='.' || (value!=='/' && !value.endsWith('/') &&
+  /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(value))) &&
+  !value.split('/').some(part=>part==='..' || (part==='.' && value!=='.'));
 
 const fields=[
   'version','keyId','issuedAt','expiresAt','tenant','componentId','provider',
