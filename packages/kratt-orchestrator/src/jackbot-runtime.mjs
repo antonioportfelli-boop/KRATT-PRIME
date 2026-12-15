@@ -216,7 +216,8 @@ export function createJackbotRuntime({
   async function writeState(value) {
     const idempotencyKey = "jackbot-runtime-" + value.revision;
     const stored = await store.put({ idempotencyKey, key: STORE_KEY, value });
-    if (stored?.ok !== true || typeof stored.duplicate !== "boolean") {
+    if (stored?.ok !== true ||
+        (stored.duplicate !== undefined && typeof stored.duplicate !== "boolean")) {
       throw new Error("JACKBOT_RUNTIME_PERSIST_FAILED");
     }
     if (stored.duplicate) {
