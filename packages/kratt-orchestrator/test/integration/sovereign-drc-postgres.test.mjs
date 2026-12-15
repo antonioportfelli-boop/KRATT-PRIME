@@ -16,7 +16,7 @@ import { drcCall } from '../../src/omega/sovereign-drc-transport.mjs';
 import { createPostgresOmegaJournal } from '../../../kratt-core/src/postgres-omega-journal.mjs';
 
 const entry=fileURLToPath(new URL('../../src/omega/sovereign-drc-process.mjs',import.meta.url));
-const migrations=await Promise.all(['0005_omega_postgres_journal.sql','0006_omega_execution_lease.sql'].map(n=>readFile(new URL('../../../kratt-core/migrations/'+n,import.meta.url),'utf8')));
+const migrations=await Promise.all(['0005_omega_postgres_journal.sql','0006_omega_execution_lease.sql','0009_drc_transport.sql'].map(n=>readFile(new URL('../../../kratt-core/migrations/'+n,import.meta.url),'utf8')));
 const skip=process.env.KRATT_INFERENCE_TEST_DATABASE_URL?false:'disposable database required';
 const pem=(key,kind)=>key.export({format:'pem',type:kind});
 const keypair=()=>generateKeyPairSync('ed25519');
@@ -79,7 +79,7 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
    peers:[{role:role==='goliath-os'?'frame-9':'goliath-os',fingerprint:fingerprints[role==='goliath-os'?'frame-9':'goliath-os']}]};
   if(['goliath-os','cerberus','toepaera','pandora'].includes(role))c.signingKey=pem(keys[role].privateKey,'pkcs8');
   if(role==='cerberus')c.nativeGrantPrivate=pem(native.privateKey,'pkcs8');
-  if(['omega','jackbot'].includes(role)){c.databaseUrl=process.env.KRATT_INFERENCE_TEST_DATABASE_URL;c.schema=schema;}
+  if(['goliath-os','omega','jackbot'].includes(role)){c.databaseUrl=process.env.KRATT_INFERENCE_TEST_DATABASE_URL;c.schema=schema;}
   if(role==='omega'){c.evidenceIdentity={issuer:'drc-evidence',keyId:'drc-evidence-key',audience:'drc-review'};c.evidencePrivate=pem(evidenceKey.privateKey,'pkcs8');c.evidencePublic=pem(evidenceKey.publicKey,'spki');}
   if(role==='goliath-os')c.endpoints={...endpoints};
   return c;
@@ -115,22 +115,32 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  await assert.rejects(drcCall({ca},endpoints['goliath-os'],input));
  assert.equal((await frame({...input,budget:{...budget,units:2}})).status,'DENIED');
  assert.equal((await frame({...input,evidence:[{...evidence[0],metadata:{tampered:true}}]})).status,'DENIED');
- const first=await frame();
- assert.equal(first.status,'COMPLETED',JSON.stringify(first));
- assert.deepEqual(first.bundle.receipt.result,{rate:42});
- assert.equal(first.event.evidenceRef,first.bundle.evidence.contentDigest);
- assert.equal(first.financialOperationsAllowed,false);
- assert.equal(first.remoteDispatchAllowed,false);
- assert.ok(pids.size>=9);
+ // Drop the event reader before submission: computation commits but the
+ // delivery acknowledgement cannot complete. The gateway must not return a
+ // completed result; its signed receipt and delivery intent survive.
+ await stop('jackbot','SIGKILL');
+ await assert.rejects(frame(),/DRC_CHILD_EXIT/);
+ const pending=(await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows;
+ assert.equal(pending.length,1);assert.equal(pending[0].state,'SETTLED');assert.equal(pending[0].event_digest,null);
+ const firstBundle=pending[0].bundle;assert.deepEqual(firstBundle.receipt.result,{rate:42});
  const readJournal=()=>createPostgresOmegaJournal({pool,journalId:accountId}).readAll();
  const before=await readJournal();
  assert.deepEqual(before.map(r=>r.key),['omega2-account-v1','omega2-reserved-v1','omega2-claimed-v1','omega2-settled-v1','jackbot-event-v1']);
- // Actual abrupt process termination after commit, then fresh role processes.
- await stop('goliath-os','SIGKILL');await stop('omega','SIGKILL');await stop('jackbot','SIGKILL');
+ // Actual abrupt loss of the two other owners after settlement, then restart.
+ await stop('goliath-os','SIGKILL');await stop('omega','SIGKILL');
  await startRole('omega');await startRole('jackbot');await startRole('goliath-os');
  const replay=await frame();
- assert.equal(replay.status,'REPLAYED',JSON.stringify(replay));assert.deepEqual(replay.bundle,first.bundle);
+ assert.equal(replay.status,'REPLAYED',JSON.stringify(replay));assert.deepEqual(replay.bundle,firstBundle);
+ assert.equal(replay.event.evidenceRef,replay.bundle.evidence.contentDigest);
+ assert.equal(replay.financialOperationsAllowed,false);assert.equal(replay.remoteDispatchAllowed,false);
+ assert.ok(pids.size>=9);
  assert.deepEqual(await readJournal(),before);
+ const delivered=(await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows;
+ assert.equal(delivered.length,1);assert.equal(delivered[0].state,'DELIVERED');assert.match(delivered[0].event_digest,/^sha256:[a-f0-9]{64}$/);
+ assert.deepEqual(delivered[0].bundle,firstBundle);
+ const again=await frame();assert.equal(again.status,'REPLAYED');assert.deepEqual(again.bundle,firstBundle);
+ assert.deepEqual(await readJournal(),before);
+ assert.deepEqual((await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows,delivered);
  const tele=await drcCall(tls['frame-9'],endpoints['goliath-os'],{op:'telemetry'});
  assert.equal(tele.status,'OK');assert.ok(tele.counts.accepted>=1);
  // Rotated snapshot on OMEGA rejects the retired GOLIATH signing key.
@@ -143,5 +153,5 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  await stop('omega');
  await assert.rejects(child(oldOmega),/DRC_CHILD_EXIT/);
  assert.deepEqual(await readJournal(),before);
- console.log('DRC_MULTIPROCESS_CONFIRMED six services plus FRAME client; mTLS; process restart; one durable settlement/event; revision rollback denied');
+ console.log('DRC_MULTIPROCESS_CONFIRMED six services plus FRAME client; mTLS; process restart; one durable settlement/event; inbox/outbox delivery recovered; revision rollback denied');
 });
