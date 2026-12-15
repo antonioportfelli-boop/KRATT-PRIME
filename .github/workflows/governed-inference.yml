@@ -46,4 +46,16 @@ jobs:
       - run: node --test packages/kratt-orchestrator/test/integration/omega-system-benchmark.test.mjs
         env:
           OMEGA_BENCH_SAMPLES: "8"
+      - name: Sovereign GEB PostgreSQL integration and restart gate
+        env:
+          GEB_CI_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GEB_CI_POSTGRES_CONTAINER"
+          node --test packages/kratt-orchestrator/test/integration/sovereign-geb-postgres.test.mjs | tee "$RUNNER_TEMP/geb-postgres.log"
+          grep -Eq '^# tests 8 "$RUNNER_TEMP/geb-postgres.log"
+          grep -Eq '^# fail 0 "$RUNNER_TEMP/geb-postgres.log"
+          grep -Eq '^# skipped 0 "$RUNNER_TEMP/geb-postgres.log"
+          grep -F 'GEB_POSTGRES_RESTART_CONFIRMED' "$RUNNER_TEMP/geb-postgres.log"
       - run: npm run build
