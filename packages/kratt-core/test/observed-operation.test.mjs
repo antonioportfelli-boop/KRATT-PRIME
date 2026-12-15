@@ -42,14 +42,23 @@ test("failed and cancelled operations are recorded without serializing raw error
 test("an identical idempotent append is accepted as durable evidence",async()=>{
  const events=[];
  const runner=createObservedOperationRunner({store:{append:async event=>{events.push(event);return{ok:true,duplicate:true};}}});
- const result=await runner.run({...base,execute:async()=>42});
+ const result=await runner.run({...base,execute:async()=>42,outputRef:()=>"fixture:result"});
  assert.equal(result.status,"COMPLETED");
  assert.deepEqual(events.map(event=>event.status),["queued","running","succeeded"]);
 });
 test("an executed operation with an unrecordable terminal event is never reported as completed",async()=>{
  let calls=0;
  const runner=createObservedOperationRunner({store:{append:async()=>({ok:++calls<3})}});
- const result=await runner.run({...base,execute:async()=>42});
+ const result=await runner.run({...base,execute:async()=>42,outputRef:()=>"fixture:result"});
  assert.equal(result.status,"OUTCOME_UNRECORDED");
  assert.equal(result.executed,true);
+});
+
+test("missing successful output reference cannot complete an observed operation", async () => {
+ const events = [];
+ const runner = createObservedOperationRunner({store:{append:async event=>{events.push(event);return{ok:true};}}});
+ const result = await runner.run({...base, execute:async()=>42});
+ assert.equal(result.status, "OUTCOME_UNRECORDED");
+ assert.equal(result.executed, true);
+ assert.deepEqual(events.map(event=>event.status), ["queued", "running"]);
 });
