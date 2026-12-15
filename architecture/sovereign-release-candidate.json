@@ -1,0 +1,340 @@
+{
+  "schemaVersion": 1,
+  "authority": "ARHIDEKT",
+  "defaultPolicy": "DENY",
+  "autoMerge": false,
+  "liveFinancialOperations": false,
+  "notes": "Proposed hierarchy only. Empty dependencies are not evidence of independence. Observed sources are not canonical approvals. No runtime evidence or authority granted.",
+  "components": [
+    {
+      "id": "goliath-os",
+      "supervisor": "ARHIDEKT",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "cerberus",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "toepaera",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "kratt-prime",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": {
+        "repository": "github.com/antonioportfelli-boop/KRATT-PRIME",
+        "sha": "af2a26597f80fed6863e87c05a9a5adc57a05c3f"
+      },
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "omega",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "jackbot",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "prometheus",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "genesis",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "rastik",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "pandora",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "frame-9",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": {
+        "repository": "github.com/antonioportfelli-boop/FRAME.9",
+        "sha": "18eab40a83c72b8977ce896ce8d72a29226aeb50"
+      },
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "steel",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "aura",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "ether-net9",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "koljat",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "observatory",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": null,
+      "hardDependencies": [],
+      "runtimeBinding": null
+    },
+    {
+      "id": "nexus-omnilink",
+      "supervisor": "goliath-os",
+      "selfAuthorization": false,
+      "source": null,
+      "observedSource": {
+        "repository": "github.com/antonioportfelli-boop/KRATT-PRIME",
+        "sha": "5e58eb99169fb8a2ee499af3e320b15a653118af",
+        "scope": "recovery tooling only; not runtime"
+      },
+      "hardDependencies": [],
+      "runtimeBinding": null
+    }
+  ],
+  "links": [
+    {
+      "from": "frame-9",
+      "to": "goliath-os",
+      "evidence": null
+    },
+    {
+      "from": "frame-9",
+      "to": "kratt-prime",
+      "evidence": null
+    },
+    {
+      "from": "goliath-os",
+      "to": "cerberus",
+      "evidence": null
+    },
+    {
+      "from": "goliath-os",
+      "to": "kratt-prime",
+      "evidence": null
+    },
+    {
+      "from": "kratt-prime",
+      "to": "prometheus",
+      "evidence": null
+    },
+    {
+      "from": "kratt-prime",
+      "to": "pandora",
+      "evidence": null
+    },
+    {
+      "from": "toepaera",
+      "to": "cerberus",
+      "evidence": null
+    },
+    {
+      "from": "cerberus",
+      "to": "omega",
+      "evidence": null
+    },
+    {
+      "from": "omega",
+      "to": "jackbot",
+      "evidence": null
+    },
+    {
+      "from": "jackbot",
+      "to": "omega",
+      "evidence": null
+    },
+    {
+      "from": "omega",
+      "to": "genesis",
+      "evidence": null
+    },
+    {
+      "from": "jackbot",
+      "to": "ether-net9",
+      "evidence": null
+    },
+    {
+      "from": "ether-net9",
+      "to": "jackbot",
+      "evidence": null
+    },
+    {
+      "from": "steel",
+      "to": "aura",
+      "evidence": null
+    },
+    {
+      "from": "steel",
+      "to": "jackbot",
+      "evidence": null
+    },
+    {
+      "from": "rastik",
+      "to": "toepaera",
+      "evidence": null
+    },
+    {
+      "from": "koljat",
+      "to": "goliath-os",
+      "evidence": null
+    },
+    {
+      "from": "goliath-os",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "cerberus",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "toepaera",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "kratt-prime",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "omega",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "jackbot",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "prometheus",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "genesis",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "rastik",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "pandora",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "frame-9",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "steel",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "aura",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "ether-net9",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "koljat",
+      "to": "observatory",
+      "evidence": null
+    },
+    {
+      "from": "nexus-omnilink",
+      "to": "observatory",
+      "evidence": null
+    }
+  ]
+}
