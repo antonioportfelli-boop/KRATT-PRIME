@@ -5,6 +5,7 @@ const REPOS = Object.freeze({
   'kratt-prime-organization': '3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME',
 });
 const SHA = /^[a-f0-9]{40}$/;
+const REPO_IDS = Object.freeze({ 'kratt-prime-personal': 1440426380, 'kratt-prime-organization': 1440326022 });
 const WORKFLOWS = Object.freeze({
   ci: 'CI', kratt_prime_ci: 'KRATT PRIME CI',
   hardening: 'KRATT hardening checks',
@@ -58,6 +59,12 @@ function partition(inventory) {
 }
 
 async function verifyTree(get, repo, expected) {
+  if (Object.hasOwn(repo, 'github_repository_id')) {
+    need(repo.github_repository_id === REPO_IDS[repo.id], 'INVALID_REPOSITORY_ID');
+    const identity = await get('/repos/' + repo.full_name);
+    need(identity?.id === repo.github_repository_id && identity.full_name === repo.full_name &&
+      identity.default_branch === repo.default_branch, 'REPOSITORY_IDENTITY_MISMATCH');
+  }
   const name = repo.full_name, sha = repo.observed_head;
   const commit = await get('/repos/' + name + '/git/commits/' + sha);
   need(commit?.sha === sha && SHA.test(commit.tree?.sha ?? ''), 'COMMIT_BINDING_MISMATCH');
@@ -86,6 +93,24 @@ async function verifyRun(get, name, id, head, event, workflow) {
   return id;
 }
 
+async function verifyDivergence(get, personal, organization, claim) {
+  const expected = [personal.observed_head, organization.observed_head];
+  need(claim?.personal_head === expected[0] && claim?.organization_head === expected[1] &&
+    SHA.test(claim.merge_base ?? '') && validId(claim.personal_ahead) &&
+    validId(claim.personal_behind) && claim.status === 'diverged', 'INVALID_DIVERGENCE_BINDING');
+  const fork = personal.full_name.split('/')[0];
+  const comparison = await get('/repos/' + organization.full_name + '/compare/' + expected[1] +
+    '...' + fork + ':' + expected[0]);
+  need(comparison?.base_commit?.sha === expected[1] &&
+    comparison.merge_base_commit?.sha === claim.merge_base &&
+    comparison.status === claim.status && comparison.ahead_by === claim.personal_ahead &&
+    comparison.behind_by === claim.personal_behind, 'DIVERGENCE_PROVENANCE_MISMATCH');
+  return {
+    personal_head: expected[0], organization_head: expected[1], merge_base: claim.merge_base,
+    personal_ahead: claim.personal_ahead, personal_behind: claim.personal_behind, status: claim.status,
+  };
+}
+
 /**
  * Read-only attestation of the inventory's pinned trees and merged PR receipts.
  * get(path) is a trusted GitHub JSON reader supplied by the host.
@@ -93,7 +118,7 @@ async function verifyRun(get, name, id, head, event, workflow) {
  */
 export async function verifySourceInventory(inventory, get) {
   const failures = [];
-  let trees = [], runs = [];
+  let trees = [], runs = [], divergence = null;
   try {
     need(typeof get === 'function', 'READER_REQUIRED');
     const { personal, organization } = partition(inventory);
@@ -101,6 +126,9 @@ export async function verifySourceInventory(inventory, get) {
     const o = inventory.repositories.find(r => r.id === 'kratt-prime-organization');
     trees.push(await verifyTree(get, p, personal));
     trees.push(await verifyTree(get, o, organization));
+    if (Object.hasOwn(inventory.repository_comparison, 'ancestry')) {
+      divergence = await verifyDivergence(get, p, o, inventory.repository_comparison.ancestry);
+    }
     const records = inventory.work_items.github_pull_requests;
     const receipts = p.write_evidence.latest_merged_prs;
     need(Array.isArray(records) && Array.isArray(receipts) && receipts.length > 0, 'MERGE_RECEIPTS_REQUIRED');
@@ -144,7 +172,7 @@ export async function verifySourceInventory(inventory, get) {
     verdict: failures.length ? 'DENY' : 'VERIFIED_PINNED_SNAPSHOT',
     scope: 'PINNED_GIT_TREES_AND_MERGED_PR_RUNS',
     inventory_sha256: digest(inventory),
-    trees, verified_run_ids: runs, failures,
+    trees, verified_run_ids: runs, divergence, failures,
     release_authorized: false, canonical_promotion_authorized: false,
   };
 }
@@ -153,8 +181,12 @@ export async function verifySourceInventory(inventory, get) {
 export function createGitHubEvidenceReader({ token, fetchImpl = globalThis.fetch } = {}) {
   need(typeof fetchImpl === 'function', 'READER_REQUIRED');
   return async path => {
-    need(typeof path === 'string' && /^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:git\/commits\/[a-f0-9]{40}|git\/trees\/[a-f0-9]{40}\?recursive=1|pulls\/[1-9]\d*|actions\/runs\/[1-9]\d*)$/.test(path), 'READ_PATH_DENIED');
-    need(Object.values(REPOS).some(name => path.startsWith('/repos/' + name + '/')), 'REPOSITORY_DENIED');
+    const orgCompare = '/repos/' + REPOS['kratt-prime-organization'] + '/compare/';
+    const isPinnedForkCompare = typeof path === 'string' && path.startsWith(orgCompare) &&
+      /^[a-f0-9]{40}\.\.\.antonioportfelli-boop:[a-f0-9]{40}$/.test(path.slice(orgCompare.length));
+    const isRepoMetadata = Object.values(REPOS).some(name => path === '/repos/' + name);
+    need(isRepoMetadata || isPinnedForkCompare || (typeof path === 'string' && /^\/repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:git\/commits\/[a-f0-9]{40}|git\/trees\/[a-f0-9]{40}\?recursive=1|pulls\/[1-9]\d*|actions\/runs\/[1-9]\d*)$/.test(path)), 'READ_PATH_DENIED');
+    need(Object.values(REPOS).some(name => (path === '/repos/' + name || path.startsWith('/repos/' + name + '/'))), 'REPOSITORY_DENIED');
     const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
     if (token) headers.Authorization = 'Bearer ' + token;
     const response = await fetchImpl('https://api.github.com' + path, {

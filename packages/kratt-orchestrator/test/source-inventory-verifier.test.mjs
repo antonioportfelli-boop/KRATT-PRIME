@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { verifySourceInventory, createGitHubEvidenceReader } from '../src/source-inventory-verifier.mjs';
 
-const original = JSON.parse(await readFile(new URL('../../../reports/source-of-truth-inventory.json', import.meta.url), 'utf8'));
+const original = JSON.parse(await readFile(new URL('../../../reports/source-of-truth-inventory-restoration.json', import.meta.url), 'utf8'));
 const hash = n => n.toString(16).padStart(40, '0');
 const workflows = { ci: 'CI', kratt_prime_ci: 'KRATT PRIME CI', hardening: 'KRATT hardening checks', governed_inference_durability: 'Governed inference durability' };
 
@@ -26,11 +26,25 @@ function fixture() {
     // Fixture is intentionally synthetic; preserve the real registry blob partition.
     repo.tree_entries = entries.length;
     const prefix = '/repos/' + repo.full_name;
+    responses.set(prefix, { id: repo.github_repository_id, full_name: repo.full_name, default_branch: 'main' });
     responses.set(prefix + '/git/commits/' + repo.observed_head, { sha: repo.observed_head, tree: { sha: tree } });
     responses.set(prefix + '/git/trees/' + tree + '?recursive=1', { sha: tree, truncated: false, tree: entries });
   }
   const personal = inventory.repositories.find(r => r.id === 'kratt-prime-personal');
   const name = personal.full_name, prefix = '/repos/' + name;
+  const org = inventory.repositories.find(r => r.id === 'kratt-prime-organization');
+  const ancestry = c.ancestry ?? {
+    personal_head: personal.observed_head, organization_head: org.observed_head,
+    merge_base: hash(700), personal_ahead: 17, personal_behind: 23, status: 'diverged',
+  };
+  c.ancestry = ancestry;
+  const comparePath = '/repos/' + org.full_name + '/compare/' + org.observed_head +
+    '...antonioportfelli-boop:' + personal.observed_head;
+  responses.set(comparePath, {
+    base_commit: { sha: ancestry.organization_head },
+    merge_base_commit: { sha: ancestry.merge_base },
+    status: ancestry.status, ahead_by: ancestry.personal_ahead, behind_by: ancestry.personal_behind,
+  });
   const putRun = (id, head, event, workflow) => responses.set(prefix + '/actions/runs/' + id, {
     id, head_sha: head, event, name: workflow, repository: { full_name: name }, status: 'completed', conclusion: 'success',
   });
@@ -50,7 +64,7 @@ function fixture() {
     assert.ok(responses.has(path), 'unexpected evidence request');
     return structuredClone(responses.get(path));
   };
-  return { inventory, responses, get, prefix, treePath: prefix + '/git/trees/' + hash(1) + '?recursive=1' };
+  return { inventory, responses, get, prefix, comparePath, treePath: prefix + '/git/trees/' + hash(1) + '?recursive=1' };
 }
 
 test('source verifier checks every blob and all nine runs without granting release', async () => {
@@ -58,6 +72,7 @@ test('source verifier checks every blob and all nine runs without granting relea
   const result = await verifySourceInventory(inventory, get);
   assert.equal(result.verdict, 'VERIFIED_PINNED_SNAPSHOT');
   assert.equal(result.trees.length, 2);
+  assert.deepEqual(result.divergence, inventory.repository_comparison.ancestry);
   assert.equal(result.verified_run_ids.length, 9);
   assert.equal(result.release_authorized, false);
   assert.equal(result.canonical_promotion_authorized, false);
@@ -66,6 +81,10 @@ test('source verifier checks every blob and all nine runs without granting relea
 
 for (const [name, alter, code] of [
   ['truncated tree', f => { f.responses.get(f.treePath).truncated = true; }, 'INCOMPLETE_TREE'],
+  ['wrong repository identity', f => { f.responses.get(f.prefix).id = 1; }, 'REPOSITORY_IDENTITY_MISMATCH'],
+  ['wrong ancestry base', f => { f.responses.get(f.comparePath).merge_base_commit.sha = hash(999); }, 'DIVERGENCE_PROVENANCE_MISMATCH'],
+  ['wrong ancestry count', f => { f.responses.get(f.comparePath).ahead_by++; }, 'DIVERGENCE_PROVENANCE_MISMATCH'],
+  ['unpinned ancestry head', f => { f.inventory.repository_comparison.ancestry.personal_head = 'main'; }, 'INVALID_DIVERGENCE_BINDING'],
   ['wrong blob', f => { f.responses.get(f.treePath).tree[0].sha = hash(999); }, 'TREE_BLOB_MISMATCH'],
   ['wrong tree count', f => { f.responses.get(f.treePath).tree.pop(); }, 'TREE_ENTRY_COUNT_MISMATCH'],
   ['duplicate partition', f => { f.inventory.repository_comparison.personal_only_files.push(f.inventory.repository_comparison.personal_only_files[0]); }, 'DUPLICATE_PARTITION_PATH'],
@@ -105,4 +124,16 @@ test('GitHub reader permits only fixed repository GET routes with no redirects',
   await assert.rejects(reader('/repos/other/project/pulls/1'), /REPOSITORY_DENIED/);
   await assert.rejects(reader('/repos/antonioportfelli-boop/KRATT-PRIME/issues/110'), /READ_PATH_DENIED/);
   assert.equal(calls, 1);
+});
+
+test('ancestry reader accepts an exact fork comparison and rejects branch or alternate fork', async () => {
+  const { comparePath } = fixture();
+  const reader = createGitHubEvidenceReader({ fetchImpl: async (url, opts) => {
+    assert.equal(url, 'https://api.github.com' + comparePath);
+    assert.equal(opts.method, 'GET');
+    return { ok: true, json: async () => ({ status: 'diverged' }) };
+  } });
+  assert.deepEqual(await reader(comparePath), { status: 'diverged' });
+  await assert.rejects(reader(comparePath.replace(/[a-f0-9]{40}$/, 'main')), /READ_PATH_DENIED/);
+  await assert.rejects(reader(comparePath.replace('...antonioportfelli-boop:', '...external:')), /READ_PATH_DENIED/);
 });

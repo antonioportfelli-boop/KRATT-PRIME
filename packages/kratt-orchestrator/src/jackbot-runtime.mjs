@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 
 const SCHEMA = "kratt-jackbot-runtime/v1";
@@ -212,6 +213,22 @@ export function createJackbotRuntime({
     if (!opened || !state) throw new Error("JACKBOT_RUNTIME_NOT_OPEN");
   }
 
+  async function writeState(value) {
+    const idempotencyKey = "jackbot-runtime-" + value.revision;
+    const stored = await store.put({ idempotencyKey, key: STORE_KEY, value });
+    if (stored?.ok !== true ||
+        (stored.duplicate !== undefined && typeof stored.duplicate !== "boolean")) {
+      throw new Error("JACKBOT_RUNTIME_PERSIST_FAILED");
+    }
+    if (stored.duplicate) {
+      const records = (await store.readAll()).filter(entry => entry.id === idempotencyKey);
+      if (records.length !== 1 || records[0].key !== STORE_KEY ||
+          !isDeepStrictEqual(validateState(records[0].value), validateState(value))) {
+        throw new Error("JACKBOT_RUNTIME_STATE_UNCONFIRMED");
+      }
+    }
+  }
+
   async function persist(next) {
     const updated = freeze({
       ...next,
@@ -219,12 +236,7 @@ export function createJackbotRuntime({
       revision: state.revision + 1,
       updatedAt: isoNow(now),
     });
-    const stored = await store.put({
-      idempotencyKey: "jackbot-runtime-" + updated.revision,
-      key: STORE_KEY,
-      value: updated,
-    });
-    if (!stored || stored.ok !== true) throw new Error("JACKBOT_RUNTIME_PERSIST_FAILED");
+    await writeState(updated);
     state = updated;
     return updated;
   }
@@ -283,12 +295,7 @@ export function createJackbotRuntime({
       } else {
         state = initialState(now);
         const first = { ...state, revision: 1 };
-        const stored = await store.put({
-          idempotencyKey: "jackbot-runtime-1",
-          key: STORE_KEY,
-          value: first,
-        });
-        if (!stored || stored.ok !== true) throw new Error("JACKBOT_RUNTIME_INITIALIZE_FAILED");
+        await writeState(first);
         state = validateState(first);
       }
       deliveryPins = recoveredPins;

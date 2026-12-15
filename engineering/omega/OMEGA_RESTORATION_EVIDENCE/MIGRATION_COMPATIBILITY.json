@@ -1,0 +1,16 @@
+{
+  "identicalPins": {
+    "packages/kratt-core/migrations/0005_omega_postgres_journal.sql": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "728490d6b4e5b2d36ca4bd838f74f3d8929a97a8",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "728490d6b4e5b2d36ca4bd838f74f3d8929a97a8",
+      "db1e39bda0641a55e2a239353c0e86f7f49af0b7": "728490d6b4e5b2d36ca4bd838f74f3d8929a97a8"
+    },
+    "packages/kratt-core/migrations/0006_omega_execution_lease.sql": {
+      "cc72f6bb15b344742be95cc38c0b90ea561294d7": "df57bbba78008f0662dac79aac90b55b966e91e3",
+      "6136066bd1ca88347e1173fed0c77e2560f8bbd0": "df57bbba78008f0662dac79aac90b55b966e91e3"
+    }
+  },
+  "phase4": "Existing role isolation and delivery migration code kept unchanged",
+  "addedMigrationPaths": [],
+  "observatorySchema": "NOT_RUN — test fixture only; no new migration"
+}

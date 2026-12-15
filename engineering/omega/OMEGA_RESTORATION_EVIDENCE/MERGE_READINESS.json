@@ -1,0 +1,12 @@
+{
+  "verdict": "PARTIAL",
+  "verifiedMergeOrder": [],
+  "recommendedReviewOrder": [
+    131,
+    132,
+    133,
+    134
+  ],
+  "integration": "Review the combined Draft after its own exact-tree CI; do not independently merge originals or component drafts if the union is chosen.",
+  "needsIndependentReview": true
+}

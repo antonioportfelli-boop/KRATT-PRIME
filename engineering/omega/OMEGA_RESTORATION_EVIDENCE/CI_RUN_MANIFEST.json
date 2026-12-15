@@ -1,0 +1,234 @@
+{
+  "snapshot": "Constituent exact-head lookup; some PR jobs test the equivalent synthetic tree.",
+  "lanes": [
+    {
+      "pr": 131,
+      "head": "26ed237985e86645037d48a9b6a6395d64d6f973",
+      "tree": "6d5bea06391fff2e38cc586f7a2de0f4994cff2f",
+      "synthetic": "17a8196797f913b84cdb2c6fe8d68203e0d8ecbe",
+      "runs": [
+        [
+          49431339733,
+          "completed",
+          "success",
+          "KRATT performance integration benchmark"
+        ],
+        [
+          49431339821,
+          "completed",
+          "success",
+          "CI"
+        ],
+        [
+          49431339629,
+          "completed",
+          "success",
+          "KRATT PRIME CI"
+        ],
+        [
+          49431339564,
+          "completed",
+          "success",
+          "KRATT PRIME 5x Runtime v3 contract checks"
+        ],
+        [
+          49431339699,
+          "completed",
+          "success",
+          "Governed inference durability"
+        ],
+        [
+          49431339769,
+          "completed",
+          "success",
+          "KRATT hardening checks"
+        ]
+      ]
+    },
+    {
+      "pr": 132,
+      "head": "b931b50e2289502e93b64471756c66ee080622ea",
+      "tree": "20da2064eb373f7dd7b1c2b839c050d7e8fc760d",
+      "synthetic": "32fa7c57a6a904d598c8dd41f9c9c8c9e8ed8d88",
+      "runs": [
+        [
+          49431460280,
+          "completed",
+          "success",
+          "KRATT performance integration benchmark"
+        ],
+        [
+          49431459935,
+          "completed",
+          "success",
+          "KRATT PRIME CI"
+        ],
+        [
+          49431460047,
+          "completed",
+          "success",
+          "KRATT PRIME 5x Runtime v3 contract checks"
+        ],
+        [
+          49431460106,
+          "completed",
+          "success",
+          "CI"
+        ],
+        [
+          49431460064,
+          "completed",
+          "success",
+          "KRATT hardening checks"
+        ],
+        [
+          49431460030,
+          "completed",
+          "success",
+          "Governed inference durability"
+        ]
+      ]
+    },
+    {
+      "pr": 133,
+      "head": "f749a7b086425172717e908811f1ca8c9ba41064",
+      "tree": "dc159846b3e90dee8ae839a327a4a6f70db5cfd0",
+      "synthetic": "44749e8c9d5fcaf7679690148e1e0bdace2c4295",
+      "runs": [
+        [
+          49431589573,
+          "completed",
+          "success",
+          "KRATT PRIME CI"
+        ],
+        [
+          49431589644,
+          "completed",
+          "success",
+          "KRATT hardening checks"
+        ],
+        [
+          49431589442,
+          "completed",
+          "success",
+          "CI"
+        ],
+        [
+          49431589503,
+          "completed",
+          "success",
+          "Governed inference durability"
+        ]
+      ]
+    },
+    {
+      "pr": 134,
+      "head": "19796226a740a595809d2bd3ec5798e8dbe2ed2e",
+      "tree": "3c0a5db6632797eb8b796b5e459619798dadcd98",
+      "synthetic": "36dd8ddd5622964bf878917f0d0acba0dec585d7",
+      "runs": [
+        [
+          49431728921,
+          "completed",
+          "success",
+          "KRATT PRIME CI"
+        ],
+        [
+          49431729067,
+          "completed",
+          "success",
+          "KRATT hardening checks"
+        ],
+        [
+          49431728905,
+          "completed",
+          "success",
+          "CI"
+        ],
+        [
+          49431728920,
+          "completed",
+          "success",
+          "KRATT PRIME 5x Runtime v3 contract checks"
+        ],
+        [
+          49431729010,
+          "completed",
+          "success",
+          "Governed inference durability"
+        ],
+        [
+          49431728916,
+          "completed",
+          "success",
+          "KRATT performance integration benchmark"
+        ]
+      ]
+    }
+  ],
+  "proofs": {
+    "131": {
+      "jobId": 152156977170,
+      "repositoryTests": 849,
+      "postgresChecks": 44,
+      "build": "PASS"
+    },
+    "132": {
+      "jobId": 152157395101,
+      "repositoryTests": 848,
+      "postgresChecks": 44,
+      "build": "PASS"
+    },
+    "133": {
+      "jobId": 152157838849,
+      "runId": 49431589503,
+      "head": "f749a7b086425172717e908811f1ca8c9ba41064",
+      "counts": [
+        849,
+        19,
+        8,
+        11,
+        5,
+        1
+      ],
+      "checkedOut": [
+        "[command]/usr/bin/git checkout --progress --force f749a7b086425172717e908811f1ca8c9ba41064",
+        "[command]/usr/bin/git log -1 --format=%H"
+      ],
+      "fail": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "skip": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "134": {
+      "jobId": 152158338400,
+      "runId": 49431728905,
+      "head": "19796226a740a595809d2bd3ec5798e8dbe2ed2e",
+      "counts": [
+        880
+      ],
+      "checkedOut": [
+        "[command]/usr/bin/git checkout --progress --force refs/remotes/pull/134/merge",
+        "[command]/usr/bin/git log -1 --format=%H"
+      ],
+      "fail": [
+        0
+      ],
+      "skip": [
+        0
+      ]
+    }
+  }
+}

@@ -4,6 +4,8 @@
 **Register schema:** `3xtrinity.source-of-truth-inventory.v1`  
 **Permanent canonical repository:** NOT DECLARED
 
+Entries before the [restoration snapshot](#restoration-snapshot-2026-12-15) below are historical. Use the pinned manifest and current snapshot below for present-tense source conclusions.
+
 ## Executive finding
 
 The personal and organization KRATT PRIME repositories are separate, actively divergent histories — not mirrors. The current source register intentionally does not promote either repository as the permanent canonical source. The personal repository README describes an engineering workspace containing core/runtime/orchestrator and a separate console; the organization README describes an AURA visualizer with an additive KRATT runtime. Both contain substantive KRATT Core source.
@@ -108,3 +110,16 @@ For private repositories, supply a read-only GitHub token via the existing `GITH
 The CLI is explicitly opt-in. The adapter uses only fixed-origin GitHub GET endpoints, rejects redirects, bounds each request to 15 seconds, and denies missing or truncated trees, incorrect paths/blob hashes, mismatched merge receipts, wrong CI events/HEADs, incomplete runs and unauthorized canonical promotion. It compares the two pinned **main snapshots**, not the current branch tips or the verifier's own commit, and verifies the two merged PR receipts and their nine recorded CI runs (including main push CI).
 
 Output is a JSON receipt with an inventory SHA-256 digest, verified tree references, run IDs and a scoped verdict. Exit 0 means pinned evidence matched; exit 1 means DENY; exit 2 means invalid invocation. The digest is not a signature. Neither verdict authorizes merge, release, provider activation or canonical promotion. Local automated tests use deterministic API fixtures; a real authenticated invocation is separately required to establish live source evidence. No automatic external API calls are added to the regular test suite.
+
+## Restoration snapshot (2026-12-15)
+
+| Repository | GitHub project ID | Pinned main |
+|---|---:|---|
+| [Personal KRATT PRIME](https://github.com/antonioportfelli-boop/KRATT-PRIME/tree/cc72f6bb15b344742be95cc38c0b90ea561294d7) | 1440426380 | `cc72f6bb15b344742be95cc38c0b90ea561294d7` |
+| [Organization KRATT PRIME](https://github.com/3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME/tree/e0f1510e4aec2c2437404b7c88030a189fb5a340) | 1440326022 | `e0f1510e4aec2c2437404b7c88030a189fb5a340` |
+
+The [exact GitHub ancestry comparison](https://github.com/3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME/compare/e0f1510e4aec2c2437404b7c88030a189fb5a340...antonioportfelli-boop:cc72f6bb15b344742be95cc38c0b90ea561294d7) reports **397 personal-only and 377 organization-only commits** since common ancestor `ef3422809bbc54381a9ca3a15904727074ca0b16`. These figures measure history, not uniqueness of functionality. The checked manifest partitions source blobs at the same pins; the personal inventory carries forward unmodified paths from its historical pinned manifest and refreshes all 145 changed paths using the exact compare and exact-head blob reads. A direct GitHub recursive-tree check matched all 512 personal and 342 organization blobs with zero mismatches. The [restoration manifest](../../reports/source-of-truth-inventory-restoration.json) is separate from the historical manifest consumed by Evidence Continuum. Verify the restoration manifest with `node scripts/verify-source-inventory.mjs --live --restoration`; legacy `--live` continues to check the unchanged historical manifest. The same verifier checks full tree coverage and binds ancestry and GitHub project identities for the restoration manifest.
+
+[Personal main CI run 49429846757, job 152151806195](https://github.com/antonioportfelli-boop/KRATT-PRIME/actions/runs/49429846757/job/152151806195) succeeded, including Node 22 install, contract tests, typecheck and build. The organization commit has historical CI failures; no cross-repository compatibility test is inferred. The principal source-map/verifier work in [merged #112](https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/112) supersedes the stale inventory in [#103](https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/103); do not merge the old map on top of this one.
+
+Scoped GitLab search did not resolve any corresponding KRATT PRIME source mirror. That does not exclude private or differently named projects. No permanent canonical engine repository is declared; no external TÖEPÄRA authority or deployment provenance was demonstrated. An inventory verification receipt is local, read-only evidence, not a release approval.
