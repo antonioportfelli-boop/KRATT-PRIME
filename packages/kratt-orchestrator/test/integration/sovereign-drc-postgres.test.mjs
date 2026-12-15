@@ -133,11 +133,13 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  assert.deepEqual(await readJournal(),before);
  const tele=await drcCall(tls['frame-9'],endpoints['goliath-os'],{op:'telemetry'});
  assert.equal(tele.status,'OK');assert.ok(tele.counts.accepted>=1);
- // Rotated, revoked GOLIATH signing key rejected by all newly provisioned
- // roles; no second settlement. Durable per-role revision floor blocks rollback.
+ // Rotated snapshot on OMEGA rejects the retired GOLIATH signing key.
+ // No second settlement; durable per-role revision floor blocks rollback.
  const newKey=keypair(),rotated={revision:2,keys:[...snapshot.keys.map(k=>k.component==='goliath-os'?{...k,revoked:true}:k),keyEntry('goliath-os',newKey,'key:goliath-os:2')]};
  const oldOmega=configs.get('omega').c;
  await stop('omega');await startRole('omega',{...oldOmega,snapshot:rotated});
+ await stop('goliath-os');await startRole('goliath-os');
+ assert.equal((await frame()).status,'DENIED');
  await stop('omega');
  await assert.rejects(child(oldOmega),/DRC_CHILD_EXIT/);
  assert.deepEqual(await readJournal(),before);
