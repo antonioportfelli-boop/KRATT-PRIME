@@ -15,7 +15,7 @@ const signed=(kind,role,b)=>signStatement(kind,{version:CIA_VERSION,keyId:'key:'
 function approval(m){return signed('crf-release-approval','ARHIDEKT',{manifestDigest:digest('crf-release',m),revision:m.revision,decision:'APPROVE_SOURCE_SELECTION'});}
 function fixture(){
  const m=structuredClone(candidate);
- for(const role of ['frame-9','goliath-os']){const c=m.components.find(c=>c.id===role);c.selected=c.candidates[0];}
+ for(const role of ['frame-9','goliath-os']){const c=m.components.find(c=>c.id===role);c.selected={...c.candidates[0]};}
  const a=approval(m),o={source:'frame-9',destination:'goliath-os',challenge:host.challenge,receiptDigest:'sha256:'+'c'.repeat(64),manifestDigest:a.body.manifestDigest};
  const h=digest('crf-link-observation',o);
  const s=Object.fromEntries(['source','destination'].map(side=>[side,signed('crf-link-observation',o[side],{role:o[side],observationDigest:h})]));
