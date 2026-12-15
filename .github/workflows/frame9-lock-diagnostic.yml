@@ -45,7 +45,7 @@ jobs:
           printf 'FRAME9_LOCK_RESULT %s %s\n' "$(git hash-object package-lock.json)" "$(sha256sum "$RUNNER_TEMP/frame9-lock.diff" | cut -d' ' -f1)"
           base64 -w 72 "$RUNNER_TEMP/frame9-lock.diff" | sed 's/^/FRAME9_LOCK_DATA /'
           test "$(git hash-object package-lock.json)" = e112af117e6c67acd59324e132c885f387b3708f
-          test "$(sha256sum "$RUNNER_TEMP/frame9-lock.diff" | cut -d' ' -f1)" = b54e89900910712c0ac40afe44bbce42f9d1fb7f658daf1bdd92bb0b4960f
+          test "$(sha256sum "$RUNNER_TEMP/frame9-lock.diff" | cut -d' ' -f1)" = b54e89900910712c0ac40afe44bbce42f9d1fb7f658daf1bdd92bb0b4960f212
           printf 'FRAME9_RUNNER %s %s\n' "$(uname -m)" "$(getconf GNU_LIBC_VERSION)"
           export DATABASE_URL=
           export NITRO_PRESET=vercel
