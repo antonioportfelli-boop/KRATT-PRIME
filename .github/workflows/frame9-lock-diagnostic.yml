@@ -13,7 +13,7 @@ jobs:
   lock:
     if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/recovery/frame9-lock-diagnostic')
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -44,3 +44,28 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           printf 'FRAME9_LOCK_RESULT %s %s\n' "$(git hash-object package-lock.json)" "$(sha256sum "$RUNNER_TEMP/frame9-lock.diff" | cut -d' ' -f1)"
           base64 -w 72 "$RUNNER_TEMP/frame9-lock.diff" | sed 's/^/FRAME9_LOCK_DATA /'
+          test "$(git hash-object package-lock.json)" = e112af117e6c67acd59324e132c885f387b3708f
+          test "$(sha256sum "$RUNNER_TEMP/frame9-lock.diff" | cut -d' ' -f1)" = b54e89900910712c0ac40afe44bbce42f9d1fb7f658daf1bdd92bb0b4960f
+          printf 'FRAME9_RUNNER %s %s\n' "$(uname -m)" "$(getconf GNU_LIBC_VERSION)"
+          export DATABASE_URL=
+          export NITRO_PRESET=vercel
+          failed=0
+          gate() {
+            local label="$1"
+            shift
+            local code=0
+            "$@" || code=$?
+            printf 'FRAME9_GATE %s exit=%s\n' "$label" "$code"
+            if [ "$code" -ne 0 ]; then failed=1; fi
+            return "$code"
+          }
+          gate syntax bash -c 'set -o pipefail; git ls-files -z "scripts/*.mjs" | xargs -0 -n1 node --check' || true
+          gate typecheck npm run typecheck || true
+          gate strict-lint npm run lint -- --max-warnings=0 || true
+          gate isolated-tests node --experimental-strip-types --test scripts/build-no-migrate.test.mjs scripts/host-address.test.mjs scripts/rdap-fetch.test.mjs || true
+          if gate build bash -c 'set -eo pipefail; npm run build 2>&1 | tee "$RUNNER_TEMP/frame9-build.log"; ! grep -Fq "[migrate]" "$RUNNER_TEMP/frame9-build.log"'; then
+            gate built-auth npm run test:auth-route || true
+          else
+            printf 'FRAME9_GATE built-auth skipped=build-failed\n'
+          fi
+          exit "$failed"
