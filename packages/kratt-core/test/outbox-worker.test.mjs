@@ -236,3 +236,37 @@ test("provider timeouts emit a distinct bounded timeout event", async () => {
     event.correlationId === "corr-outbox-1"), true);
   assert.equal(JSON.stringify(events).includes("provider request timed out"), false);
 });
+
+test("store commit with lost acknowledgement is not retried or reported as complete", async () => {
+  let durableOutcome;
+  let retryCalls = 0;
+  const events = [];
+  const worker = createOutboxWorker({
+    store: {
+      claimOutbox: async () => [baseItem],
+      finishOutbox: async ({ outcome }) => {
+        durableOutcome = outcome;
+        throw new Error("lost commit acknowledgement");
+      },
+      retryOutbox: async () => { retryCalls++; return { ok: true }; }
+    },
+    adapters: { "mock-provider": { dispatch: async () => ({ status: "completed" }) } },
+    workerId: "worker-1", actorId: "system-1",
+    telemetry: createSecurityTelemetry({ sink: event => events.push(event) })
+  });
+  const result = await worker.runOnce();
+  assert.equal(durableOutcome.status, "COMPLETED");
+  assert.equal(result.results[0].status, "FINALIZATION_UNCONFIRMED");
+  assert.equal(retryCalls, 0);
+  assert.equal(events.some(({ name }) => name === "dispatch.completed"), false);
+  assert.equal(events.some(({ reason }) => reason === "OUTBOX_FINALIZATION_UNCONFIRMED"), true);
+});
+
+test("only explicit lease loss is classified as fenced after finalization", async () => {
+  for (const finished of [null, {}, { ok: "true" }, { ok: false, reason: "OUTCOME_CONFLICT" }]) {
+    const fixture = createFixture({ finished });
+    const result = await fixture.worker.runOnce();
+    assert.equal(result.results[0].status, "FINALIZATION_UNCONFIRMED");
+    assert.equal(fixture.calls.retry.length, 0);
+  }
+});
