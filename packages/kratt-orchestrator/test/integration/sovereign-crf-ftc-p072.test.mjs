@@ -44,7 +44,7 @@ test('FTC P0.7.2 commits only source-bound receipt and OMEGA journal evidence',{
     const journalReader=createPostgresOmegaJournalReader({pool,journalId:accountId});
     const proofStore=createCrfProofStore({pool,tenant,hostSnapshot,journalReader,journalId:accountId});
     const approval=f.signed('crf-release-approval','ARHIDEKT',{
-      manifestDigest:digest('crf-release',manifest),revision:manifest.revision,decision:'APPROVE_SOURCE_SELECTION'
+      tenant,manifestDigest:digest('crf-release',manifest),revision:manifest.revision,decision:'APPROVE_SOURCE_SELECTION'
     });
     const challenge=await proofStore.issue(manifest,approval,'goliath-os','kratt-prime');
     assert.equal(challenge.status,'CHALLENGE_ISSUED');
@@ -67,7 +67,7 @@ test('FTC P0.7.2 commits only source-bound receipt and OMEGA journal evidence',{
     const observationDigest=digest('crf-link-observation',observation);
     const statements=Object.fromEntries(['source','destination'].map(side=>{
       const role=observation[side];
-      return [side,f.signed('crf-link-observation',role,{role,observationDigest})];
+      return [side,f.signed('crf-link-observation',role,{tenant,role,observationDigest})];
     }));
     const receiptInput={hello:request.hello,candidate:request.candidate,bundle:signed.bundle,observation};
     const outcome=await proofStore.consumeVerifiedEvidence(manifest,approval,observation,statements,receiptInput);
