@@ -23,10 +23,14 @@ CREATE FUNCTION crf_bind_evidence_login(login regrole, target text, permission t
 RETURNS void LANGUAGE plpgsql AS $$
 DECLARE
   candidate pg_catalog.pg_roles%ROWTYPE;
-  ns text := current_schema();
+  ns text := (
+    SELECT n.nspname FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+    WHERE p.oid=pg_catalog.to_regprocedure('crf_bind_evidence_login(regrole,text,text)')
+  );
 BEGIN
   SELECT * INTO STRICT candidate FROM pg_catalog.pg_roles WHERE oid = login::oid;
-  IF ns IN ('public','pg_catalog','information_schema') OR
+  IF ns IS NULL OR ns IN ('public','pg_catalog','information_schema') OR
      target IS NULL OR target !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$' OR
      permission NOT IN ('proof_writer','verifier','observatory') OR
      NOT candidate.rolcanlogin OR candidate.rolsuper OR candidate.rolcreaterole
