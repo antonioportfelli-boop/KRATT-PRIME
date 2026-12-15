@@ -39,6 +39,7 @@ test('CRF PostgreSQL durable floor and one-time scoped proof', {skip:!url}, asyn
     };
     const q=await issue(); assert.equal(q.status,'CHALLENGE_ISSUED');
     const [o,s]=makeProof(q);
+    await assert.rejects(pool.query('UPDATE crf_challenge SET receipt_digest=$3, observation_digest=$3 WHERE tenant=$1 AND nonce=$2',[tenant,q.nonce,o.receiptDigest]),{code:'23514'});
     assert.equal((await store.consume(m,a,{...o,receiptDigest:'sha256:'+'d'.repeat(64)},s)).status,'BLOCKED');
     const outcomes=await Promise.all([store.consume(m,a,o,s),store.consume(m,a,o,s)]);
     assert.deepEqual(outcomes.map(x=>x.status).sort(),['BLOCKED','DURABLE_DUAL_SIGNATURE_PROOF_ONLY']);
