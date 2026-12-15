@@ -19,5 +19,5 @@ CREATE TABLE crf_challenge (
   receipt_digest text CHECK (receipt_digest ~ '^sha256:[0-9a-f]{64}$'),
   PRIMARY KEY (tenant, nonce),
   CHECK ((consumed_at IS NULL AND observation_digest IS NULL AND receipt_digest IS NULL)
-     OR (consumed_at >= issued_at AND consumed_at < expires_at AND observation_digest IS NOT NULL AND receipt_digest IS NOT NULL))
+     OR (consumed_at IS NOT NULL AND consumed_at >= issued_at AND consumed_at < expires_at AND observation_digest IS NOT NULL AND receipt_digest IS NOT NULL))
 );
