@@ -366,3 +366,23 @@ test("runtime refuses to backfill an unpinned legacy attempt from a different ob
   assert.equal(next.runtime.snapshot().summary.cursors, 2);
   assert.equal((await store.readAll()).filter(entry => entry.key === "jackbot-runtime-delivery-envelope-v1").length, 0);
 });
+
+test("duplicate runtime snapshot acknowledgment must identify the exact persisted attempt state", async () => {
+  const durable = createInMemoryJackbotFabricStore();
+  const { runtime, calls } = fixture({
+    store: {
+      open: () => durable.open(),
+      readAll: () => durable.readAll(),
+      put: async input => {
+        if (input.key === "jackbot-runtime-state" && Object.keys(input.value.attempts).length > 0) {
+          return { ok: true, duplicate: true }; // a false acknowledgment
+        }
+        return durable.put(input);
+      },
+    },
+  });
+  await runtime.open();
+  assert.equal((await runtime.runOnce()).status, "DEGRADED");
+  assert.equal(calls.publishes.length, 0);
+  assert.equal((await durable.readAll()).filter(e => e.key === "jackbot-runtime-delivery-envelope-v1").length, 1);
+});
