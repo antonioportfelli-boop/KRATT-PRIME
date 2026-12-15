@@ -1,6 +1,6 @@
 {
   "schema_version": "3xtrinity.source-of-truth-inventory.v1",
-  "observed_at": "2026-12-08",
+  "observed_at": "2026-12-15",
   "policy": {
     "permanent_canonical_repository": null,
     "decision": "NOT_DECLARED",
@@ -13,9 +13,9 @@
       "name": "KRATT-PRIME",
       "full_name": "antonioportfelli-boop/KRATT-PRIME",
       "default_branch": "main",
-      "observed_head": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
-      "tree_entries": 439,
-      "file_count": 383,
+      "observed_head": "cc72f6bb15b344742be95cc38c0b90ea561294d7",
+      "tree_entries": 575,
+      "file_count": 512,
       "role_statement": "README describes this repository as the KRATT PRIME engineering workspace, with core/runtime/orchestrator and a separate console; it also explicitly records the divergent personal/organization history.",
       "classification": "UNVERIFIED",
       "status": "READ_VERIFIED",
@@ -44,7 +44,8 @@
         "No permanent canonical promotion decision.",
         "Main was not modified by this work.",
         "No production release or authenticated external product connection implied."
-      ]
+      ],
+      "github_repository_id": 1440426380
     },
     {
       "id": "kratt-prime-organization",
@@ -65,17 +66,18 @@
         "Separate history; not a mirror of the personal repository.",
         "Contains overlapping KRATT Core paths with non-identical implementations.",
         "No promotion or merge was performed."
-      ]
+      ],
+      "github_repository_id": 1440326022
     }
   ],
   "repository_comparison": {
     "totals": {
-      "personal_files": 383,
+      "personal_files": 512,
       "organization_files": 342,
       "common_relative_paths": 178,
-      "identical_blobs": 120,
-      "diverged_blobs": 58,
-      "personal_only_paths": 205,
+      "identical_blobs": 119,
+      "diverged_blobs": 59,
+      "personal_only_paths": 334,
       "organization_only_paths": 164
     },
     "common_files": [
@@ -639,7 +641,7 @@
       },
       {
         "path": "packages/kratt-core/src/postgres-outbox-store.mjs",
-        "personal_blob_sha": "d3dfa059f4e8e824b8f4237060f08c7e78b9e6b4",
+        "personal_blob_sha": "c80d802350499f26f48b8187669fa592c83703f9",
         "organization_blob_sha": "680d045950682f8626d5c43b00d366b1806116b9",
         "state": "DIVERGED_BLOB"
       },
@@ -897,9 +899,9 @@
       },
       {
         "path": "packages/kratt-runtime/src/durable-evidence.mjs",
-        "personal_blob_sha": "4160304c87d12cf8fb372f5823f37431424038ad",
+        "personal_blob_sha": "1672d5d84d4883066ce4af2f2f018e077083bca0",
         "organization_blob_sha": "4160304c87d12cf8fb372f5823f37431424038ad",
-        "state": "IDENTICAL_BLOB"
+        "state": "DIVERGED_BLOB"
       },
       {
         "path": "packages/kratt-runtime/src/errors.mjs",
@@ -1151,7 +1153,7 @@
     "personal_only_files": [
       {
         "path": ".github/workflows/governed-inference.yml",
-        "blob_sha": "b3f83928ee6e8f65a9d4f19456627cef26f32899"
+        "blob_sha": "c6ddde44d9ac67fb0888034a388fb3d356eeabee"
       },
       {
         "path": ".github/workflows/kratt-hardening.yml",
@@ -1263,7 +1265,7 @@
       },
       {
         "path": "docs/architecture/REPOSITORY-DIVERGENCE-REPORT.md",
-        "blob_sha": "a6c8543f3c103ab0453d1c1d45ac7d50378e58ec"
+        "blob_sha": "14ddf670ff8c7d37f5fcbff64cda8ebf5c0199de"
       },
       {
         "path": "docs/architecture/SIPA-11-MIRROR-CONTRACTS.md",
@@ -1291,11 +1293,15 @@
       },
       {
         "path": "docs/architecture/SOURCE-OF-TRUTH-MAP.md",
-        "blob_sha": "57155fd5011bb6efd4656f0c6d6669110a6b46f0"
+        "blob_sha": "a4b947fdb6a622d8721c1a3e20b5b094964fdf79"
       },
       {
         "path": "docs/architecture/WP-01-APPROVAL-EVIDENCE-ENGINE-V1.md",
         "blob_sha": "9e30d340f18f1eb322da0c1bb8b1c8c4b3c91643"
+      },
+      {
+        "path": "docs/architecture/WP-02-06-SOURCE-EVIDENCE-CONVERGENCE.md",
+        "blob_sha": "9f3ac14ef4ffafd2cdabe373751b67ac0eeab683"
       },
       {
         "path": "docs/architecture/WP-04-ADAPTER-CONTRACT-V1.md",
@@ -1304,6 +1310,10 @@
       {
         "path": "docs/architecture/WP-04-TRUST-BOUNDARY-MAP.md",
         "blob_sha": "388ec321ab6ca7ef3709e3c4c83aa8af7ab7992d"
+      },
+      {
+        "path": "docs/architecture/WP-07-21-EVIDENCE-CONTINUUM.md",
+        "blob_sha": "66b9f83fd7d7abea5d97ab6880c0c1dc1ffa69e7"
       },
       {
         "path": "docs/architecture/adr/ADR-001-control-plane-data-plane-separation.md",
@@ -1322,6 +1332,10 @@
         "blob_sha": "c6bebc29af2fcf30dadc772fee143b19ec0b51ae"
       },
       {
+        "path": "docs/architecture/governed-execution-provider-isolation.md",
+        "blob_sha": "2690f4d645525160a393cdf5354fbbe7b8f1d92e"
+      },
+      {
         "path": "docs/architecture/kratt-source-of-truth-reconciliation-2026-12-02.md",
         "blob_sha": "2eaaf63bb1a78073d3fd804a5d82f499371ec411"
       },
@@ -1330,8 +1344,24 @@
         "blob_sha": "eb69920b82aab0d5015ce6a855c5ede799ff4594"
       },
       {
+        "path": "docs/architecture/omega-offline-computation-verification.md",
+        "blob_sha": "ca1141918d31a88de54d94b10042af63108e95fe"
+      },
+      {
+        "path": "docs/architecture/w02-governed-provider-gateway.md",
+        "blob_sha": "2835d2b7aaf60e58d6eb18bb40ec2960c12aed37"
+      },
+      {
         "path": "docs/architecture/wave4-1-runtime-integration.md",
         "blob_sha": "59ccd825db568323a16f16b3e0802d6cc2ed9e2f"
+      },
+      {
+        "path": "docs/engineering/ARCHIDECT-OPENAI-BOUNDARY.md",
+        "blob_sha": "5c239fcc79147f2835cc82dc9e92691cbb0cf725"
+      },
+      {
+        "path": "docs/engineering/ECOSYSTEM-READINESS.md",
+        "blob_sha": "c7fb295a8a3a64aaaea460ba3f8d5a6e89ce26e1"
       },
       {
         "path": "docs/engineering/PR-STACK-RECONCILIATION-2026-12-03.md",
@@ -1354,6 +1384,10 @@
         "blob_sha": "89a4e4d5832e03fbbd13f9b3d6f060d6f97ae97e"
       },
       {
+        "path": "docs/integrations/VERIFIED-OUTBOX-OUTCOME.md",
+        "blob_sha": "c3eb1380b718a064cb2d5616ad5b4443c28bcbd8"
+      },
+      {
         "path": "docs/integrations/frame9-kratt-conformance.md",
         "blob_sha": "7b3e1505c06ea7a733630da36a89a3544fea55cb"
       },
@@ -1364,6 +1398,10 @@
       {
         "path": "docs/integrations/w03-frame9-host-bridge.md",
         "blob_sha": "cc15c8610b8161b2049f34ac528de166f680b121"
+      },
+      {
+        "path": "docs/integrations/w03-jackbot-delivery-replay.md",
+        "blob_sha": "ae452191e6822b83a2368df5e5f27c913b948cc1"
       },
       {
         "path": "docs/integrations/w03-jackbot-event-integrity.md",
@@ -1506,6 +1544,134 @@
         "blob_sha": "c982f99b5aa5027b64d79edd4b685cb6073e2d65"
       },
       {
+        "path": "engineering/omega/ADAPTER_MATRIX.json",
+        "blob_sha": "22df694182929571acd7c9dacc22c2bded21b4ef"
+      },
+      {
+        "path": "engineering/omega/BENCHMARKS.json",
+        "blob_sha": "4e24abbd6b4904f63d3210a0e200195b3bb7f16a"
+      },
+      {
+        "path": "engineering/omega/BLOCKERS.json",
+        "blob_sha": "30b94386f6bd28071ad9041b2728d72e1e5e641b"
+      },
+      {
+        "path": "engineering/omega/CAPABILITY_GRAPH.json",
+        "blob_sha": "edb4eae1615fc77be2c57fd26ce41ea10d9d4ac6"
+      },
+      {
+        "path": "engineering/omega/COGNITION_BRIDGE.md",
+        "blob_sha": "ffec44165c2239a1d4c7812f41d2f55d58734479"
+      },
+      {
+        "path": "engineering/omega/DEPENDENCY_GRAPH.json",
+        "blob_sha": "f0979f1ec40b95f07e7f720c8c38e84320f4b422"
+      },
+      {
+        "path": "engineering/omega/EVIDENCE_LEDGER.jsonl",
+        "blob_sha": "3d2cb7842413d8b0b44f739a5009815f226b4d5d"
+      },
+      {
+        "path": "engineering/omega/FINAL_LOCAL_CLOSURE.md",
+        "blob_sha": "64f8b97cb3f79520e84665edd04fc908f292505e"
+      },
+      {
+        "path": "engineering/omega/FINAL_REPORT.md",
+        "blob_sha": "6f5128026091abc360083e2645c7ecdde464720b"
+      },
+      {
+        "path": "engineering/omega/HANDOFF.md",
+        "blob_sha": "bab0f3f2b4d89b17b35188287dd709659bcbb508"
+      },
+      {
+        "path": "engineering/omega/MASTER_STATE.json",
+        "blob_sha": "0f2512f6d736b7cf7d5644ba245905c7bcdf0341"
+      },
+      {
+        "path": "engineering/omega/MODULE_REGISTRY.json",
+        "blob_sha": "b40685f3279490a69b964c736a5e21267e0b8c9e"
+      },
+      {
+        "path": "engineering/omega/PHASE_II.md",
+        "blob_sha": "5370d179c47f22cfb7b6daaab3cbe04dcdf71f14"
+      },
+      {
+        "path": "engineering/omega/POSTGRES_FOLLOWUP.md",
+        "blob_sha": "10a110495710618ec8753f1aea1cd4ba02a0bd3d"
+      },
+      {
+        "path": "engineering/omega/RECOVERY_STATE.json",
+        "blob_sha": "cf88f015ad3f13fa4996efa562501e08114b47fa"
+      },
+      {
+        "path": "engineering/omega/WORK_QUEUE.json",
+        "blob_sha": "fbbb8d8c88ddcfb83fb78b6c257127cfecd633ed"
+      },
+      {
+        "path": "engineering/omega/phase-iii/ARCHITECTURE_DELTA.md",
+        "blob_sha": "7390d7fdbb3bed960c6e8f181c9e27db2239865c"
+      },
+      {
+        "path": "engineering/omega/phase-iii/BASELINE.md",
+        "blob_sha": "d962e6c241954c8c00627da78541f82b53bdce18"
+      },
+      {
+        "path": "engineering/omega/phase-iii/BENCHMARK_RESULTS.json",
+        "blob_sha": "6fb11ed73eaae26171c129064ba4027d56339e78"
+      },
+      {
+        "path": "engineering/omega/phase-iii/BLOCKERS.md",
+        "blob_sha": "9dfddc4dc15b05e18c7819ca3612d882479f03a5"
+      },
+      {
+        "path": "engineering/omega/phase-iii/CI_EVIDENCE.md",
+        "blob_sha": "1bcd7dcfd1987f690141d95b77c9cd8b92a5b356"
+      },
+      {
+        "path": "engineering/omega/phase-iii/EVIDENCE_MANIFEST.json",
+        "blob_sha": "9e2c68bd0e3ab454963e4a3806b805f8c7f9fea4"
+      },
+      {
+        "path": "engineering/omega/phase-iii/HOTFIX_REGISTER.md",
+        "blob_sha": "edf39b4f7984b4165e6785ec199e56ad200478f5"
+      },
+      {
+        "path": "engineering/omega/phase-iii/IMPLEMENTATION_MATRIX.md",
+        "blob_sha": "2ecb0cc7217501530e37d7c7947bb52a730b6e79"
+      },
+      {
+        "path": "engineering/omega/phase-iii/INTEGRATION_MATRIX.md",
+        "blob_sha": "32fee144c6d9efb55083624f754a01e98cbdb71e"
+      },
+      {
+        "path": "engineering/omega/phase-iii/MIGRATION_PROTOCOL.md",
+        "blob_sha": "a05871f32e49ab222dfa9e3d8f4e84f78c8f30ed"
+      },
+      {
+        "path": "engineering/omega/phase-iii/NEXT_EXECUTION_PLAN.md",
+        "blob_sha": "7299fee849f8b8edf6818a3c7dec3abbe68f00d0"
+      },
+      {
+        "path": "engineering/omega/phase-iii/RECOVERY_PROTOCOL.md",
+        "blob_sha": "a4efcf38247bc7d7c848180e9e7cece60d548457"
+      },
+      {
+        "path": "engineering/omega/phase-iii/SECURITY_INVARIANTS.md",
+        "blob_sha": "99ac63cf64455b55191ca7387dded8b817f9a6ae"
+      },
+      {
+        "path": "engineering/omega/phase-iii/SOURCE_AUTHORITY_MAP.md",
+        "blob_sha": "cc9ba5228c4b70d52870c71eddd7985c9427abbe"
+      },
+      {
+        "path": "engineering/omega/phase-iv/ISOLATION_AND_DELIVERY.md",
+        "blob_sha": "9008af18245fec15d8d55104e6dc2406d0035c6e"
+      },
+      {
+        "path": "engineering/omega/phase-iv/SOURCE_AUTHORITY.md",
+        "blob_sha": "bfaae53a58c251a7a8b29cef72d47670f9e59c0e"
+      },
+      {
         "path": "packages/kratt-core/bench/end-to-end.mjs",
         "blob_sha": "776ff96f44484e8413d885a1f772b990f1bc0fd2"
       },
@@ -1516,6 +1682,22 @@
       {
         "path": "packages/kratt-core/migrations/0004_openai_inference_fence.sql",
         "blob_sha": "df5d49452d0eee44bcebb3f1739ff6bbbe98b9ce"
+      },
+      {
+        "path": "packages/kratt-core/migrations/0005_omega_postgres_journal.sql",
+        "blob_sha": "728490d6b4e5b2d36ca4bd838f74f3d8929a97a8"
+      },
+      {
+        "path": "packages/kratt-core/migrations/0006_omega_execution_lease.sql",
+        "blob_sha": "df57bbba78008f0662dac79aac90b55b966e91e3"
+      },
+      {
+        "path": "packages/kratt-core/migrations/0007_omega_role_isolation.sql",
+        "blob_sha": "4373cc88933316222e069928fcec25d07980c0d0"
+      },
+      {
+        "path": "packages/kratt-core/migrations/0008_omega_delivery.sql",
+        "blob_sha": "c93bb11dae6e291893ac2fb93bb509650d91534c"
       },
       {
         "path": "packages/kratt-core/src/adapter-contract.mjs",
@@ -1535,7 +1717,7 @@
       },
       {
         "path": "packages/kratt-core/src/canonical-request.mjs",
-        "blob_sha": "e6bf2e290aac5a11c49bf9ee0b61e5c4fac17f42"
+        "blob_sha": "f8c6c99b18253b2b37e93ca80fbd372d851ed786"
       },
       {
         "path": "packages/kratt-core/src/control-plane-integrations.mjs",
@@ -1570,8 +1752,24 @@
         "blob_sha": "aab6fd106047330827b7aab5c8daa873d0bf9066"
       },
       {
+        "path": "packages/kratt-core/src/omega-journal-archive.mjs",
+        "blob_sha": "50ca11379ea181316c7b096c83961c37b52fa25a"
+      },
+      {
         "path": "packages/kratt-core/src/platform-portfolio.mjs",
         "blob_sha": "c59272ae61b8571c43b824986dc907b29fb79ac5"
+      },
+      {
+        "path": "packages/kratt-core/src/postgres-omega-delivery.mjs",
+        "blob_sha": "fa7c625ff7bf73fcd9ff7f338be47a3c141ab7b6"
+      },
+      {
+        "path": "packages/kratt-core/src/postgres-omega-journal.mjs",
+        "blob_sha": "dc56cc55e229f3e1983dd36b0c2750dedb1ba875"
+      },
+      {
+        "path": "packages/kratt-core/src/postgres-omega-lease.mjs",
+        "blob_sha": "46d6e47d52ec18d667f735a9438805cddf7a9abe"
       },
       {
         "path": "packages/kratt-core/src/security-telemetry.mjs",
@@ -1584,6 +1782,14 @@
       {
         "path": "packages/kratt-core/src/semantic-morphosis.mjs",
         "blob_sha": "dcbe0f0f5b27426535748ba982491d3dd018fd5d"
+      },
+      {
+        "path": "packages/kratt-core/src/trinity-envelope.mjs",
+        "blob_sha": "3c28ad51583644bbf220adb950203ebe08235041"
+      },
+      {
+        "path": "packages/kratt-core/src/verified-outbox-outcome.mjs",
+        "blob_sha": "a4b8ddec8e03471d750d9a7e1e6de714291593b2"
       },
       {
         "path": "packages/kratt-core/test/adapter-contract.test.mjs",
@@ -1599,7 +1805,7 @@
       },
       {
         "path": "packages/kratt-core/test/canonical-request.test.mjs",
-        "blob_sha": "308fce6b9432843b42e140ff522b56f285da60c4"
+        "blob_sha": "a07c094a25ae4dc395266205219aaa582305fed6"
       },
       {
         "path": "packages/kratt-core/test/control-plane-integrations.test.mjs",
@@ -1642,6 +1848,10 @@
         "blob_sha": "51a572672a99cc923f50ab5236aa929dbcea65f8"
       },
       {
+        "path": "packages/kratt-core/test/omega-journal-archive.test.mjs",
+        "blob_sha": "9d2fab0d2952eab00b047196a097615341761dbe"
+      },
+      {
         "path": "packages/kratt-core/test/platform-portfolio.test.mjs",
         "blob_sha": "0c6058350a0f78f700375f95494e42a936f67132"
       },
@@ -1666,6 +1876,14 @@
         "blob_sha": "0dc8edf47cc15f120ffef24cd241fe45bde7ae07"
       },
       {
+        "path": "packages/kratt-core/test/trinity-envelope.test.mjs",
+        "blob_sha": "81f1c8211f09c85e91b3b17a3cd906e28c39f7c4"
+      },
+      {
+        "path": "packages/kratt-core/test/verified-outbox-outcome.test.mjs",
+        "blob_sha": "99e4dd0b68884455f754fe773c84c8d86b541b26"
+      },
+      {
         "path": "packages/kratt-core/test/worker-lease-coordinator.test.mjs",
         "blob_sha": "4d5558542934c0c772863ddd8b44a3c8862120e2"
       },
@@ -1683,7 +1901,7 @@
       },
       {
         "path": "packages/kratt-orchestrator/src/adapters/provider-capability-registry.mjs",
-        "blob_sha": "43572c861f8ce450a549f3385295fe4d57dc3756"
+        "blob_sha": "11c212e5028cf9560c7ee6eb9541e5fcb117a85f"
       },
       {
         "path": "packages/kratt-orchestrator/src/adapters/read-only-http-adapters.mjs",
@@ -1706,8 +1924,84 @@
         "blob_sha": "d237f314f5b40752019a827d9f8c5b32706c371f"
       },
       {
+        "path": "packages/kratt-orchestrator/src/continuum/archive.mjs",
+        "blob_sha": "229337235644ffd5a6b341d7179372661b29a384"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/audit.mjs",
+        "blob_sha": "619ee425c900798c99f3fb1e42476a3934045a40"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/bundle.mjs",
+        "blob_sha": "fb81c11ea5dea3b161a86e491e45409c11293af7"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/contracts.mjs",
+        "blob_sha": "5e4c81432d115798b3ba997ace0c0fb4fedd76b8"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/delta.mjs",
+        "blob_sha": "0f596a0806ea2fcd6a781885b3f5e97b67e5519a"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/diagnostics.mjs",
+        "blob_sha": "ae80c24d35dcf3f848e6ce7fb933920c166cda62"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/execution-archive.mjs",
+        "blob_sha": "e95ec2cfbbea81ce2a8a4d3725580f65804ba2c7"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/execution-receipt.mjs",
+        "blob_sha": "e314ddfa56e861179a3469d260a0be9188708bb7"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/gateway.mjs",
+        "blob_sha": "8223285f4e7db0a95c9275bcda366eb0dedafb83"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/merge.mjs",
+        "blob_sha": "ff8a75fe27e976e34fcba7d623d4e192162aa23c"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/outbox.mjs",
+        "blob_sha": "c98a80ef9c98ba1c689c6a733468fdaf5ff1869e"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/query.mjs",
+        "blob_sha": "ece51ec1d8e31efaad16cde4f7ee95ecf223e316"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/refresh.mjs",
+        "blob_sha": "f99f7b7f52847184cc621d3deee1165fc1eda6ee"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/replay.mjs",
+        "blob_sha": "0a52844c19b82e935a57d9de2617d01f9430b5e1"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/revalidation.mjs",
+        "blob_sha": "62c0b77f8778a1054f9c65d364711f84743666f3"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/runtime.mjs",
+        "blob_sha": "0bbe3c2290be107f6d357e7461de2606c90e900a"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/continuum/tree.mjs",
+        "blob_sha": "5b29244af93a5fae46ff0b0bb32736e7abfccdd7"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/host/governed-provider-gateway.mjs",
+        "blob_sha": "49d7a2799eb674d1126cc4c97d63264bf037dce7"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/host/omega-sandbox-transport.mjs",
+        "blob_sha": "91dce1ed2856b48e6c752b93ee417976f5150210"
+      },
+      {
         "path": "packages/kratt-orchestrator/src/host/openai-inference-postgres.mjs",
-        "blob_sha": "ab78f1fc9a7240ca866b12d3d574d415ed7e540a"
+        "blob_sha": "dbd81cc2c53d6600ec5dc65806906d7e9e35ebdb"
       },
       {
         "path": "packages/kratt-orchestrator/src/integrations/steel-jackbot-transport.mjs",
@@ -1775,19 +2069,103 @@
       },
       {
         "path": "packages/kratt-orchestrator/src/jackbot-runtime.mjs",
-        "blob_sha": "56f29a3c3a6b5fc086edc6b91c379eb5a331644e"
+        "blob_sha": "f1f3200552579c8d2f5652c035250c3c12151897"
       },
       {
         "path": "packages/kratt-orchestrator/src/local-server.mjs",
         "blob_sha": "363f01b71b4486f85d72ecc14879342be033b24a"
       },
       {
+        "path": "packages/kratt-orchestrator/src/omega/audit-view.mjs",
+        "blob_sha": "1b6f1700c5ac0fbd123c8c8d87ce1a7dcb3dc93c"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/cognition-bridge.mjs",
+        "blob_sha": "418a1a749b24ce1a10fc3e6f7d9b7c342a8bfa19"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/contract-rate.mjs",
+        "blob_sha": "330279b1a4a9dae87d0667ebea7550c326d6e2a0"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/genesis-rate.mjs",
+        "blob_sha": "df8de9a36c0914a4e5d40ab3ca0684584be0e942"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/jackbot-work-plan.mjs",
+        "blob_sha": "4d50c601f0d4459be0a651d6f9becaff0d9864c9"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/local-runtime.mjs",
+        "blob_sha": "1b9e94c00e460c63b4065a56659ff9968f232629"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/observability.mjs",
+        "blob_sha": "69c8bb78ed792fa4fe17c87c99428e3d0fa5bf14"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/phase2-authority.mjs",
+        "blob_sha": "894dbb95b29a76007b028d2fabdcf8e6c1dad4ea"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/phase2-capabilities.mjs",
+        "blob_sha": "9617d89ce2e0a0a058362d7ef0d8c0ac1b0f4ed4"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/phase2-postgres.mjs",
+        "blob_sha": "4c2b703fb396551241db70654637846a56ce1d67"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/phase2-runtime.mjs",
+        "blob_sha": "3328d3cfe9c654a04526d0f1bcb7eb4c7bb9facc"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/omega/phase3-attestation.mjs",
+        "blob_sha": "285ebe348ebeb61e11426d764a588f15a8859466"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/openai-proposal-boundary.mjs",
+        "blob_sha": "95a7dd388bcea86c247143607d1a2daa5b186937"
+      },
+      {
         "path": "packages/kratt-orchestrator/src/orchestrator.mjs",
         "blob_sha": "4b96c770c707eee86ce788d9c81f164000b20a5f"
       },
       {
+        "path": "packages/kratt-orchestrator/src/source-evidence-admission.mjs",
+        "blob_sha": "5a66641e075d6fd496ce9f81430bc310b9a21123"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/source-evidence-convergence.mjs",
+        "blob_sha": "399f3b79637bee2f104f9a881fa2cfcab2dc2b51"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/source-evidence-fabric.mjs",
+        "blob_sha": "0714b2236fbf4e2af357c193667ecb4d46366ef2"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/source-evidence-graph.mjs",
+        "blob_sha": "9125e8e5a9bf3f14940a68d8e5244a883e362ea1"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/source-evidence-impact.mjs",
+        "blob_sha": "6e46a9c4a380c1ef00e59a679857c41aa8aa58f5"
+      },
+      {
+        "path": "packages/kratt-orchestrator/src/source-inventory-verifier.mjs",
+        "blob_sha": "0c40cdbbde5ed4bc64a466a17a1f0cb7bebdd7a9"
+      },
+      {
         "path": "packages/kratt-orchestrator/test/audio-spectrum-intake.test.mjs",
         "blob_sha": "684470d90a211d0a7430f0fafaf273df9538125d"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/evidence-continuum.test.mjs",
+        "blob_sha": "c848bf65364000d394a8b9db29ca7d976b795642"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/governed-provider-gateway.test.mjs",
+        "blob_sha": "50e7cd30199578a6eb87d36b1d670646e605b5b1"
       },
       {
         "path": "packages/kratt-orchestrator/test/governed-read-only-http-bridge.test.mjs",
@@ -1799,11 +2177,31 @@
       },
       {
         "path": "packages/kratt-orchestrator/test/integration/inference-fixture.mjs",
-        "blob_sha": "7ef64d76047710cdae9a7d8559356137d3b7f1cc"
+        "blob_sha": "ce4b2c3e71150d17cb69ec888c102c4f9d01b979"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/integration/omega-delivery-postgres.test.mjs",
+        "blob_sha": "aea30d3092b50a4965b85af116deac45a6d2a6ac"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs",
+        "blob_sha": "5f7eea37d024a36c2ed4a62cde84f37853deb758"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs",
+        "blob_sha": "8da2d728fb73d567004214c1111393199cf4b368"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/integration/omega-roles-postgres.test.mjs",
+        "blob_sha": "32c1f6ea2216f7c2325a06538bba125674e23a1d"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/integration/omega-system-benchmark.test.mjs",
+        "blob_sha": "d240bac270ffa38b23fcface82acb26a60c04272"
       },
       {
         "path": "packages/kratt-orchestrator/test/integration/openai-postgres.test.mjs",
-        "blob_sha": "028f5bbcef7029031f6b2eefe5a3ca9c5231ad55"
+        "blob_sha": "deb97f2d2b2c7d54cb1975d6669861c297a4bf40"
       },
       {
         "path": "packages/kratt-orchestrator/test/jackbot-agent-exchange.test.mjs",
@@ -1867,7 +2265,7 @@
       },
       {
         "path": "packages/kratt-orchestrator/test/jackbot-runtime.test.mjs",
-        "blob_sha": "e6a32d5558a1eda19dccdaf4f0c96ec9085c93fc"
+        "blob_sha": "9efe57c287446b6ab296c85187e4d3fc8e9c440e"
       },
       {
         "path": "packages/kratt-orchestrator/test/jackbot-server.test.mjs",
@@ -1882,8 +2280,64 @@
         "blob_sha": "728c86d78ada8f7c09e83627690cef4674cdc791"
       },
       {
+        "path": "packages/kratt-orchestrator/test/omega-cognition-bridge.test.mjs",
+        "blob_sha": "77f0b91bd0241b01d0f0ecb62e19d6413a3b8d69"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-contract.test.mjs",
+        "blob_sha": "ca39ca24b03904e11e682907976fb71585480b0c"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-genesis.test.mjs",
+        "blob_sha": "cff0e1080a2ad2e6d3b5402f56582fcbfcceb394"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-governed-cli.test.mjs",
+        "blob_sha": "1cb6c3cd5fa7cd3348cdda62334126f679bb5e74"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-jackbot.test.mjs",
+        "blob_sha": "9515009a86f65733d2e258187c1b0bf13bdc17c0"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-observability.test.mjs",
+        "blob_sha": "927fece2f533d30694875436e87f78656e111b04"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-phase2-capabilities.test.mjs",
+        "blob_sha": "725ab0c01f0aa997da49d03613bcd947e4c7fd81"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-phase2-registry-extension.test.mjs",
+        "blob_sha": "e7607d37715c4f0a7e44a212d874c20abb70bd36"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-phase2-runtime.test.mjs",
+        "blob_sha": "9f2ccf09bcddebe280bf80aa2f6dfe0be7d88cd6"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-phase3-attestation.test.mjs",
+        "blob_sha": "512422dd4f951ffb65be75328af36bc639f1aa78"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-phase3-typed-dag.test.mjs",
+        "blob_sha": "017d5715a28cfc2b2b5d8ee24263cd5b80ff9648"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-runtime.test.mjs",
+        "blob_sha": "a71eff7d88ce8d631956bd81378d52fb4f9bab00"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/omega-sandbox-transport.test.mjs",
+        "blob_sha": "fee90846245840072434ad65c35070936a8f3483"
+      },
+      {
         "path": "packages/kratt-orchestrator/test/openai-governed-inference.test.mjs",
         "blob_sha": "b77565b8cac683899515510e949346eeca8cc810"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/openai-proposal-boundary.test.mjs",
+        "blob_sha": "7fc19e14890d08aa6c6366ab0a53b5dd1a800ec9"
       },
       {
         "path": "packages/kratt-orchestrator/test/openai-responses-contract.test.mjs",
@@ -1894,8 +2348,16 @@
         "blob_sha": "5567a53170b7a8bc9e1b45324aaca63779da6e13"
       },
       {
+        "path": "packages/kratt-orchestrator/test/phase2-authority.test.mjs",
+        "blob_sha": "ecb02cfb5dffc170b45c05fd40e3cacf223517ca"
+      },
+      {
         "path": "packages/kratt-orchestrator/test/provider-capability-registry.test.mjs",
-        "blob_sha": "08c0b253df0c59aa5c0056909d12146695c4bef6"
+        "blob_sha": "cf5704f0f095310eb54ea5e78f02fb9bed88f630"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/provider-scoped-worker.test.mjs",
+        "blob_sha": "3fd41c235352dd696a63ac746c24d0ea44b3ce62"
       },
       {
         "path": "packages/kratt-orchestrator/test/read-only-http-adapters.test.mjs",
@@ -1914,12 +2376,24 @@
         "blob_sha": "e0b305005a95a6bb8e8e7a55bdae2b7d549adeab"
       },
       {
+        "path": "packages/kratt-orchestrator/test/source-evidence-convergence.test.mjs",
+        "blob_sha": "62235a37c0ae06dc0f157b99acb93dfa983e0314"
+      },
+      {
+        "path": "packages/kratt-orchestrator/test/source-inventory-verifier.test.mjs",
+        "blob_sha": "e2fd442b46b0d62c6b3c1abbf8ae90623ccc1aba"
+      },
+      {
         "path": "packages/kratt-orchestrator/test/source-of-truth-inventory.test.mjs",
-        "blob_sha": "7c383545dee37975cb55fd2a0ad195a266d6ebac"
+        "blob_sha": "2c46eceb4b3847110679e8ef123dc7adef1166d7"
       },
       {
         "path": "packages/kratt-orchestrator/test/steel-jackbot-transport.test.mjs",
         "blob_sha": "fd3b726079ab76277eae6a76ffb0c74778a94484"
+      },
+      {
+        "path": "packages/kratt-runtime/src/durable-outbox-evidence-adapter.mjs",
+        "blob_sha": "08470d3d0a2d283513c0cf7eda538df3fc3891c7"
       },
       {
         "path": "packages/kratt-runtime/src/governed-execution.mjs",
@@ -1966,8 +2440,52 @@
         "blob_sha": "518c35b253ae2305328a4a3bfad8b991b9398c70"
       },
       {
+        "path": "reports/continuum-refresh-plan-2026-12-09.json",
+        "blob_sha": "57212e7bfbbffa232383c5ffdbe214779bb6abe2"
+      },
+      {
         "path": "reports/source-of-truth-inventory.json",
-        "blob_sha": "dece53f871df92441541b4c6830a7f76ad18bb44"
+        "blob_sha": "bfd106acbb14e832f868765878918ffa8ebaca7d"
+      },
+      {
+        "path": "scripts/evidence-continuum.mjs",
+        "blob_sha": "897e5db706774b6aa4f6f3aef7932dac88eb8165"
+      },
+      {
+        "path": "scripts/lib/omega-json.mjs",
+        "blob_sha": "81741bdd2c13b48f32ddd7ba56b66ce689dbd890"
+      },
+      {
+        "path": "scripts/omega-bench.mjs",
+        "blob_sha": "57ec4304a3f0819cea9b0bb885cdf8a2eb970895"
+      },
+      {
+        "path": "scripts/omega-governed-bench.mjs",
+        "blob_sha": "170a602d9ce5b2e5a5f343b2cd96471c5b6dd367"
+      },
+      {
+        "path": "scripts/omega-governed.mjs",
+        "blob_sha": "84db7806ad7fbe6e7d77d0916310b3043cac73cd"
+      },
+      {
+        "path": "scripts/omega-local.mjs",
+        "blob_sha": "cc0050e6830700f30f484f4094316a2592865366"
+      },
+      {
+        "path": "scripts/omega-verify-computation.mjs",
+        "blob_sha": "f7bcba1fb47741c99362dccc3cbde27fd71231fc"
+      },
+      {
+        "path": "scripts/omega-verify-evidence.mjs",
+        "blob_sha": "356bc57409e66e058f4419de4b06953b759ee464"
+      },
+      {
+        "path": "scripts/source-evidence-convergence.mjs",
+        "blob_sha": "8f06420600af16d2cb6ffbadf81768d6ad634581"
+      },
+      {
+        "path": "scripts/verify-source-inventory.mjs",
+        "blob_sha": "4de2968b8fbfb853c2404411f381e0d95f49982d"
       }
     ],
     "organization_only_files": [
@@ -2628,7 +3146,15 @@
         "blob_sha": "b11c44785e4eed5d6b09684d5fc6bdc7e08b67ae"
       }
     ],
-    "note": "Post-merge refresh after PR #110 and #111; full recursive trees re-read. Snapshot describes the pinned observed main commits, not this refresh branch. Independent full-tree re-verification was not performed during the evidence-binding repair."
+    "note": "Pinned source evidence only. Blob matching is identity of bytes, not authority, runtime equivalence or deployment. Ancestry counts are not feature counts. Refreshed personal blobs use the prior verified partition plus all 145 exact-pin compare paths confirmed by GitHub Contents reads; the live verifier checks the complete recursive trees.",
+    "ancestry": {
+      "personal_head": "cc72f6bb15b344742be95cc38c0b90ea561294d7",
+      "organization_head": "e0f1510e4aec2c2437404b7c88030a189fb5a340",
+      "merge_base": "ef3422809bbc54381a9ca3a15904727074ca0b16",
+      "personal_ahead": 397,
+      "personal_behind": 377,
+      "status": "diverged"
+    }
   },
   "component_inventory": [
     {
@@ -2688,7 +3214,7 @@
     {
       "path": "packages/kratt-core/src/authorized-dispatch.mjs",
       "classification": "UNVERIFIED",
-      "state": "PERSONAL_ONLY",
+      "state": "DIVERGED_BLOB",
       "reason": "Exists only in personal repo at the observed heads; organizational equivalent or promotion decision not established."
     },
     {
@@ -2854,6 +3380,20 @@
     },
     "current_personal_main": {
       "branch": "main",
+      "sha": "cc72f6bb15b344742be95cc38c0b90ea561294d7",
+      "push_ci": {
+        "run_id": 49429846757,
+        "job_id": 152151806195,
+        "conclusion": "success",
+        "jobs": [
+          "typecheck + build (22.x)"
+        ],
+        "head_sha": "cc72f6bb15b344742be95cc38c0b90ea561294d7",
+        "event": "push"
+      }
+    },
+    "previous_personal_main": {
+      "branch": "main",
       "sha": "e0116b1eefc37df2c13f9b906e58c0b383eb5893",
       "push_ci": {
         "run_id": 48061758894,
@@ -3007,5 +3547,15 @@
     "build_complete": "A code slice exists with passing focused and exact-head required checks.",
     "integration_verified": "Requires authenticated end-to-end cross-system behaviour and durable evidence; not established for the ecosystem.",
     "release_ready": "Requires independent review, clean provenance/security checks and explicit release gates; not established."
+  },
+  "reference_scope": {
+    "historical_platform_observations_as_of": "2026-12-08",
+    "gitlab_kratt_search": {
+      "observed_at": "2026-12-15",
+      "search": "KRATT",
+      "matching_projects": [],
+      "scope": "Connector-visible project names; does not exclude inaccessible repositories or KRATT modules within differently named projects.",
+      "status": "UNVERIFIED"
+    }
   }
 }
