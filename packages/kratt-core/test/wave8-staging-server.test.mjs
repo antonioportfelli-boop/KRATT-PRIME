@@ -68,3 +68,36 @@ test("Wave 8 staging server starts only after live-adapter preflight and exposes
   assert.equal(missing.status,404);
  }finally{await runtime.close();}
 });
+
+test("opt-in Observatory mounts protected read-only routes on the Wave8 HTTP entry point", async () => {
+ const port = await freePort();
+ let identity = null;
+ let reads = 0;
+ const external = async (url) => {
+  if (url.endsWith("/getMe")) return {ok:true,json:async()=>({ok:true,result:{id:123456,is_bot:true,username:"fixture_bot"}})};
+  if (url.endsWith("/getWebhookInfo")) return {ok:true,json:async()=>({ok:true,result:{url:"",pending_update_count:0}})};
+  throw new Error("UNEXPECTED_EXTERNAL_CALL");
+ };
+ const runtime = await createWave8StagingServer({
+  env: env(port), PoolClass: FakePool, fetchImpl: external,
+  observatoryStore: {
+   append: async () => { throw new Error("UNEXPECTED_WRITE"); },
+   listOperations: async () => { reads++; return []; },
+   getOperation: async () => null, listEvents: async () => [],
+   summarizeModules: async () => [], verifyChain: async () => ({ ok: true }),
+  },
+  resolveObservatoryPrincipal: () => identity,
+  authorizeObservatoryRead: ({ principal }) => principal.id === "reviewer" && principal.scope === "observatory:read",
+ });
+ try {
+  const url = `http://127.0.0.1:${port}/observatory/operations`;
+  assert.equal((await fetch(url)).status, 403);
+  identity = { id: "reviewer", scope: "observatory:read" };
+  const accepted = await fetch(url);
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await accepted.json(), { status: "OK", data: [] });
+  assert.equal((await fetch(url, { method: "POST" })).status, 405);
+  assert.equal(reads, 1);
+ } finally { await runtime.close(); }
+});
