@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, unlinkSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, unlinkSync, rmSync, linkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspectCrfCheckout } from '../src/omega/sovereign-crf-checkout.mjs';
@@ -28,6 +28,28 @@ test('CRF actual Git checkout verifies bytes, not index or remote label alone',t
  writeFileSync(file,'export const value=42;\n');assert.equal(inspect().status,'LOCAL_CHECKOUT_MATCH');
  writeFileSync(join(root,'extra'),'unexpected');assert.equal(inspect().status,'BLOCKED');unlinkSync(join(root,'extra'));
  git('remote','set-url','origin','https://gitlab.com/example/native.git');assert.equal(inspect().status,'BLOCKED');
+ // Restore origin before testing metadata-specific rejection.
+ git('remote','set-url','origin','https://github.com/example/native.git');
+ // Untracked external config cannot be imported from a local include.
+ const externalConfig=join(root+'-external-config');
+ writeFileSync(externalConfig,'[core]\\n\\tfsmonitor = true\\n');
+ git('config','--local','include.path',externalConfig);
+ assert.equal(inspect().status,'BLOCKED');
+ git('config','--local','--unset','include.path');
+ unlinkSync(externalConfig);
+ // Alternate object stores and shallow metadata are not accepted as a source snapshot.
+ mkdirSync(join(root,'.git','objects','info'),{recursive:true});
+ writeFileSync(join(root,'.git','objects','info','alternates'),'../other-objects\\n');
+ assert.equal(inspect().status,'BLOCKED');
+ unlinkSync(join(root,'.git','objects','info','alternates'));
+ // A hard-linked tracked file can change through an external path after inspection.
+ const outside=join(root+'-hardlink-source');
+ writeFileSync(outside,'export const value=42;\\n');
+ unlinkSync(file);linkSync(outside,file);
+ assert.equal(inspect().status,'BLOCKED');
+ unlinkSync(file);writeFileSync(file,'export const value=42;\\n');unlinkSync(outside);
+ assert.equal(inspect().status,'LOCAL_CHECKOUT_MATCH');
+ console.log('FTC_IMMUTABLE_CHECKOUT_HARDENING_CONFIRMED');
 });
 
 test('CRF verifies real signed OMEGA receipt for challenge-bound GEB request only',async t=>{
