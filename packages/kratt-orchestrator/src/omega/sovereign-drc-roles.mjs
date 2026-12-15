@@ -12,6 +12,7 @@ import { prepareOmegaPhase2Task } from './phase2-runtime.mjs';
 import { RATE_CAPABILITY } from './contract-rate.mjs';
 import { GEB_ACTION, prepareGebTask, createGebSandbox, reservationId } from './sovereign-geb.mjs';
 import { drcCall } from './sovereign-drc-transport.mjs';
+import { createDrcInboxOutbox } from './sovereign-drc-inbox.mjs';
 
 const denied=()=>({status:'DENIED'});
 const blocked=()=>({status:'BLOCKED'});
@@ -54,7 +55,8 @@ export function createDrcRole(c){
   return evaluatePolicy(t,p.evidence,c.context,{now:now(),verifyEvidence:approved}).decision==='ALLOW';
  }
  const call=(role,body)=>drcCall(c.tls,c.endpoints[role],body);
- const pool=['omega','jackbot'].includes(c.role)?poolFor(c):null;
+ const pool=['goliath-os','omega','jackbot'].includes(c.role)?poolFor(c):null;
+ const transportStore=c.role==='goliath-os'?createDrcInboxOutbox({pool,accountId:c.accountId}):null;
  const nativeAuthority=c.role==='omega'?createOmegaAuthority({audience:'omega-local:'+c.accountId,policyVersion:c.policyVersion,now,
   trustedKeys:[{issuer:'drc-cerberus',keyId:'drc-omega-grant',publicKey:createPublicKey(c.nativeGrantPublic),
    principals:['goliath-os'],capabilities:[RATE_CAPABILITY]}]}):null;
@@ -80,11 +82,15 @@ export function createDrcRole(c){
    const grant=await call('cerberus',{op:'native-grant',hello,candidate});
    if(grant.status!=='APPROVED')return denied();
    const wire=canonical('geb-wire',{hello,candidate,credential:grant.credential}).toString();
+   await transportStore.receive(prepared,wire);
    const result=await call('omega',{op:'execute',wire});
    if(!['COMPLETED','REPLAYED'].includes(result.status))return result;
+   await transportStore.settle(prepared,wire,result);
    const event=await call('jackbot',{op:'event',eventId:result.journal.eventId});
    if(event.status!=='FOUND'||event.event.evidenceRef!==result.bundle.evidence.contentDigest||
     event.event.correlationId!==prepared.task.correlationId)return blocked();
+   await transportStore.acknowledge(prepared,wire,event.event);
+   if(prepareGebTask(hello,candidate,host).status!=='PREPARED_ONLY')return blocked();
    return {...result,event:event.event};
   }
   if(peer!=='goliath-os')return denied();
