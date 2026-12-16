@@ -4,6 +4,8 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import { resolve, join, relative, sep } from 'node:path';
 import { devNull } from 'node:os';
 import { exact, isSha, digest } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
+import { verifyCrfRepositoryIdentityV2 } from '../../../kratt-core/src/sovereign-crf-source-identity.mjs';
+import { acquireCrfRepositorySourceV2 } from '../../../kratt-core/src/sovereign-crf-source-acquisition.mjs';
 
 const fail=()=>Object.freeze({status:'BLOCKED',admission:'DENY',runtimeVerified:false});
 const requireValue=v=>{if(!v)throw Error('CRF_CHECKOUT');};
@@ -16,6 +18,10 @@ const repoPattern=/^(github\.com|gitlab\.com)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-
  * No source execution, network fetch, Git hooks or automatic approval.
  */
 export function inspectCrfCheckout(checkout,pin){
+ return inspectSnapshot(checkout,pin,null);
+}
+
+function inspectSnapshot(checkout,pin,acquired){
  try{
   requireValue(exact(pin,['repository','sha','modulePath'])&&typeof pin.repository==='string'&&
     pin.repository.length<=256&&repoPattern.test(pin.repository)&&!pin.repository.split('/').some(x=>x==='.'||x==='..')&&
@@ -44,6 +50,9 @@ export function inspectCrfCheckout(checkout,pin){
    requireValue(tab>0&&meta.length===3&&['100644','100755'].includes(meta[0])&&meta[1]==='blob'&&isSha(meta[2])&&safePath(path)&&!expected.has(path));
    expected.set(path,{mode:meta[0],sha:meta[2]});
   }
+  const providerFiles=acquired ? new Map(acquired.files.map(file=>[file.path,file])) : null;
+  if(providerFiles)requireValue(providerFiles.size===acquired.fileCount&&providerFiles.size===acquired.files.length);
+  let matchedFiles=0,matchedBytes=0;
   let bytes=0,entries=0;
   const seen=new Set();
   function walk(dir){
@@ -58,14 +67,71 @@ export function inspectCrfCheckout(checkout,pin){
     const content=readFileSync(full);
     requireValue(content.length===s.size&&createHash('sha1').update('blob '+content.length+'\0').update(content).digest('hex')===e.sha);
     requireValue(process.platform==='win32'?e.mode==='100644':Boolean(s.mode&0o111)===(e.mode==='100755'));
+    if(providerFiles&&(pin.modulePath==='.'||path.startsWith(pin.modulePath+'/'))){
+     const moduleRelative=pin.modulePath==='.'?path:path.slice(pin.modulePath.length+1);
+     const remote=providerFiles.get(moduleRelative);
+     requireValue(remote&&remote.mode===e.mode&&remote.blobSha===e.sha&&remote.size===content.length&&
+       remote.sha256===createHash('sha256').update(content).digest('hex')&&
+       remote.contentBase64===content.toString('base64'));
+     matchedFiles++;matchedBytes+=content.length;
+    }
     seen.add(path);
    }
   }
   walk(root);
   requireValue(seen.size===expected.size&&(pin.modulePath==='.'||[...seen].some(p=>p.startsWith(pin.modulePath+'/'))));
   requireValue(git('rev-parse','HEAD').trim()===pin.sha);
+  if(providerFiles)requireValue(matchedFiles===providerFiles.size&&matchedBytes===acquired.totalBytes);
   return Object.freeze({status:'LOCAL_CHECKOUT_MATCH',sourceSha:pin.sha,repository:pin.repository,
    modulePath:pin.modulePath,fileCount:seen.size,snapshotDigest:digest('crf-checkout',{...pin,tree:git('rev-parse',pin.sha+'^{tree}').trim()}),
-   remoteAuthenticated:false,runtimeVerified:false,admission:'DENY'});
+   remoteAuthenticated:false,runtimeVerified:false,admission:'DENY',
+   ...(providerFiles?{providerModuleMatched:true,matchedFiles,matchedBytes}: {})});
  }catch{return fail();}
+}
+
+/**
+ * Trusted-host composition, not a network request handler. The host owns the
+ * checkout, trust snapshots, read-only credential provider and transport.
+ * No caller-supplied acquisition verdict is accepted. Revalidate signed source
+ * authority after the asynchronous provider request, then compare every module
+ * file against the actual Git checkout. Only isolated immutable checkouts are
+ * supported; this is not a lease over mutable files or a build attestation.
+ */
+export async function acquireAndInspectCrfCheckout({
+ checkout,manifest,approval,identityStatement,componentId,hostSnapshot,
+ credentialProvider,fetchImpl
+}={}){
+ const blocked=reason=>Object.freeze({status:'BLOCKED',reason,sourceCheckoutMatched:false,
+  buildVerified:false,runtimeVerified:false,admission:'DENY',productionAdmission:'DENY'});
+ try{
+  if(typeof hostSnapshot!=='function'||typeof credentialProvider!=='function')return blocked('NFC_HOST_REQUIRED');
+  // Copy the signed request before any await; all authority remains host-owned.
+  const m=structuredClone(manifest),a=structuredClone(approval),s=structuredClone(identityStatement);
+  const before=hostSnapshot();
+  const initial=verifyCrfRepositoryIdentityV2(m,a,s,before,{componentId});
+  if(initial.status!=='SOURCE_IDENTITY_V2_SIGNED_ONLY')return blocked('NFC_SOURCE_AUTHORITY');
+  const acquired=await acquireCrfRepositorySourceV2({verifiedIdentity:initial,credentialProvider,fetchImpl});
+  if(acquired.status!=='PROVIDER_SOURCE_ACQUIRED'||acquired.providerAuthenticated!==true)
+   return blocked('NFC_SOURCE_ACQUISITION');
+  const after=hostSnapshot();
+  const current=verifyCrfRepositoryIdentityV2(m,a,s,after,{componentId});
+  if(current.status!=='SOURCE_IDENTITY_V2_SIGNED_ONLY'||current.identityDigest!==initial.identityDigest||
+     current.manifestDigest!==initial.manifestDigest||!Number.isSafeInteger(before?.trust?.revision)||
+     !Number.isSafeInteger(after?.trust?.revision)||after.trust.revision<before.trust.revision||
+     after.minimumRevision<before.minimumRevision||after.now<before.now)
+   return blocked('NFC_SOURCE_AUTHORITY_CHANGED');
+  const identity=current.identity;
+  if(Object.keys(identity).some(key=>acquired[key]!==identity[key]))return blocked('NFC_SOURCE_BINDING');
+  const pin={repository:identity.repositoryPath,sha:identity.commitSHA,modulePath:identity.modulePath};
+  const local=inspectSnapshot(checkout,pin,acquired);
+  if(local.status!=='LOCAL_CHECKOUT_MATCH'||local.providerModuleMatched!==true)
+   return blocked('NFC_CHECKOUT_MISMATCH');
+  return Object.freeze({status:'NFC_SOURCE_CHECKOUT_MATCH',sourceCheckoutMatched:true,
+   sourceIdentityDigest:current.identityDigest,manifestDigest:current.manifestDigest,
+   sourceArtifactDigest:acquired.artifactDigest,snapshotDigest:local.snapshotDigest,
+   provider:identity.provider,repositoryId:identity.repositoryId,repositoryPath:identity.repositoryPath,
+   commitSHA:identity.commitSHA,modulePath:identity.modulePath,tenant:identity.tenant,componentId,
+   matchedFiles:local.matchedFiles,matchedBytes:local.matchedBytes,trustRevision:after.trust.revision,
+   buildVerified:false,runtimeVerified:false,admission:'DENY',productionAdmission:'DENY'});
+ }catch{return blocked('NFC_CHECKOUT_UNAVAILABLE');}
 }
