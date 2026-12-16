@@ -5,16 +5,19 @@ import { generateKeyPairSync, createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acquireAndInspectCrfCheckout } from '../src/omega/sovereign-crf-checkout.mjs';
+import { acquireAndInspectCrfCheckout, verifyNativeCrfBuild } from '../src/omega/sovereign-crf-checkout.mjs';
 import { CIA_VERSION, createTrustStore, digest, signStatement } from '../../kratt-core/src/sovereign-cia-trust.mjs';
 import { REQUIRED } from '../../kratt-core/src/sovereign-release-preflight.mjs';
-import { CRF_SOURCE_IDENTITY_V2 } from '../../kratt-core/src/sovereign-crf-source-identity.mjs';
+import { CRF_SOURCE_IDENTITY_V2, verifyCrfRepositoryIdentityV2 } from '../../kratt-core/src/sovereign-crf-source-identity.mjs';
 
-const now=Date.now(),tenant='nfc-checkout-test',rootSha='a'.repeat(40);
+import { acquireCrfRepositorySourceV2 } from '../../kratt-core/src/sovereign-crf-source-acquisition.mjs';
+
+const now=Date.now(),tenant='nfc-checkout-test',rootSha='a'.repeat(40),builderSha='b'.repeat(40);
+const hash=bytes=>'sha256:'+createHash('sha256').update(bytes).digest('hex');
 const blob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 const response=data=>new Response(JSON.stringify(data),{headers:{'content-type':'application/json'}});
 
-function fixture(t,{provider='github',modulePath='src'}={}){
+function fixture(t,{provider='github',modulePath='src',withBuild=false}={}){
  const root=mkdtempSync(join(tmpdir(),'nfc-checkout-'));
  t.after(()=>rmSync(root,{recursive:true,force:true}));
  const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
@@ -26,14 +29,18 @@ function fixture(t,{provider='github',modulePath='src'}={}){
  mkdirSync(join(root,'src'));
  const files=[{path:'src/main.mjs',bytes:Buffer.from('export const value=42;\n')},
   {path:'src/empty.txt',bytes:Buffer.alloc(0)},{path:'README.md',bytes:Buffer.from('native fixture\n')}];
+ if(withBuild)files.push({path:'src/package-lock.json',bytes:Buffer.from('{"lockfileVersion":3}\n')},
+  {path:'src/Dockerfile',bytes:Buffer.from('FROM node:22\n')});
  for(const f of files)writeFileSync(join(root,f.path),f.bytes);
  git('add','.');git('commit','-qm','native fixture');
  const commitSHA=git('rev-parse','HEAD'),treeSHA=git('rev-parse','HEAD^{tree}');
- const pair=generateKeyPairSync('ed25519');
+ const pair=generateKeyPairSync('ed25519'),builder=generateKeyPairSync('ed25519');
  const trust=revision=>createTrustStore({revision,keys:[{keyId:'root',component:'ARHIDEKT',
   tenant,sourceSha:rootSha,publicKeyPem:pair.publicKey.export({type:'spki',format:'pem'}),
+  notBefore:now-10000,notAfter:now+120000,revoked:false},{keyId:'builder',component:'genesis',
+  tenant,sourceSha:builderSha,publicKeyPem:builder.publicKey.export({type:'spki',format:'pem'}),
   notBefore:now-10000,notAfter:now+120000,revoked:false}]},{minimumRevision:1});
- const host={tenant,minimumRevision:2,rootSourceSha:rootSha,now,trust:trust(4)};
+ const host={tenant,minimumRevision:2,rootSourceSha:rootSha,builderSourceSha:builderSha,now,trust:trust(4)};
  const pin={repository,sha:commitSHA,modulePath};
  const manifest={version:'sovereign-crf/v1',tenant,releaseId:'nfc-checkout',revision:2,
   components:REQUIRED.map(id=>({id,candidates:id===componentId?[pin]:[],selected:id===componentId?pin:null})),
@@ -75,7 +82,7 @@ function fixture(t,{provider='github',modulePath='src'}={}){
   }
   throw Error('unexpected provider route');
  };
- return {root,files,host,trust,identityStatement,fetchFor,
+ return {root,files,host,trust,identityStatement,fetchFor,builder,
   input:{checkout:root,manifest,approval,identityStatement,componentId,hostSnapshot:()=>host,
    credentialProvider,fetchImpl:fetchFor()}};
 }
@@ -134,4 +141,47 @@ test('NFC denies unsigned source and never invokes provider before authority val
  assert.equal(r.reason,'NFC_SOURCE_AUTHORITY');assert.equal(calls,0);
  assert.equal(r.admission,'DENY');assert.equal(r.runtimeVerified,false);
  console.log('NFC_SOURCE_CHECKOUT_CONTRACT_CONFIRMED');
+});
+
+async function signedBuild(f){
+ const {manifest,approval,identityStatement,componentId,credentialProvider,fetchImpl}=f.input;
+ const sourceIdentityEvidence=verifyCrfRepositoryIdentityV2(manifest,approval,identityStatement,f.host,{componentId});
+ const acquired=await acquireCrfRepositorySourceV2({verifiedIdentity:sourceIdentityEvidence,credentialProvider,fetchImpl});
+ assert.equal(acquired.status,'PROVIDER_SOURCE_ACQUIRED');
+ const identity=sourceIdentityEvidence.identity;
+ const dependencyLock=f.files.find(x=>x.path==='src/package-lock.json').bytes;
+ const buildConfig=f.files.find(x=>x.path==='src/Dockerfile').bytes;
+ // Test fixture bytes represent a signed build claim, not an independent build.
+ const buildArtifact=Buffer.from('sandbox artifact contract fixture\n');
+ const runtimeDescriptor={schema:'crf-runtime-identity/v1',componentId,artifactDigest:hash(buildArtifact),
+  instanceId:'fixture-instance',environment:'sandbox',observedAt:now};
+ const body={version:'sovereign-crf-build-provenance/v1',keyId:'builder',issuedAt:now-1000,expiresAt:now+60000,
+  ...identity,sourceIdentityDigest:sourceIdentityEvidence.identityDigest,manifestDigest:sourceIdentityEvidence.manifestDigest,
+  sourceArtifactDigest:acquired.artifactDigest,dependencyLockPath:'package-lock.json',dependencyLockDigest:hash(dependencyLock),
+  buildConfigPath:'Dockerfile',buildConfigDigest:hash(buildConfig),buildArtifactDigest:hash(buildArtifact),
+  buildArtifactSize:buildArtifact.length,builderId:'genesis-ci',builderVersion:'v1',workflowId:'fixture-build',jobId:'node-build',
+  runtimeComponentId:componentId,runtimeArtifactDigest:hash(buildArtifact),
+  runtimeIdentityDigest:digest('crf-runtime-identity-v1',runtimeDescriptor)};
+ const statement=signStatement('crf-build-provenance-v1',body,f.builder.privateKey);
+ return {dependencyLock,buildConfig,buildArtifact,runtimeDescriptor,statement};
+}
+
+test('NFC verifies signed build claim only after actual source and checkout match',async t=>{
+ const f=fixture(t,{withBuild:true}),buildEvidence=await signedBuild(f);
+ const r=await verifyNativeCrfBuild({...f.input,buildEvidence});
+ assert.equal(r.status,'NFC_NATIVE_BUILD_PROVENANCE_MATCH',JSON.stringify(r));
+ assert.equal(r.sourceCheckoutMatched,true);assert.equal(r.buildProvenanceVerified,true);
+ assert.equal(r.buildArtifactDigest,hash(buildEvidence.buildArtifact));
+ assert.equal(r.buildVerified,false);assert.equal(r.reproducibleBuildVerified,false);
+ assert.equal(r.runtimeVerified,false);assert.equal(r.productionAdmission,'DENY');
+});
+
+test('NFC denies missing build evidence, changed build bytes and checkout substitution',async t=>{
+ const f=fixture(t,{withBuild:true}),buildEvidence=await signedBuild(f);
+ assert.equal((await verifyNativeCrfBuild(f.input)).reason,'NFC_BUILD_INPUT_REQUIRED');
+ const changed={...buildEvidence,buildArtifact:Buffer.from('substituted artifact')};
+ assert.equal((await verifyNativeCrfBuild({...f.input,buildEvidence:changed})).reason,'NFC_BUILD_PROVENANCE_DENIED');
+ writeFileSync(join(f.root,'src/main.mjs'),'changed\n');
+ assert.equal((await verifyNativeCrfBuild({...f.input,buildEvidence})).reason,'NFC_CHECKOUT_MISMATCH');
+ console.log('NFC_NATIVE_BUILD_BINDING_CONTRACT_CONFIRMED');
 });
