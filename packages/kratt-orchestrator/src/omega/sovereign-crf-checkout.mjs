@@ -6,6 +6,7 @@ import { devNull } from 'node:os';
 import { exact, isSha, digest } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 import { verifyCrfRepositoryIdentityV2 } from '../../../kratt-core/src/sovereign-crf-source-identity.mjs';
 import { acquireCrfRepositorySourceV2 } from '../../../kratt-core/src/sovereign-crf-source-acquisition.mjs';
+import { verifyCrfBuildProvenance } from '../../../kratt-core/src/sovereign-crf-build-provenance.mjs';
 
 const fail=()=>Object.freeze({status:'BLOCKED',admission:'DENY',runtimeVerified:false});
 const requireValue=v=>{if(!v)throw Error('CRF_CHECKOUT');};
@@ -97,17 +98,45 @@ function inspectSnapshot(checkout,pin,acquired){
  * file against the actual Git checkout. Only isolated immutable checkouts are
  * supported; this is not a lease over mutable files or a build attestation.
  */
-export async function acquireAndInspectCrfCheckout({
+export function acquireAndInspectCrfCheckout(input){
+ return inspectNativeSource(input,false);
+}
+
+/** Verify the signed build claim using the same acquisition and checkout, never
+ * a client-supplied intermediate verdict. No independent rebuild is inferred. */
+export function verifyNativeCrfBuild(input){
+ return inspectNativeSource(input,true);
+}
+
+async function inspectNativeSource({
  checkout,manifest,approval,identityStatement,componentId,hostSnapshot,
- credentialProvider,fetchImpl
-}={}){
+ credentialProvider,fetchImpl,buildEvidence
+}={},requireBuild=false){
  const blocked=reason=>Object.freeze({status:'BLOCKED',reason,sourceCheckoutMatched:false,
-  buildVerified:false,runtimeVerified:false,admission:'DENY',productionAdmission:'DENY'});
+  buildVerified:false,buildProvenanceVerified:false,reproducibleBuildVerified:false,runtimeVerified:false,admission:'DENY',productionAdmission:'DENY'});
  try{
   if(typeof hostSnapshot!=='function'||typeof credentialProvider!=='function')return blocked('NFC_HOST_REQUIRED');
   // Copy the signed request before any await; all authority remains host-owned.
   const m=structuredClone(manifest),a=structuredClone(approval),s=structuredClone(identityStatement);
+  let build=null;
+  if(requireBuild){
+   if(!exact(buildEvidence,['dependencyLock','buildConfig','buildArtifact','runtimeDescriptor','statement']))
+    return blocked('NFC_BUILD_INPUT_REQUIRED');
+   const copyBytes=(value,max)=>{
+    if(!(value instanceof Uint8Array)||value.byteLength<1||value.byteLength>max)
+     throw Error('NFC_BUILD_BYTES');
+    return Buffer.from(value);
+   };
+   build={
+    dependencyLock:copyBytes(buildEvidence.dependencyLock,4*1024*1024),
+    buildConfig:copyBytes(buildEvidence.buildConfig,2*1024*1024),
+    buildArtifact:copyBytes(buildEvidence.buildArtifact,128*1024*1024),
+    runtimeDescriptor:structuredClone(buildEvidence.runtimeDescriptor),
+    statement:structuredClone(buildEvidence.statement)
+   };
+  }
   const before=hostSnapshot();
+  const initialRevision=before?.trust?.revision,initialFloor=before?.minimumRevision,initialNow=before?.now;
   const initial=verifyCrfRepositoryIdentityV2(m,a,s,before,{componentId});
   if(initial.status!=='SOURCE_IDENTITY_V2_SIGNED_ONLY')return blocked('NFC_SOURCE_AUTHORITY');
   const acquired=await acquireCrfRepositorySourceV2({verifiedIdentity:initial,credentialProvider,fetchImpl});
@@ -116,9 +145,9 @@ export async function acquireAndInspectCrfCheckout({
   const after=hostSnapshot();
   const current=verifyCrfRepositoryIdentityV2(m,a,s,after,{componentId});
   if(current.status!=='SOURCE_IDENTITY_V2_SIGNED_ONLY'||current.identityDigest!==initial.identityDigest||
-     current.manifestDigest!==initial.manifestDigest||!Number.isSafeInteger(before?.trust?.revision)||
-     !Number.isSafeInteger(after?.trust?.revision)||after.trust.revision<before.trust.revision||
-     after.minimumRevision<before.minimumRevision||after.now<before.now)
+     current.manifestDigest!==initial.manifestDigest||!Number.isSafeInteger(initialRevision)||
+     !Number.isSafeInteger(after?.trust?.revision)||after.trust.revision<initialRevision||
+     after.minimumRevision<initialFloor||after.now<initialNow)
    return blocked('NFC_SOURCE_AUTHORITY_CHANGED');
   const identity=current.identity;
   if(Object.keys(identity).some(key=>acquired[key]!==identity[key]))return blocked('NFC_SOURCE_BINDING');
@@ -126,12 +155,18 @@ export async function acquireAndInspectCrfCheckout({
   const local=inspectSnapshot(checkout,pin,acquired);
   if(local.status!=='LOCAL_CHECKOUT_MATCH'||local.providerModuleMatched!==true)
    return blocked('NFC_CHECKOUT_MISMATCH');
-  return Object.freeze({status:'NFC_SOURCE_CHECKOUT_MATCH',sourceCheckoutMatched:true,
+  const provenance=requireBuild?verifyCrfBuildProvenance({...build,sourceIdentityEvidence:current,
+   sourceAcquisition:acquired,host:after}):null;
+  if(requireBuild&&provenance?.status!=='CRF_BUILD_PROVENANCE_VERIFIED')return blocked('NFC_BUILD_PROVENANCE_DENIED');
+  return Object.freeze({status:requireBuild?'NFC_NATIVE_BUILD_PROVENANCE_MATCH':'NFC_SOURCE_CHECKOUT_MATCH',sourceCheckoutMatched:true,
    sourceIdentityDigest:current.identityDigest,manifestDigest:current.manifestDigest,
    sourceArtifactDigest:acquired.artifactDigest,snapshotDigest:local.snapshotDigest,
    provider:identity.provider,repositoryId:identity.repositoryId,repositoryPath:identity.repositoryPath,
    commitSHA:identity.commitSHA,modulePath:identity.modulePath,tenant:identity.tenant,componentId,
    matchedFiles:local.matchedFiles,matchedBytes:local.matchedBytes,trustRevision:after.trust.revision,
-   buildVerified:false,runtimeVerified:false,admission:'DENY',productionAdmission:'DENY'});
+   buildVerified:false,buildProvenanceVerified:requireBuild,reproducibleBuildVerified:false,
+   ...(provenance?{buildArtifactDigest:provenance.buildArtifactDigest,runtimeIdentityDigest:provenance.runtimeIdentityDigest,
+     builderId:provenance.builderId,workflowId:provenance.workflowId,jobId:provenance.jobId}:{}),
+   runtimeVerified:false,admission:'DENY',productionAdmission:'DENY'});
  }catch{return blocked('NFC_CHECKOUT_UNAVAILABLE');}
 }
