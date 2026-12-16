@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test packages/kratt-core/test/sovereign-crf-build-provenance.test.mjs | tee "$RUNNER_TEMP/crf-build-provenance.log"
-          grep -Fx '# tests 5' "$RUNNER_TEMP/crf-build-provenance.log"
+          grep -Fx '# tests 9' "$RUNNER_TEMP/crf-build-provenance.log"
           grep -Fx '# fail 0' "$RUNNER_TEMP/crf-build-provenance.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/crf-build-provenance.log"
           grep -F 'FTC_BUILD_PROVENANCE_CONTRACT_CONFIRMED' "$RUNNER_TEMP/crf-build-provenance.log"
