@@ -5,6 +5,8 @@ const VERSION='sovereign-crf-build-provenance/v1';
 const ID=/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
 const SHA256=/^sha256:[a-f0-9]{64}$/;
 const SHA1=/^[a-f0-9]{40}$/;
+// Source artifact v1 stores per-file SHA-256 as raw hex; signed digests use sha256:.
+const RAW_SHA256=/^[a-f0-9]{64}$/;
 const BODY_FIELDS=[
   'version','keyId','issuedAt','expiresAt','tenant','componentId',
   'sourceIdentityDigest','manifestDigest','sourceArtifactDigest','provider',
@@ -44,7 +46,7 @@ function inspectAcquisition(acquisition) {
      !isSha(acquisition.commitSHA) ||
      !isDigest(acquisition.artifactDigest) ||
      !Array.isArray(acquisition.files) || acquisition.files.length<1 ||
-     acquisition.files.length>512) return null;
+     acquisition.files.length>512 || acquisition.fileCount!==acquisition.files.length) return null;
 
   const identity={
     tenant:acquisition.tenant,componentId:acquisition.componentId,
@@ -62,12 +64,13 @@ function inspectAcquisition(acquisition) {
     if(!exact(file,['path','mode','blobSha','size','sha256','contentBase64']) ||
        !safePath(file.path) || !['100644','100755'].includes(file.mode) ||
        !SHA1.test(file.blobSha??'') || !Number.isSafeInteger(file.size) ||
-       file.size<1 || !SHA256.test(file.sha256??'') ||
-       typeof file.contentBase64!=='string' || seen.has(file.path)) return null;
+       file.size<0 || file.size>16*1024*1024-totalBytes || !RAW_SHA256.test(file.sha256??'') ||
+       typeof file.contentBase64!=='string' || file.contentBase64.length!==4*Math.ceil(file.size/3) ||
+       seen.has(file.path)) return null;
     const bytes=Buffer.from(file.contentBase64,'base64');
     if(bytes.toString('base64')!==file.contentBase64 ||
        bytes.length!==file.size || gitBlobHash(bytes)!==file.blobSha ||
-       hash(bytes)!==file.sha256) return null;
+       hash(bytes)!=='sha256:'+file.sha256) return null;
     seen.add(file.path);
     totalBytes+=bytes.length;
     if(totalBytes>16*1024*1024) return null;
@@ -119,7 +122,7 @@ export function verifyCrfBuildProvenance({
     const lockSource=lockFile && sourceFile(lockFile.path);
     const configSource=configFile && sourceFile(configFile.path);
     if(!lockFile || !configFile || !lockSource || !configSource ||
-       hash(lockBytes)!==lockFile.sha256 || hash(configBytes)!==configFile.sha256 ||
+       hash(lockBytes)!=='sha256:'+lockFile.sha256 || hash(configBytes)!=='sha256:'+configFile.sha256 ||
        !lockBytes.equals(Buffer.from(lockSource.contentBase64,'base64')) ||
        !configBytes.equals(Buffer.from(configSource.contentBase64,'base64')))
       return blocked('CRF_BUILD_MATERIAL_MISMATCH');
