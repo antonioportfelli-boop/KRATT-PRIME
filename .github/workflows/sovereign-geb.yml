@@ -66,6 +66,15 @@ jobs:
           grep -Fx '# fail 0' "$RUNNER_TEMP/crf-source.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/crf-source.log"
           grep -F 'FTC_SOURCE_ACQUISITION_CONFIRMED' "$RUNNER_TEMP/crf-source.log"
+      - name: NFC-03 source authority and checkout composition
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test packages/kratt-orchestrator/test/sovereign-nfc-checkout.test.mjs | tee "$RUNNER_TEMP/nfc-checkout.log"
+          grep -Fx '# tests 6' "$RUNNER_TEMP/nfc-checkout.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/nfc-checkout.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/nfc-checkout.log"
+          grep -F 'NFC_SOURCE_CHECKOUT_CONTRACT_CONFIRMED' "$RUNNER_TEMP/nfc-checkout.log"
       - name: FTC-05 signed build provenance binding contract
         shell: bash
         run: |
