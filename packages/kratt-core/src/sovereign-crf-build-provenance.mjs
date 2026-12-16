@@ -17,6 +17,18 @@ const BODY_FIELDS=[
   'runtimeIdentityDigest'
 ];
 const RUNTIME_FIELDS=['schema','componentId','artifactDigest','instanceId','environment','observedAt'];
+/** Explicit root-relative material pairs for the selected provider module.
+ * This authenticates bytes and a signed claim, not a build system or lock semantics.
+ * New pairs require review rather than accepting arbitrary paths from a signer. */
+const NODE_CONFIGS=Object.freeze(['Dockerfile','vite.config.ts','tsconfig.json','package.json']);
+const MATERIAL_PAIRS=Object.freeze({
+ 'package-lock.json':NODE_CONFIGS,'pnpm-lock.yaml':NODE_CONFIGS,'yarn.lock':NODE_CONFIGS,
+ 'Cargo.lock':Object.freeze(['Cargo.toml']),
+ 'uv.lock':Object.freeze(['pyproject.toml']),
+ 'poetry.lock':Object.freeze(['pyproject.toml']),
+ 'conan.lock':Object.freeze(['conanfile.py','conanfile.txt','CMakeLists.txt'])
+});
+
 
 const blocked=reason=>Object.freeze({
   status:'BLOCKED',reason,admission:'DENY',buildProvenanceVerified:false,
@@ -116,8 +128,15 @@ export function verifyCrfBuildProvenance({
        sourceIdentityEvidence.manifestDigest===undefined)
       return blocked('CRF_BUILD_SOURCE_BINDING');
 
-    const lockFile=acquired.files.find(file=>file.path==='package-lock.json' || file.path==='pnpm-lock.yaml' || file.path==='yarn.lock');
-    const configFile=acquired.files.find(file=>file.path==='Dockerfile' || file.path==='vite.config.ts' || file.path==='tsconfig.json');
+    if(!exact(statement,['body','signature']) ||
+       !exact(statement.body,BODY_FIELDS)) return blocked('CRF_BUILD_STATEMENT_SHAPE');
+    const body=statement.body;
+    const lockPath=body.dependencyLockPath, configPath=body.buildConfigPath;
+    if(typeof lockPath!=='string'||typeof configPath!=='string'||
+       !Object.hasOwn(MATERIAL_PAIRS,lockPath)||!MATERIAL_PAIRS[lockPath].includes(configPath))
+      return blocked('CRF_BUILD_MATERIAL_PAIR_UNSUPPORTED');
+    const lockFile=acquired.files.find(file=>file.path===lockPath);
+    const configFile=acquired.files.find(file=>file.path===configPath);
     const sourceFile=(path)=>sourceAcquisition.files.find(file=>file.path===path);
     const lockSource=lockFile && sourceFile(lockFile.path);
     const configSource=configFile && sourceFile(configFile.path);
@@ -137,9 +156,6 @@ export function verifyCrfBuildProvenance({
        runtime.artifactDigest!==hash(artifactBytes))
       return blocked('CRF_BUILD_RUNTIME_DESCRIPTOR');
 
-    if(!exact(statement,['body','signature']) ||
-       !exact(statement.body,BODY_FIELDS)) return blocked('CRF_BUILD_STATEMENT_SHAPE');
-    const body=statement.body;
     const now=host?.now;
     if(body.version!==VERSION || body.tenant!==identity.tenant ||
        body.componentId!==identity.componentId ||
