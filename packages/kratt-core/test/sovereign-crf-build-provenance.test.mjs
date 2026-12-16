@@ -5,6 +5,7 @@ import { createTrustStore, digest, signStatement, CIA_VERSION } from '../src/sov
 import { REQUIRED } from '../src/sovereign-release-preflight.mjs';
 import { verifyCrfRepositoryIdentityV2, CRF_SOURCE_IDENTITY_V2 } from '../src/sovereign-crf-source-identity.mjs';
 import { verifyCrfBuildProvenance } from '../src/sovereign-crf-build-provenance.mjs';
+import { acquireCrfRepositorySourceV2 } from '../src/sovereign-crf-source-acquisition.mjs';
 
 const now=Date.parse('2026-12-15T20:00:00Z');
 const tenant='ftc-build-test';
@@ -17,7 +18,7 @@ const artifact=Buffer.from('verified sandbox build artifact\n');
 const lockName='package-lock.json',configName='Dockerfile';
 
 function file(path,bytes) {
- return {path,mode:'100644',blobSha:gitBlob(bytes),size:bytes.length,sha256:hash(bytes),contentBase64:bytes.toString('base64')};
+ return {path,mode:'100644',blobSha:gitBlob(bytes),size:bytes.length,sha256:hash(bytes).slice(7),contentBase64:bytes.toString('base64')};
 }
 function fixture({revoked=false}={}) {
  const root=generateKeyPairSync('ed25519'),builder=generateKeyPairSync('ed25519');
@@ -44,7 +45,7 @@ function fixture({revoked=false}={}) {
  const sourceIdentityEvidence=verifyCrfRepositoryIdentityV2(manifest,approval,identityStatement,host,{componentId:'goliath-os'});
  const identity={tenant,componentId:'goliath-os',provider:'gitlab',repositoryId:'80718519',
   repositoryPath:pin.repository,commitSHA:sourceSha,modulePath:'.'};
- const files=[file(configName,config),file(lockName,lock)].sort((a,b)=>a.path.localeCompare(b.path));
+ const files=[file(configName,config),file(lockName,lock),file('empty.txt',Buffer.alloc(0))].sort((a,b)=>a.path.localeCompare(b.path));
  const sourceArtifactDigest=hash(Buffer.from(JSON.stringify({
   schema:'crf-source-artifact/v1',identity,files:files.map(({path,mode,blobSha,size,sha256})=>({path,mode,blobSha,size,sha256}))
  }),'utf8'));
@@ -79,8 +80,31 @@ function verify(f,overrides={}) {
  });
 }
 
-test('FTC-05 verifies signed build provenance bound to exact provider source, lock, config, artifact and sandbox descriptor',()=>{
- const f=fixture(),result=verify(f);
+test('FTC-05 verifies signed build provenance bound to exact provider source, lock, config, artifact and sandbox descriptor',async()=>{
+ const f=fixture();
+ // Exercise the actual acquisition adapter against controlled GitLab responses.
+ // No live provider or deployed runtime is claimed by this contract test.
+ const files=f.sourceAcquisition.files;
+ const api='https://gitlab.com/api/v4/projects/80718519';
+ const fetchImpl=async (url,options)=>{
+  assert.equal(options.redirect,'error');
+  let payload;
+  if(url===api) payload={id:80718519,path_with_namespace:'3xtrinity/goliath-os'};
+  else if(url===api+'/repository/commits/'+sourceSha) payload={id:sourceSha};
+  else if(url===api+'/repository/tree?ref='+sourceSha+'&recursive=true&per_page=100&page=1')
+   payload=files.map(({path,mode,blobSha})=>({path,mode,id:blobSha,type:'blob'}));
+  else {
+   const match=files.find(x=>url===api+'/repository/files/'+encodeURIComponent(x.path)+'?ref='+sourceSha);
+   assert.ok(match,'unexpected provider endpoint '+url);
+   payload={file_path:match.path,commit_id:sourceSha,encoding:'base64',blob_id:match.blobSha,content:match.contentBase64};
+  }
+  return new Response(JSON.stringify(payload),{headers:{'content-type':'application/json'}});
+ };
+ const acquired=await acquireCrfRepositorySourceV2({verifiedIdentity:f.sourceIdentityEvidence,fetchImpl,
+  credentialProvider:async()=>({provider:'gitlab',repositoryId:'80718519',token:'test-token-only',expiresAt:Date.now()+60000,scopes:['read_api','read_repository']})});
+ assert.equal(acquired.status,'PROVIDER_SOURCE_ACQUIRED',JSON.stringify(acquired));
+ assert.deepEqual(acquired,f.sourceAcquisition);
+ const result=verify(f,{sourceAcquisition:acquired});
  assert.equal(result.status,'CRF_BUILD_PROVENANCE_VERIFIED',JSON.stringify(result));
  assert.equal(result.buildProvenanceVerified,true);
  assert.equal(result.sourceAcquisitionVerified,true);
@@ -105,6 +129,12 @@ test('FTC-05 denies source repository id, commit and acquisition digest substitu
  assert.equal(verify(f,{sourceAcquisition:wrongCommit}).status,'BLOCKED');
  const wrongDigest=structuredClone(f.sourceAcquisition);wrongDigest.artifactDigest='sha256:'+'f'.repeat(64);
  assert.equal(verify(f,{sourceAcquisition:wrongDigest}).status,'BLOCKED');
+ const wrongCount=structuredClone(f.sourceAcquisition);wrongCount.fileCount++;
+ assert.equal(verify(f,{sourceAcquisition:wrongCount}).status,'BLOCKED');
+ const wrongFormat=structuredClone(f.sourceAcquisition);wrongFormat.files[0].sha256='sha256:'+wrongFormat.files[0].sha256;
+ assert.equal(verify(f,{sourceAcquisition:wrongFormat}).status,'BLOCKED');
+ const oversized=structuredClone(f.sourceAcquisition);oversized.files[0].size=17*1024*1024;
+ assert.equal(verify(f,{sourceAcquisition:oversized}).status,'BLOCKED');
 });
 
 test('FTC-05 denies revoked, expired and untrusted GENESIS builder attestations',()=>{
