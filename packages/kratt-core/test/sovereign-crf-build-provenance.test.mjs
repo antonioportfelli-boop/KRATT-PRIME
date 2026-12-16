@@ -20,7 +20,7 @@ const lockName='package-lock.json',configName='Dockerfile';
 function file(path,bytes) {
  return {path,mode:'100644',blobSha:gitBlob(bytes),size:bytes.length,sha256:hash(bytes).slice(7),contentBase64:bytes.toString('base64')};
 }
-function fixture({revoked=false}={}) {
+function fixture({revoked=false,selectedLock=lockName,selectedConfig=configName,extra=[]}={}) {
  const root=generateKeyPairSync('ed25519'),builder=generateKeyPairSync('ed25519');
  const trust=createTrustStore({revision:7,keys:[
   {keyId:'root',component:'ARHIDEKT',tenant,sourceSha:rootSha,
@@ -45,13 +45,13 @@ function fixture({revoked=false}={}) {
  const sourceIdentityEvidence=verifyCrfRepositoryIdentityV2(manifest,approval,identityStatement,host,{componentId:'goliath-os'});
  const identity={tenant,componentId:'goliath-os',provider:'gitlab',repositoryId:'80718519',
   repositoryPath:pin.repository,commitSHA:sourceSha,modulePath:'.'};
- const files=[file(configName,config),file(lockName,lock),file('empty.txt',Buffer.alloc(0))].sort((a,b)=>a.path.localeCompare(b.path));
+ const files=[file(selectedConfig,config),file(selectedLock,lock),file('empty.txt',Buffer.alloc(0)),...extra].sort((a,b)=>a.path.localeCompare(b.path));
  const sourceArtifactDigest=hash(Buffer.from(JSON.stringify({
   schema:'crf-source-artifact/v1',identity,files:files.map(({path,mode,blobSha,size,sha256})=>({path,mode,blobSha,size,sha256}))
  }),'utf8'));
  const sourceAcquisition={status:'PROVIDER_SOURCE_ACQUIRED',provider:'gitlab',repositoryId:identity.repositoryId,
   repositoryPath:identity.repositoryPath,tenant,componentId:identity.componentId,commitSHA:identity.commitSHA,
-  modulePath:identity.modulePath,fileCount:files.length,totalBytes:lock.length+config.length,
+  modulePath:identity.modulePath,fileCount:files.length,totalBytes:files.reduce((sum,f)=>sum+f.size,0),
   artifactDigest:sourceArtifactDigest,files,providerAuthenticated:true,sourceAcquisitionVerified:true,
   buildProvenanceVerified:false,runtimeVerified:false,admission:'DENY'};
  const runtimeDescriptor={schema:'crf-runtime-identity/v1',componentId:'goliath-os',
@@ -62,8 +62,8 @@ function fixture({revoked=false}={}) {
   sourceIdentityDigest:sourceIdentityEvidence.identityDigest,manifestDigest:sourceIdentityEvidence.manifestDigest,
   sourceArtifactDigest,provider:'gitlab',repositoryId:identity.repositoryId,repositoryPath:identity.repositoryPath,
   commitSHA:identity.commitSHA,modulePath:identity.modulePath,
-  dependencyLockPath:lockName,dependencyLockDigest:hash(lock),
-  buildConfigPath:configName,buildConfigDigest:hash(config),
+  dependencyLockPath:selectedLock,dependencyLockDigest:hash(lock),
+  buildConfigPath:selectedConfig,buildConfigDigest:hash(config),
   buildArtifactDigest:hash(artifact),buildArtifactSize:artifact.length,
   builderId:'genesis-ci-1',builderVersion:'v1',workflowId:'sovereign-build',jobId:'node22-build',
   runtimeComponentId:runtimeDescriptor.componentId,runtimeArtifactDigest:runtimeDescriptor.artifactDigest,
@@ -156,4 +156,40 @@ test('FTC-05 never upgrades signed runtime descriptor into live runtime or repro
  const production={...f.runtimeDescriptor,environment:'production'};
  assert.equal(verify(f,{runtimeDescriptor:production}).status,'BLOCKED');
  console.log('FTC_BUILD_PROVENANCE_CONTRACT_CONFIRMED');
+});
+
+test('NRF signed selection is independent of competing recognized files',()=>{
+ const f=fixture({selectedLock:'pnpm-lock.yaml',selectedConfig:'vite.config.ts',
+  extra:[file('package-lock.json',Buffer.from('other lock')),file('Dockerfile',Buffer.from('other config'))]});
+ assert.equal(verify(f).status,'CRF_BUILD_PROVENANCE_VERIFIED');
+ const result=verify(f,{dependencyLock:Buffer.from('other lock')});
+ assert.equal(result.status,'BLOCKED');
+});
+test('NRF explicitly supports Rust, Python and Conan material pairs without asserting a build',()=>{
+ for(const [selectedLock,selectedConfig] of [
+  ['Cargo.lock','Cargo.toml'],['uv.lock','pyproject.toml'],['poetry.lock','pyproject.toml'],
+  ['conan.lock','conanfile.py'],['conan.lock','conanfile.txt'],['conan.lock','CMakeLists.txt'],
+  ['package-lock.json','package.json']
+ ]){
+  const f=fixture({selectedLock,selectedConfig}),result=verify(f);
+  assert.equal(result.status,'CRF_BUILD_PROVENANCE_VERIFIED',selectedLock+' '+selectedConfig);
+  assert.equal(result.reproducibleBuildVerified,false);
+  assert.equal(result.runtimeVerified,false);
+  assert.equal(result.admission,'DENY');
+ }
+});
+test('NRF denies cross-toolchain pair and arbitrary signed material paths',()=>{
+ for(const [selectedLock,selectedConfig] of [
+  ['Cargo.lock','Dockerfile'],['uv.lock','Cargo.toml'],['custom.lock','package.json'],
+  ['package-lock.json','other.json'],['constructor','package.json']
+ ]){
+  const f=fixture({selectedLock,selectedConfig});
+  assert.equal(verify(f).reason,'CRF_BUILD_MATERIAL_PAIR_UNSUPPORTED');
+ }
+});
+test('NRF denies signed path substitution even when competing material bytes are present',()=>{
+ const f=fixture({extra:[file('pnpm-lock.yaml',Buffer.from('different lock'))]});
+ const body={...f.body,dependencyLockPath:'pnpm-lock.yaml'};
+ const statement=signStatement('crf-build-provenance-v1',body,f.builder.privateKey);
+ assert.equal(verify(f,{statement}).reason,'CRF_BUILD_MATERIAL_MISMATCH');
 });
