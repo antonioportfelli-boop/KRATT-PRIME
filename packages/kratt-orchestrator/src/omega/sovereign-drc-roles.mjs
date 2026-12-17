@@ -1,3 +1,5 @@
+import { reviewPacket } from './relativity/boundary.mjs';
+import { appendReceipt } from './relativity/ledger.mjs';
 import { createPrivateKey, createPublicKey, randomUUID, sign } from 'node:crypto';
 import { Pool } from 'pg';
 import { CIA_VERSION, canonical, digest, exact, signStatement, createTrustStore, validWindow, isId, isSha } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
@@ -31,6 +33,7 @@ export function createDrcRole(c){
  const trust=createTrustStore(c.snapshot,{minimumRevision:c.minimumRevision});
  const now=()=>Date.now();
  const host={enabled:true,tenant:c.tenant,accountId:c.accountId,policyVersion:c.policyVersion,sourceCommit:c.pins.omega,
+  relativity:c.relativity,approvedEvidenceDigests:c.approvedEvidenceDigests,
   pins:c.pins,context:c.context,trust,now,uip:{expected:c.expected,minimumVersion:1,allowedCapabilities:[GEB_ACTION]}};
  const key=c.signingKey?createPrivateKey(c.signingKey):null;
  const statement=(kind,b)=>signStatement(kind,{version:CIA_VERSION,keyId:c.keyId,...b},key);
@@ -53,6 +56,7 @@ export function createDrcRole(c){
    t.constraints.challenge!==u.challenge||t.constraints.omegaSourceSha!==c.pins.omega||t.constraints.policyVersion!==c.policyVersion||
    !exact(p.budget,['units','currency','reservationId'])||p.budget.units!==1||p.budget.currency!=='compute-unit'||
    p.budget.reservationId!==reservationId(c.tenant,t.task_id))return false;
+  try{reviewPacket(p,host,now());}catch{return false;}
   return evaluatePolicy(t,p.evidence,c.context,{now:now(),verifyEvidence:approved}).decision==='ALLOW';
  }
  const call=(role,body)=>drcCall(c.tls,c.endpoints[role],body);
@@ -120,7 +124,7 @@ export function createDrcRole(c){
    const p={task,envelope,grants:[root],evidence,budget};
    if(!checkBase(hello,p))return denied();
    const attestations={};
-   for(const role of roles){
+   for(const role of (c.relativity?['toepaera','pandora','cerberus']:roles)){
     const a=await call(role,{op:'attest',hello,packet:p});
     if(a.status!=='APPROVED'||!verifyRole('attestation:'+role,a.statement,role))return denied();
     attestations[role]=a.statement;
@@ -131,6 +135,10 @@ export function createDrcRole(c){
    const grant=await call('cerberus',{op:'native-grant',hello,candidate});
    if(grant.status!=='APPROVED')return denied();
    const wire=canonical('geb-wire',{hello,candidate,credential:grant.credential}).toString();
+   const review=reviewPacket(p,host,now());
+   if(review)await appendReceipt(pool,c,key,review,'evaluation',{
+    binding:prepared.bindingDigest,task:prepared.requestDigest,attestations,
+    grantDigest:digest('admission-receipt',grant.credential),expiresAt:grant.credential.expiresAt});
    await transportStore.receive(prepared,wire);
    const result=await call('omega',{op:'execute',wire});
    if(!['COMPLETED','REPLAYED'].includes(result.status))return result;
@@ -140,6 +148,9 @@ export function createDrcRole(c){
     event.event.correlationId!==prepared.task.correlationId)return blocked();
    await transportStore.acknowledge(prepared,wire,event.event);
    if(prepareGebTask(hello,candidate,host).status!=='PREPARED_ONLY')return blocked();
+   if(review)await appendReceipt(pool,c,key,review,'execution',{
+    binding:prepared.bindingDigest,receipt:result.bundle.receipt,verification:result.verification,
+    eventDigest:digest('delivery',event.event),eventId:result.journal.eventId});
    return {...result,event:event.event};
   }
   if(peer!=='goliath-os')return denied();
