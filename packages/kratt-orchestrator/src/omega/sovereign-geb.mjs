@@ -33,7 +33,8 @@ export function prepareGebTask(hello,candidate,host){
    u.sourceSha!==host.pins['goliath-os']||u.destinationSha!==host.pins['kratt-prime']||
    !u.capabilities.includes(GEB_ACTION))return denied('GEB_DISCOVERY');
   const proof=verifyCandidate(JSON.stringify(packet),{trust:host.trust,pins:host.pins,tenant,now,
-   context:host.context,readOnlyActions:[GEB_ACTION],resourceLimit:1});
+   context:host.context,readOnlyActions:[GEB_ACTION],resourceLimit:1,
+   delegationPolicy:host.delegationPolicy,minimumDelegationRevision:host.minimumDelegationRevision});
   if(!proof.verified||proof.source!==u.source||proof.destination!==u.destination||
    proof.nonce!==u.challenge)return denied('GEB_CIA');
   const t=packet.task, c=t.constraints, b=packet.budget;
