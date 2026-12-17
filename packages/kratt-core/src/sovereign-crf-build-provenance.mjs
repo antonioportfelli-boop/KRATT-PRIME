@@ -221,3 +221,55 @@ export function verifyCrfBuildProvenance({
 
 export const CRF_BUILD_PROVENANCE_V1=VERSION;
 export const CRF_BUILD_PROVENANCE_FIELDS=Object.freeze([...BODY_FIELDS]);
+
+
+/**
+ * Deterministic interoperability projection of the existing verified CRF claim
+ * into in-toto Statement v1 / SLSA provenance v1 fields. The original signed
+ * CRF claim must remain attached. This output is NOT a signed SLSA attestation,
+ * does not establish a SLSA level, and does not establish a reproducible build.
+ * Trusted host selects the builder/build-type mapping and output label.
+ */
+export function projectCrfSlsaProvenance(input,profile){
+ const deny=reason=>Object.freeze({status:'BLOCKED',reason,admission:'DENY',slsaLevelVerified:false});
+ try{
+  const verified=verifyCrfBuildProvenance(input);
+  if(verified.status!=='CRF_BUILD_PROVENANCE_VERIFIED')return deny('SLSA_CRF_CLAIM_UNVERIFIED');
+  const body=input.statement.body;
+  const uri=value=>{
+   if(typeof value!=='string'||value.length>512)return false;
+   try{const u=new URL(value);return u.protocol==='https:'&&u.href===value&&!u.username&&!u.password&&!u.search&&!u.hash;}catch{return false;}
+  };
+  if(!exact(profile,['builderId','builderVersion','builderUri','buildType','artifactName'])||
+   profile.builderId!==body.builderId||profile.builderVersion!==body.builderVersion||
+   !uri(profile.builderUri)||!uri(profile.buildType)||!safePath(profile.artifactName))
+   return deny('SLSA_PROFILE_UNVERIFIED');
+  const repo='git+https://'+body.repositoryPath;
+  const material=(path,d)=>({name:path,digest:{sha256:d.slice(7)}});
+  const statement={
+   _type:'https://in-toto.io/Statement/v1',
+   subject:[material(profile.artifactName,body.buildArtifactDigest)],
+   predicateType:'https://slsa.dev/provenance/v1',
+   predicate:{
+    buildDefinition:{
+     buildType:profile.buildType,
+     externalParameters:{repository:repo,repositoryId:body.repositoryId,commit:body.commitSHA,modulePath:body.modulePath,
+      dependencyLockPath:body.dependencyLockPath,buildConfigPath:body.buildConfigPath},
+     internalParameters:{},
+     resolvedDependencies:[
+      {uri:repo,digest:{sha1:body.commitSHA}},
+      material('crf-source-artifact',body.sourceArtifactDigest),
+      material(body.dependencyLockPath,body.dependencyLockDigest),
+      material(body.buildConfigPath,body.buildConfigDigest)
+     ]
+    },
+    runDetails:{builder:{id:profile.builderUri,version:{crfBuilder:body.builderVersion}},
+     metadata:{invocationId:body.workflowId+'/'+body.jobId}}
+   }
+  };
+  return Object.freeze({status:'SLSA_STATEMENT_PROJECTION_ONLY',statement,
+   statementDigest:digest('crf-slsa-projection',statement),
+   sourceStatementDigest:digest('crf-build-provenance-v1',input.statement),
+   signatureAttached:false,slsaLevelVerified:false,independentBuildVerified:false,admission:'DENY'});
+ }catch{return deny('SLSA_PROJECTION_UNAVAILABLE');}
+}
