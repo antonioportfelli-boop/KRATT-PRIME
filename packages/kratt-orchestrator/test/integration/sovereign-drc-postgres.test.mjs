@@ -1,3 +1,4 @@
+import { observeDecision,signedProjection } from '../../src/omega/relativity/observatory.mjs';
 import { sample } from '../fixtures/relativity.mjs';
 import { hash,seal } from '../../src/omega/relativity/contracts.mjs';
 import { recordDigest } from '../../src/omega/relativity/knowledge.mjs';
@@ -175,6 +176,15 @@ async function exercise(t,assured){
  await assert.rejects(drcCall({ca},endpoints['goliath-os'],input));
  assert.equal((await frame({...input,budget:{...budget,units:2}})).status,'DENIED');
  assert.equal((await frame({...input,evidence:[{...evidence[0],metadata:{tampered:true}}]})).status,'DENIED');
+ if(assured){
+  await stop('omega','SIGKILL');
+  await assert.rejects(frame(),/DRC_CHILD_EXIT/);
+  assert.equal((await pool.query('SELECT state FROM drc_inbox')).rows[0].state,'RECEIVED');
+  assert.equal((await pool.query('SELECT count(*) FROM omega_journal_entries WHERE journal_id=$1',[accountId])).rows[0].count,'0');
+  assert.equal((await pool.query('SELECT count(*) FROM omega_journal_entries WHERE journal_id=$1',[journalFor(tenant)])).rows[0].count,'1');
+  await stop('goliath-os','SIGKILL');await startRole('omega');await startRole('goliath-os');
+  console.log('RG_ADMISSION_RECOVERY durable signed review and inbox exist before execution');
+ }
  // Drop the event reader before submission: computation commits but the
  // delivery acknowledgement cannot complete. The gateway must not return a
  // completed result; its signed receipt and delivery intent survive.
@@ -226,6 +236,20 @@ async function exercise(t,assured){
   await stop('omega');await startRole('omega');
   await stop('goliath-os');await startRole('goliath-os');
   assert.equal((await frame()).status,"REPLAYED");
+  await assert.rejects(observeDecision(pool,opts,task.task_id),/READ_DENIED/);
+  const view=await observeDecision(pool,{...opts,principal:'observer',
+    authorize:scope=>scope.tenant===tenant&&scope.principal==='observer'},task.task_id);
+  assert.equal(view.health,'DELIVERED');
+  const projection=signedProjection(view,keys['goliath-os'].privateKey);
+  assert.equal(JSON.parse(projection).tuple[2],task.task_id);
+  if(process.env.RG_EVIDENCE_DIR){
+   const path=process.env.RG_EVIDENCE_DIR;
+   await writeFile(join(path,'observatory.json'),JSON.stringify(view,null,2));
+   await writeFile(join(path,'projection.json'),projection);
+   await writeFile(join(path,'observer-public.pem'),pem(keys['goliath-os'].publicKey,'spki'));
+   await writeFile(join(path,'db-statistics.json'),JSON.stringify((await pool.query(
+    'SELECT pg_database_size(current_database())::text AS database_bytes, pg_total_relation_size(\'omega_journal_entries\')::text AS journal_bytes, (SELECT count(*)::int FROM omega_journal_entries) AS entries')).rows[0]));
+  }
   const head=recorded[1].entryHash;
   assert.deepEqual(await readReceipts(pool,{...opts,expectedHead:head}),recorded);
   console.log('RG_DRC_VERIFIED',JSON.stringify({commit,decisionId:task.task_id,processes:pids.size,
