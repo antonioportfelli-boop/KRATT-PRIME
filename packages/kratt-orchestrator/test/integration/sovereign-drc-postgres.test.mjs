@@ -41,9 +41,12 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  for(const [i,role] of certRoles.entries()){
   const k=join(dir,role+'.key'),csr=join(dir,role+'.csr'),crt=join(dir,role+'.pem');
   openssl('req','-new','-newkey','ed25519','-nodes','-keyout',k,'-out',csr,'-subj','/CN='+role);
-  openssl('x509','-req','-in',csr,'-CA',caCert,'-CAkey',caKey,'-set_serial',String(i+1),'-out',crt,'-days','1');
+  const workloadId='spiffe://sandbox.3xtrinity.test/tenant/'+tenant+'/role/'+role;
+  const extensions=join(dir,role+'.ext');
+  await writeFile(extensions,'subjectAltName=URI:'+workloadId+'\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth,clientAuth\n');
+  openssl('x509','-req','-in',csr,'-CA',caCert,'-CAkey',caKey,'-set_serial',String(i+1),'-out',crt,'-days','1','-extfile',extensions);
   const cert=await readFile(crt,'utf8');
-  tls[role]={key:await readFile(k,'utf8'),cert,ca};
+  tls[role]={key:await readFile(k,'utf8'),cert,ca,workloadId};
   fingerprints[role]=new X509Certificate(cert).fingerprint256;
  }
  const signingRoles=['ARHIDEKT','goliath-os','kratt-prime','omega','cerberus','toepaera','pandora','frame-9'];
@@ -76,7 +79,7 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
   approvedEvidenceDigests:evidence.map(e=>digest('evidence-record',e)),nativeGrantPublic:pem(native.publicKey,'spki')};
  function cfg(role){
   const c={...common,role,keyId:'key:'+role,tls:tls[role],floorPath:join(dir,role+'.floor'),
-   peers:[{role:role==='goliath-os'?'frame-9':'goliath-os',fingerprint:fingerprints[role==='goliath-os'?'frame-9':'goliath-os']}]};
+   peers:[{role:role==='goliath-os'?'frame-9':'goliath-os',fingerprint:fingerprints[role==='goliath-os'?'frame-9':'goliath-os'],workloadId:tls[role==='goliath-os'?'frame-9':'goliath-os'].workloadId}]};
   if(['goliath-os','cerberus','toepaera','pandora'].includes(role))c.signingKey=pem(keys[role].privateKey,'pkcs8');
   if(role==='cerberus')c.nativeGrantPrivate=pem(native.privateKey,'pkcs8');
   if(['goliath-os','omega','jackbot'].includes(role)){c.databaseUrl=process.env.KRATT_INFERENCE_TEST_DATABASE_URL;c.schema=schema;}
@@ -99,7 +102,7 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  async function startRole(role,c=cfg(role)){
   const x=await child(c);assert.equal(x.response.pid,x.p.pid);assert.ok(x.response.port>0);
   pids.add(x.p.pid);configs.set(role,{...x,c});
-  endpoints[role]={port:x.response.port,fingerprint:fingerprints[role]};
+  endpoints[role]={port:x.response.port,fingerprint:fingerprints[role],workloadId:tls[role].workloadId};
  }
  async function stop(role,signal='SIGTERM'){
   const {p}=configs.get(role);const done=once(p,'exit');p.kill(signal);await done;children.delete(p);
@@ -110,6 +113,14 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  }
  for(const role of serviceRoles)await startRole(role);
  assert.equal(pids.size,6);
+ // A trusted CA and matching fingerprint are insufficient if the expected
+ // workload URI is wrong. Downgrade and mismatched local identity also fail.
+ await assert.rejects(drcCall(tls['frame-9'],{...endpoints['goliath-os'],workloadId:tls.omega.workloadId},{op:'telemetry'}));
+ await assert.rejects(drcCall(tls['frame-9'],{port:endpoints['goliath-os'].port,fingerprint:fingerprints['goliath-os']},{op:'telemetry'}));
+ await assert.rejects(drcCall({...tls['frame-9'],workloadId:tls.unknown.workloadId},endpoints['goliath-os'],{op:'telemetry'}));
+ const strictTelemetry=await drcCall(tls['frame-9'],endpoints['goliath-os'],{op:'telemetry'});
+ assert.equal(strictTelemetry.status,'OK');
+ console.log('DRC_WORKLOAD_URI_BINDING_CONFIRMED pinned certificate and URI SAN, downgrade refused');
  // A synthetic observation tests the signed transport contract, not device truth.
  const observedAt=Date.now();
  const observation={schema_version:'3xt-fabric-event/v1',event_id:'drc-observation-1',
