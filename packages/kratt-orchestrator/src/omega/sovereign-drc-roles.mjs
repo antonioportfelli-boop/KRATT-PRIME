@@ -1,6 +1,7 @@
 import { createPrivateKey, createPublicKey, randomUUID, sign } from 'node:crypto';
 import { Pool } from 'pg';
 import { CIA_VERSION, canonical, digest, exact, signStatement, createTrustStore, validWindow, isId, isSha } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
+import { verifyWorkloadBinding } from '../../../kratt-core/src/sovereign-workload-binding.mjs';
 import { validateFabricEvent } from '../../../kratt-core/src/fabric-event.mjs';
 import { canonicalTaskDigest, evaluatePolicy } from '../../../kratt-core/src/policy.mjs';
 import { validateEvidenceRecord } from '../../../kratt-core/src/contracts.mjs';
@@ -64,10 +65,10 @@ export function createDrcRole(c){
  // Optional host-enrolled observer. A valid signature authenticates a claim,
  // not the accuracy of measured hardware, runtime attestation or admission.
  // No database write or external action: replay is intentionally read-only.
- function observe(input,peer){
+ function observe(input,peer,peerFingerprint){
   try{
    const enrollment=c.frame9Observation;
-   if(peer!=='frame-9'||!exact(enrollment,['nodeId','agentId'])||
+   if(peer!=='frame-9'||!exact(enrollment,['nodeId','agentId','statement'])||
     !isId(enrollment.nodeId)||!isId(enrollment.agentId)||
     !isSha(c.pins['frame-9'])||!isSha(c.pins['goliath-os'])||
     !exact(input,['op','event','statement'])||input.op!=='observe-frame9')return denied();
@@ -103,14 +104,19 @@ export function createDrcRole(c){
     b.eventDigest!==digest('frame9-observation-event',e)||
     !trust.verify('frame9-observation',s,{component:'frame-9',tenant:c.tenant,sourceSha:b.sourceSha,now:clock}))
      return denied();
+   const binding=verifyWorkloadBinding(enrollment.statement,{trust,pins:c.pins,tenant:c.tenant,now:clock,
+    peerRole:peer,peerFingerprint,audience:'goliath-os',capability:'frame9-observation',
+    nodeId:e.source.node_id,agentId:e.source.agent_id,claim:s});
+   if(binding.status!=='WORKLOAD_BINDING_VERIFIED')return denied();
    return Object.freeze({status:'SIGNED_OBSERVATION_ACCEPTED',eventDigest:b.eventDigest,
+    workloadId:binding.workloadId,enrollmentDigest:binding.enrollmentDigest,
     sourceSha:b.sourceSha,trustRevision:trust.revision,verification:'SIGNED_CLAIM_ONLY',
     hardwareVerified:false,runtimeVerified:false,persisted:false,dispatchAllowed:false,admission:'DENY'});
   }catch{return denied();}
  }
- async function handle(input,peer){
+ async function handle(input,peer,peerFingerprint){
   if(c.role==='goliath-os'){
-   if(input?.op==='observe-frame9')return observe(input,peer);
+   if(input?.op==='observe-frame9')return observe(input,peer,peerFingerprint);
    if(peer!=='frame-9'||!exact(input,['op','task','root','evidence','budget'])||input.op!=='submit')return denied();
    const {task,root,evidence,budget}=input,g=root?.body;
    if(!g||!verifyRole('grant',root,'ARHIDEKT')||!validWindow(g,now()))return denied();
