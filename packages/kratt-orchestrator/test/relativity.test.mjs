@@ -111,3 +111,34 @@ test('RG11 contradiction, wrong claim alignment, repeated source, no cache reuse
   cache.invalidate(g.host.pins[0]);assert.equal(cache.stats().size,0);
   assert.equal(cache.evaluate(g.d,{...g.host,pins:[]},{now:g.now}).baselineDecision,null);
 });
+
+import {compareAgents,review,revalidationQueue} from '../src/omega/relativity/review.mjs';
+import {reviewers} from './fixtures/relativity-agents.mjs';
+test('RG12 signed dissent, shared roots, forged identity and amplification',()=>{
+  const f=sample(),{enrollment,submissions}=reviewers(f);
+  const run=()=>compareAgents(f.d,f.host,enrollment,submissions,f.now);
+  const result=run();assert.equal(result.independentEvidenceSets,1);assert.equal(result.disagreement,2/3);
+  assert.equal(result.consensusCandidate,null);
+  submissions.push(submissions[0]);assert.throws(run);submissions.pop();
+  submissions[0].body.authenticated_identity='other';assert.throws(run);
+  enrollment[1].key=enrollment[0].key;assert.throws(run,/ENROLLMENT/);
+});
+test('RG13 loop, revision, policy and compute bounds',()=>{
+  const {d,host,now,input}=sample();
+  const c={trigger:'NEW_EVIDENCE',decision:d,now,tokens:2};
+  assert.equal(review(d,host,[c],{now}).reason,'CYCLE');
+  assert.equal(review(d,host,[c],{now,tokens:1}).reason,'BUDGET');
+  assert.equal(review(d,host,[],{now,compute:1}).reason,'BUDGET');
+  input.context.availableMiB=96;c.decision=seal(input);
+  assert.equal(review(d,host,[c],{now}).history[1].choice,'fallback');
+  input.policySnapshot.minSecurity=0;c.decision=seal(input);
+  assert.equal(review(d,host,[c],{now}).state,'DENIED');
+});
+test('RG14 skew, expiration, review, delayed updates and historical replay',()=>{
+  const {d,host,now}=sample();
+  assert.equal(revalidationQueue([d],now+90000)[0].state,'REVIEW');
+  assert.equal(review(d,host,[],{now:d.validUntil}).state,'EXPIRED');
+  assert.equal(evaluateDecision(d,host,{now:now-1}).baselineDecision,null);
+  assert.equal(evaluateDecision(d,host,{now}).admission,'NONE');
+  assert.throws(()=>review(d,host,[{trigger:'NEW_EVIDENCE',now:now-1}],{now}));
+});
