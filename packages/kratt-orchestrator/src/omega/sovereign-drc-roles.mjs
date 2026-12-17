@@ -61,6 +61,10 @@ export function createDrcRole(c){
  }
  const call=(role,body)=>drcCall(c.tls,c.endpoints[role],body);
  const pool=['goliath-os','omega','jackbot'].includes(c.role)?poolFor(c):null;
+ const scoped=databaseUrl=>poolFor({databaseUrl,schema:c.schema});
+ const reviewPools=c.role==='goliath-os'&&c.relativity?
+  {writer:scoped(c.reviewWriterUrl),guard:scoped(c.reviewGuardUrl)}:null;
+ const fencePool=c.role==='omega'&&(c.relativity||c.fenceUrl)?scoped(c.fenceUrl):pool;
  const transportStore=c.role==='goliath-os'?createDrcInboxOutbox({pool,accountId:c.accountId}):null;
  const nativeAuthority=c.role==='omega'?createOmegaAuthority({audience:'omega-local:'+c.accountId,policyVersion:c.policyVersion,now,
   trustedKeys:[{issuer:'drc-cerberus',keyId:'drc-omega-grant',publicKey:createPublicKey(c.nativeGrantPublic),
@@ -136,7 +140,7 @@ export function createDrcRole(c){
    if(grant.status!=='APPROVED')return denied();
    const wire=canonical('geb-wire',{hello,candidate,credential:grant.credential}).toString();
    const review=reviewPacket(p,host,now());
-   if(review)await appendReceipt(pool,c,key,review,'evaluation',{
+   if(review)await appendReceipt(reviewPools,c,key,review,'evaluation',{
     binding:prepared.bindingDigest,task:prepared.requestDigest,attestations,
     grantDigest:digest('admission-receipt',grant.credential),expiresAt:grant.credential.expiresAt});
    await transportStore.receive(prepared,wire);
@@ -148,7 +152,7 @@ export function createDrcRole(c){
     event.event.correlationId!==prepared.task.correlationId)return blocked();
    await transportStore.acknowledge(prepared,wire,event.event);
    if(prepareGebTask(hello,candidate,host).status!=='PREPARED_ONLY')return blocked();
-   if(review)await appendReceipt(pool,c,key,review,'execution',{
+   if(review)await appendReceipt(reviewPools,c,key,review,'execution',{
     binding:prepared.bindingDigest,receipt:result.bundle.receipt,verification:result.verification,
     eventDigest:digest('delivery',event.event),eventId:result.journal.eventId});
    return {...result,event:event.event};
@@ -172,7 +176,7 @@ export function createDrcRole(c){
    return denied();
   }
   if(c.role==='omega'&&exact(input,['op','wire'])&&input.op==='execute'){
-   const m=createPostgresOmegaLeaseManager({pool,journalId:c.accountId});
+   const m=createPostgresOmegaLeaseManager({pool:fencePool,journalId:c.accountId});
    const a=await m.acquire({ownerId:randomUUID(),ttlMs:30000});
    if(a.status!=='ACQUIRED')return blocked();
    let result;
@@ -192,5 +196,5 @@ export function createDrcRole(c){
   }
   return denied();
  }
- return Object.freeze({handle,close:async()=>{if(pool)await pool.end();}});
+ return Object.freeze({handle,close:async()=>{await Promise.all([...new Set([pool,fencePool,reviewPools?.writer,reviewPools?.guard].filter(Boolean))].map(p=>p.end()));}});
 }
