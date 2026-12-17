@@ -61,7 +61,7 @@ export const unique=xs=>new Set(xs).size===xs.length;
 export const positive=w=>validate(weights,w)&&w.some(n=>n>0);
 export function seal(input){
   const inputDigest=hash(input);
-  const d={...input,inputDigest,decisionId:'rg-'+inputDigest.slice(7)};
+  const d={...structuredClone(input),inputDigest,decisionId:'rg-'+inputDigest.slice(7)};
   check(d);
   return d;
 }
@@ -94,3 +94,12 @@ export function parseEnvelope(raw){
   requireThat(digestCanonicalRequest(d).canonical.text===raw,'NONCANONICAL');
   return check(d);
 }
+function freezeSchema(node){
+  if(node&&typeof node==='object'&&!Object.isFrozen(node)){
+    Object.values(node).forEach(freezeSchema);
+    Object.freeze(node);
+  }
+}
+freezeSchema(definitions);
+freezeSchema(lenses);
+freezeSchema(kinds);
