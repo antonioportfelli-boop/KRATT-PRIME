@@ -47,3 +47,67 @@ test('RG05 preference conflict, absent and invalid weights',()=>{
   assert.equal(numericDistance(2,3,4,1),0);
   assert.equal(computeStability([]).stability,null);
 });
+
+import {analyze,generateScenarios,createAnalyzer} from '../src/omega/relativity/scenarios.mjs';
+import {dependencyGraph} from '../src/omega/relativity/knowledge.mjs';
+import {challenge} from '../src/omega/relativity/probes.mjs';
+test('RG06 interventions bounded, policy injection rejected, unknown coverage retained',()=>{
+  const f=sample(),{host,now}=f;
+  const r=analyze(f.d,host,{now});
+  assert.equal(r.scenarios.find(x=>x.field==='outage').choice,'fallback');
+  assert.equal(r.scenarios.find(x=>x.field==='at').choice,null);
+  assert.equal(r.scenarios.find(x=>x.field==='omit').choice,null);
+  assert.equal(r.scenarios.find(x=>x.field==='deadlineMs').choice,null);
+  f.input.resourceBudget.maxScenarios=1;
+  assert.equal(analyze(seal(f.input),host,{now}).evaluationStatus,'INSUFFICIENT_COVERAGE');
+  const q=generateScenarios(f.d);q.items[0].field='policy';
+  assert.throws(()=>analyze(f.d,host,{now,q}));
+});
+test('RG07 cycle, reverse dependencies and minimal roots',()=>{
+  const f=sample();f.input.assumptions[0].dependencies=['a1'];assert.throws(()=>evaluate(f),/CYCLE/);
+  const g=dependencyGraph([{id:'1',dependencies:[]},{id:'2',dependencies:['1']},{id:'3',dependencies:['2']}]);
+  assert.deepEqual(g.impact(['2']),['2','3']);assert.deepEqual(g.minimal(['1','2']),['1']);
+});
+test('RG08 wrong tenant, privacy, live finance, scope, policy replacement and resource limits',()=>{
+  for(const property of ['tenant','principal','policyDigest']){
+    const f=sample();f.host[property]='other';assert.equal(evaluate(f).baselineDecision,null);
+  }
+  for(const [key,value] of [['environment','PRODUCTION'],['privacy','RAW'],['finance',true],['scope','transfer']]){
+    const f=sample();f.input.policySnapshot[key]=value;assert.throws(()=>evaluate(f));
+  }
+  const f=sample();f.input.candidateAction.units=2;assert.equal(evaluate(f).baselineDecision,'fallback');
+  f.input.policySnapshot.minSecurity=0;assert.equal(evaluate(f).baselineDecision,null);
+});
+test('RG09 seeded property and permutation invariance',()=>{
+  const {d,host,now}=sample();
+  for(let seed=0;seed<32;seed++){
+    const q=generateScenarios(d,{seed,samples:7});
+    const r=analyze(d,host,{now,q});
+    for(const [k,v] of Object.entries(r))if(k.endsWith('Sensitivity')||['stability','flipRate','rankingStability'].includes(k))
+      assert.ok(v>=0&&v<=1&&Number.isFinite(v));
+    assert.ok(!r.scenarios.some(x=>x.choice==='insecure'));
+    q.items.reverse();assert.deepEqual(analyze(d,host,{now,q}),r);
+    q.items.push(q.items[0]);assert.equal(analyze(d,host,{now,q}).stability,r.stability);
+  }
+  for(const weight of [-1,0,NaN,Infinity,Number.MAX_VALUE]) assert.throws(()=>computeStability([{weight,distance:0}]));
+  assert.throws(()=>numericDistance(1,3,0,0));
+});
+test('RG10 adversarial input cannot set policy, amplify or inject',()=>{
+  const {d,host,now}=sample(),r=challenge(d,host,now);
+  assert.equal(r.blocking,false);assert.equal(r.findings.length,12);
+  assert.equal(r.findings.find(x=>x.name==='INSTRUCTIONS').code,'ENVELOPE');
+});
+test('RG11 contradiction, wrong claim alignment, repeated source, no cache reuse on policy change',()=>{
+  const f=sample(),x=f.input,e=x.evidenceReferences[0];
+  const second={...e,id:'e2',stance:'CONTRADICTS'};
+  x.evidenceReferences.push(second);x.factualClaims[0].references.push('e2');
+  f.host.pins.push(recordDigest(x.tenantId,second));assert.equal(evaluate(f).baselineDecision,null);
+  second.stance='SUPPORTS';f.host.pins.push(recordDigest(x.tenantId,second));
+  assert.equal(evaluate(f).verification.rows[0].origins.length,1);
+  x.factualClaims[0].value='altered';assert.equal(evaluate(f).baselineDecision,null);
+  const g=sample(),cache=createAnalyzer();
+  cache.evaluate(g.d,g.host,{now:g.now});cache.evaluate(g.d,g.host,{now:g.now});
+  assert.equal(cache.stats().hits,1);
+  cache.invalidate(g.host.pins[0]);assert.equal(cache.stats().size,0);
+  assert.equal(cache.evaluate(g.d,{...g.host,pins:[]},{now:g.now}).baselineDecision,null);
+});
