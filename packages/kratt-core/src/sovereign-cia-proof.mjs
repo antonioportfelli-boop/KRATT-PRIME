@@ -20,10 +20,24 @@ function wire(input){
 function scopeValid(b){
  return [b.tenant,b.source,b.destination,b.taskId,b.capability,b.nonce].every(isId)&&isSha(b.sourceSha)&&isSha(b.destinationSha)&&isDigest(b.taskDigest)&&b.source!==b.destination;
 }
+// Host-owned additional restrictions; never grant a permission denied by CIA.
+const DELEGATION_FIELDS=['source','destination','capability','targetType','targetId','maxUnits'];
+function checkDelegationPolicy(policy,minimumRevision,b,task,budget){
+ if(!exact(policy,['revision','rules'])||!Number.isSafeInteger(minimumRevision)||minimumRevision<1||
+  !Number.isSafeInteger(policy.revision)||policy.revision<minimumRevision||
+  !Array.isArray(policy.rules)||policy.rules.length>128)return false;
+ const valid=policy.rules.every(r=>exact(r,DELEGATION_FIELDS)&&
+  [r.source,r.destination,r.capability,r.targetType,r.targetId].every(isId)&&
+  LINKS.some(([a,z])=>a===r.source&&z===r.destination)&&
+  Number.isSafeInteger(r.maxUnits)&&r.maxUnits>0);
+ return valid&&policy.rules.some(r=>r.source===b.source&&r.destination===b.destination&&
+  r.capability===b.capability&&r.targetType===task.target.resource_type&&
+  r.targetId===task.target.resource_id&&budget.units<=r.maxUnits);
+}
 /** Verify a signed candidate using existing KRATT policy. Never creates an execution lease.
  * host dependencies must originate from trusted composition, never from wire data.
  */
-export function verifyCandidate(input,{trust,pins,tenant,now,context,readOnlyActions,resourceLimit}={}){
+export function verifyCandidate(input,{trust,pins,tenant,now,context,readOnlyActions,resourceLimit,delegationPolicy,minimumDelegationRevision}={}){
  try {
   const p=wire(input);
   if(!exact(p,['task','envelope','grants','attestations','evidence','budget'])||!exact(p.envelope,['body','signature'])||
@@ -60,6 +74,9 @@ export function verifyCandidate(input,{trust,pins,tenant,now,context,readOnlyAct
   if(!exact(p.budget,['units','currency','reservationId'])||!Number.isSafeInteger(p.budget.units)||p.budget.units<1||
    p.budget.currency!=='compute-unit'||!isId(p.budget.reservationId)||
    !Number.isSafeInteger(resourceLimit)||p.budget.units>resourceLimit)return DENY('CIA_BUDGET');
+  const scoped=delegationPolicy!==undefined||minimumDelegationRevision!==undefined;
+  if(scoped&&!checkDelegationPolicy(delegationPolicy,minimumDelegationRevision,b,t.value,p.budget))
+   return DENY('CIA_DELEGATION_POLICY');
   const details={cerberus:digest('policy-context',checked.value),toepaera:digest('evidence-set',p.evidence),pandora:digest('budget',p.budget)};
   for(const role of ['cerberus','toepaera','pandora']){
    const a=p.attestations[role];
@@ -72,7 +89,8 @@ export function verifyCandidate(input,{trust,pins,tenant,now,context,readOnlyAct
   const decision=evaluatePolicy(t.value,p.evidence,checked.value,{now,verifyEvidence:e=>verified.has(digest('evidence-record',e))});
   if(decision.decision!=='ALLOW')return DENY('CIA_EXISTING_POLICY_'+decision.decision);
   return Object.freeze({admission:'DENY',verified:true,reason:'CIA_PROOF_ONLY',tenant,source:b.source,destination:b.destination,
-   taskId:b.taskId,nonce:b.nonce,envelopeDigest,expiresAt:b.expiresAt,destinationSha:b.destinationSha});
+   taskId:b.taskId,nonce:b.nonce,envelopeDigest,expiresAt:b.expiresAt,destinationSha:b.destinationSha,
+   ...(scoped?{delegationPolicyRevision:delegationPolicy.revision,delegationPolicyDigest:digest('cia-delegation-policy',delegationPolicy)}:{})});
  }catch{return DENY('CIA_INVALID_OR_UNAVAILABLE');}
 }
 
