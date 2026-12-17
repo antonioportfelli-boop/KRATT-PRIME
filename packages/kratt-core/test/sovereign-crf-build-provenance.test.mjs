@@ -4,7 +4,7 @@ import { createHash, generateKeyPairSync } from 'node:crypto';
 import { createTrustStore, digest, signStatement, CIA_VERSION } from '../src/sovereign-cia-trust.mjs';
 import { REQUIRED } from '../src/sovereign-release-preflight.mjs';
 import { verifyCrfRepositoryIdentityV2, CRF_SOURCE_IDENTITY_V2 } from '../src/sovereign-crf-source-identity.mjs';
-import { verifyCrfBuildProvenance } from '../src/sovereign-crf-build-provenance.mjs';
+import { verifyCrfBuildProvenance, projectCrfSlsaProvenance } from '../src/sovereign-crf-build-provenance.mjs';
 import { acquireCrfRepositorySourceV2 } from '../src/sovereign-crf-source-acquisition.mjs';
 
 const now=Date.parse('2026-12-15T20:00:00Z');
@@ -192,4 +192,33 @@ test('NRF denies signed path substitution even when competing material bytes are
  const body={...f.body,dependencyLockPath:'pnpm-lock.yaml'};
  const statement=signStatement('crf-build-provenance-v1',body,f.builder.privateKey);
  assert.equal(verify(f,{statement}).reason,'CRF_BUILD_MATERIAL_MISMATCH');
+});
+
+
+const slsaInput=f=>({sourceIdentityEvidence:f.sourceIdentityEvidence,sourceAcquisition:f.sourceAcquisition,
+ dependencyLock:f.lock,buildConfig:f.config,buildArtifact:f.artifact,runtimeDescriptor:f.runtimeDescriptor,
+ statement:f.statement,host:f.host});
+const slsaProfile={builderId:'genesis-ci-1',builderVersion:'v1',
+ builderUri:'https://example.invalid/genesis',buildType:'https://example.invalid/build/v1',artifactName:'build/artifact.bin'};
+test('GENOME SLSA projection binds exact signed claim and artifact bytes without asserting a level',()=>{
+ const f=fixture(),input=slsaInput(f),result=projectCrfSlsaProvenance(input,slsaProfile);
+ assert.equal(result.status,'SLSA_STATEMENT_PROJECTION_ONLY');
+ assert.equal(result.statement._type,'https://in-toto.io/Statement/v1');
+ assert.equal(result.statement.predicateType,'https://slsa.dev/provenance/v1');
+ assert.deepEqual(result.statement.subject,[{name:slsaProfile.artifactName,digest:{sha256:hash(f.artifact).slice(7)}}]);
+ assert.equal(result.statement.predicate.buildDefinition.resolvedDependencies[0].digest.sha1,sourceSha);
+ assert.equal(result.sourceStatementDigest,digest('crf-build-provenance-v1',f.statement));
+ assert.equal(result.statementDigest,projectCrfSlsaProvenance(input,slsaProfile).statementDigest);
+ assert.equal(result.signatureAttached,false);
+ assert.equal(result.slsaLevelVerified,false);
+ assert.equal(result.independentBuildVerified,false);
+ assert.equal(result.admission,'DENY');
+});
+test('GENOME SLSA projection refuses bad claim, wrong builder and unsafe profile',()=>{
+ const f=fixture(),input=slsaInput(f);
+ assert.equal(projectCrfSlsaProvenance({...input,buildArtifact:Buffer.from('changed')},slsaProfile).reason,'SLSA_CRF_CLAIM_UNVERIFIED');
+ for(const profile of [{...slsaProfile,builderId:'other'},{...slsaProfile,builderUri:'https://user:pass@example.invalid/x'},
+  {...slsaProfile,artifactName:'../escape'},{...slsaProfile,buildType:'file:///tmp/x'}])
+  assert.equal(projectCrfSlsaProvenance(input,profile).reason,'SLSA_PROFILE_UNVERIFIED');
+ console.log('GENOME_SLSA_PROJECTION_CONFIRMED');
 });
