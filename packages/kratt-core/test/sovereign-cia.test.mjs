@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { PrimeStore } from '../src/prime-store.mjs';
 import { canonicalTaskDigest } from '../src/policy.mjs';
 import { CIA_VERSION, canonical, digest, signStatement, createTrustStore } from '../src/sovereign-cia-trust.mjs';
-import { verifyCandidate, reserveCandidate, verifyPeerReceipt } from '../src/sovereign-cia-proof.mjs';
+import { verifyCandidate, reserveCandidate, verifyPeerReceipt, delegationScopeDigest } from '../src/sovereign-cia-proof.mjs';
 
 const now=Date.parse('2026-12-15T12:00:00Z');
 const roles=['ARHIDEKT','goliath-os','frame-9','kratt-prime','cerberus','toepaera','pandora'];
@@ -130,4 +130,55 @@ test('CIA signed peer receipt binds result and destination',()=>{
  assert.equal(verifyPeerReceipt(JSON.stringify(receipt),p,value,f.host),true);
  assert.equal(verifyPeerReceipt(JSON.stringify(receipt),p,{status:'other'},f.host),false);
  assert.equal(verifyPeerReceipt(JSON.stringify(receipt),{...p,destinationSha:'b'.repeat(40)},value,f.host),false);
+});
+
+function scopedFixture(){
+ const f=fixture(),{packet:p,host:h}=f;
+ h.requireScopedDelegation=true;
+ const bound=delegationScopeDigest({context:h.context,trustRevision:h.trust.revision,evidence:p.evidence,budget:p.budget});
+ const root=signStatement('grant',{...p.grants[0].body,delegationScopeDigest:bound},keys.ARHIDEKT.privateKey);
+ const child=signStatement('grant',{...p.grants[1].body,delegationScopeDigest:bound,parentDigest:digest('grant-record',root)},keys['goliath-os'].privateKey);
+ p.grants=[root,child];
+ p.envelope=signStatement('task',{...p.envelope.body,grantDigest:digest('grant-record',child)},keys['frame-9'].privateKey);
+ for(const role of Object.keys(p.attestations)){
+  p.attestations[role]=signStatement('attestation:'+role,{...p.attestations[role].body,envelopeDigest:digest('task-record',p.envelope)},keys[role].privateKey);
+ }
+ return f;
+}
+test('GENOME scoped delegation binds root and child to approved context without execution authority',()=>{
+ const f=scopedFixture(),r=check(f);
+ assert.equal(r.verified,true,JSON.stringify(r));
+ assert.equal(r.delegationScopeDigest,f.packet.grants[0].body.delegationScopeDigest);
+ assert.equal(r.trustRevision,2);assert.equal(r.admission,'DENY');
+});
+test('GENOME host requiring scoped delegation rejects legacy and mixed chains',()=>{
+ const legacy=fixture();legacy.host.requireScopedDelegation=true;
+ assert.equal(check(legacy).reason,'CIA_DELEGATION_SCOPE_REQUIRED');
+ const f=scopedFixture();
+ const {delegationScopeDigest:ignored,...body}=f.packet.grants[1].body;
+ f.packet.grants[1]=signStatement('grant',body,keys['goliath-os'].privateKey);
+ assert.equal(check(f).reason,'CIA_GRANT');
+});
+test('GENOME refuses changed approved budget, evidence or policy even with fresh role attestations',()=>{
+ for(const [role,mutate,material] of [
+  ['pandora',f=>{f.packet.budget.units=1;},f=>f.packet.budget],
+  ['toepaera',f=>{f.packet.evidence[0].metadata={alternative:true};},f=>f.packet.evidence],
+  ['cerberus',f=>{f.host.context.authorities.push('extra');},f=>f.host.context]
+ ]){
+  const f=scopedFixture();mutate(f);
+  const domain={pandora:'budget',toepaera:'evidence-set',cerberus:'policy-context'}[role];
+  f.packet.attestations[role]=signStatement('attestation:'+role,{...f.packet.attestations[role].body,
+   detailDigest:digest(domain,material(f))},keys[role].privateKey);
+  assert.equal(check(f).reason,'CIA_GRANT');
+ }
+});
+test('GENOME refuses changed trust revision even when all signing keys remain valid',()=>{
+ const f=scopedFixture();f.host.trust=createTrustStore({...snapshot(),revision:3},{minimumRevision:2});
+ assert.equal(check(f).reason,'CIA_GRANT');
+});
+test('GENOME refuses legitimate delegate attempting to replace root scoped approval',()=>{
+ const f=scopedFixture();
+ f.packet.grants[1]=signStatement('grant',{...f.packet.grants[1].body,delegationScopeDigest:'sha256:'+'f'.repeat(64)},keys['goliath-os'].privateKey);
+ assert.equal(check(f).reason,'CIA_GRANT');
+ console.log('GENOME_SCOPED_DELEGATION_CONFIRMED');
 });

@@ -6,6 +6,15 @@ import { CIA_VERSION, exact, digest, isId, isSha, isDigest, validWindow, within 
 
 const SCOPE=['tenant','source','destination','sourceSha','destinationSha','taskDigest','taskId','capability','nonce'];
 const GRANT=['version','keyId','issuedAt','expiresAt','issuer','subject','parentDigest',...SCOPE];
+const SCOPED_GRANT=[...GRANT,'delegationScopeDigest'];
+/** Binds the existing one-hop grant chain to exact policy, trust, evidence and budget.
+ * This is a digest contract, not an execution credential or a new grant engine.
+ * Callers must use the validated trusted context, never a caller-selected policy.
+ */
+export function delegationScopeDigest({context,trustRevision,evidence,budget}){
+ if(!Number.isSafeInteger(trustRevision)||trustRevision<1)throw new TypeError('CIA_DELEGATION_REVISION');
+ return digest('delegation-scope-v1',{context,trustRevision,evidence,budget});
+}
 const ENVELOPE=['version','keyId','issuedAt','expiresAt','grantDigest',...SCOPE];
 const ATTEST=['version','keyId','issuedAt','expiresAt','tenant','envelopeDigest','decision','detailDigest'];
 const RECEIPT=['version','keyId','issuedAt','expiresAt','tenant','envelopeDigest','resultDigest'];
@@ -23,7 +32,7 @@ function scopeValid(b){
 /** Verify a signed candidate using existing KRATT policy. Never creates an execution lease.
  * host dependencies must originate from trusted composition, never from wire data.
  */
-export function verifyCandidate(input,{trust,pins,tenant,now,context,readOnlyActions,resourceLimit}={}){
+export function verifyCandidate(input,{trust,pins,tenant,now,context,readOnlyActions,resourceLimit,requireScopedDelegation=false}={}){
  try {
   const p=wire(input);
   if(!exact(p,['task','envelope','grants','attestations','evidence','budget'])||!exact(p.envelope,['body','signature'])||
@@ -43,10 +52,15 @@ export function verifyCandidate(input,{trust,pins,tenant,now,context,readOnlyAct
   // Root grants are request-bound; only GOLIATH may delegate, one hop.
   const expected=b.source==='goliath-os'?[['ARHIDEKT','goliath-os']]:[['ARHIDEKT','goliath-os'],['goliath-os',b.source]];
   if(p.grants.length!==expected.length)return DENY('CIA_GRANT_DEPTH');
+  const scoped=Object.hasOwn(p.grants[0]?.body??{},'delegationScopeDigest');
+  if(requireScopedDelegation===true&&!scoped)return DENY('CIA_DELEGATION_SCOPE_REQUIRED');
+  if(requireScopedDelegation!==true&&requireScopedDelegation!==false)return DENY('CIA_DELEGATION_CONFIG');
+  const boundScope=scoped?delegationScopeDigest({context:checked.value,trustRevision:trust?.revision,evidence:p.evidence,budget:p.budget}):null;
   let parent=null, parentDigest=null;
   for(let i=0;i<expected.length;i++){
    const g=p.grants[i], [issuer,subject]=expected[i];
-   if(!exact(g,['body','signature'])||!shape(g.body,GRANT)||!same(g.body,b)||
+   if(!exact(g,['body','signature'])||!shape(g.body,scoped?SCOPED_GRANT:GRANT)||!same(g.body,b)||
+    (scoped&&g.body.delegationScopeDigest!==boundScope)||
     g.body.issuer!==issuer||g.body.subject!==subject||g.body.parentDigest!==parentDigest||
     !validWindow(g.body,now)||(parent&&!within(g.body,parent))||
     !trust.verify('grant',g,{component:issuer,tenant,sourceSha:pins?.[issuer],now}))return DENY('CIA_GRANT');
@@ -72,7 +86,8 @@ export function verifyCandidate(input,{trust,pins,tenant,now,context,readOnlyAct
   const decision=evaluatePolicy(t.value,p.evidence,checked.value,{now,verifyEvidence:e=>verified.has(digest('evidence-record',e))});
   if(decision.decision!=='ALLOW')return DENY('CIA_EXISTING_POLICY_'+decision.decision);
   return Object.freeze({admission:'DENY',verified:true,reason:'CIA_PROOF_ONLY',tenant,source:b.source,destination:b.destination,
-   taskId:b.taskId,nonce:b.nonce,envelopeDigest,expiresAt:b.expiresAt,destinationSha:b.destinationSha});
+   taskId:b.taskId,nonce:b.nonce,envelopeDigest,expiresAt:b.expiresAt,destinationSha:b.destinationSha,
+   ...(scoped?{delegationScopeDigest:boundScope,trustRevision:trust.revision}:{})});
  }catch{return DENY('CIA_INVALID_OR_UNAVAILABLE');}
 }
 
