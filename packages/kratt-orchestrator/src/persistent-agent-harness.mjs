@@ -31,8 +31,9 @@ export function createPersistentAgentHarness({store,session,verifyCheckpoint,now
   tail=next.catch(()=>{});return next;
  }
  function apply(saga,checkpoint){
-  if(!eventValid(checkpoint)||checkpoint.revision!==saga.version+1||
-   checkpoint.observedAt<Date.parse(saga.updatedAt)||checkpoint.observedAt>now())throw Error('HARNESS_CHECKPOINT_ORDER');
+  const clock=now();
+  if(!isTime(clock)||clock<=0||!eventValid(checkpoint)||checkpoint.revision!==saga.version+1||
+   checkpoint.observedAt<Date.parse(saga.updatedAt)||checkpoint.observedAt>clock)throw Error('HARNESS_CHECKPOINT_ORDER');
   const moved=transitionSaga(saga,checkpoint.state,{id:entryId(checkpoint.revision),
    at:new Date(checkpoint.observedAt).toISOString(),taskDigest:checkpoint.taskDigest,
    planDigest:checkpoint.planDigest,evidenceDigest:checkpoint.evidenceDigest});
