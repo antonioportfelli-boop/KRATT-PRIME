@@ -142,3 +142,25 @@ test('RG14 skew, expiration, review, delayed updates and historical replay',()=>
   assert.equal(evaluateDecision(d,host,{now}).admission,'NONE');
   assert.throws(()=>review(d,host,[{trigger:'NEW_EVIDENCE',now:now-1}],{now}));
 });
+
+import {reviewPacket} from '../src/omega/relativity/boundary.mjs';
+import {digest} from '../../kratt-core/src/sovereign-cia-trust.mjs';
+test('RG15-18 live scope is narrower than historical review and has a hard deadline',()=>{
+  const {input,host,now}=sample({scope:'omega.sandbox.rate'});
+  const e={source:{source_id:'host',revision:'local'},result:'VERIFIED',subject:'sandbox-sandbox',
+    observed_at:new Date(now).toISOString(),artifact_digest:input.candidateAction.payloadDigest};
+  const ref=input.evidenceReferences[0]; ref.artifactDigest=digest('evidence-record',e);
+  const decision=seal(input);
+  const config={tenant:'sandbox',policyVersion:'v1',approvedEvidenceDigests:[ref.artifactDigest],
+    accountId:e.subject,relativity:{decision,policyDigest:host.policyDigest,pins:[recordDigest(host.tenant,ref)]}};
+  const packet={evidence:[e],task:{actor:'goliath-os',action:'omega.sandbox.rate',task_id:decision.decisionId,
+    constraints:{quantity:84,duration:2,policyVersion:'v1'}},budget:{units:1},envelope:{body:{expiresAt:decision.validUntil}}};
+  assert.equal(reviewPacket(packet,config,now).report.baselineDecision,'primary');
+  assert.throws(()=>reviewPacket(packet,config,decision.validUntil));
+  for(const mutate of [p=>p.task.constraints.quantity++,p=>p.task.actor='other',p=>p.task.action='external',
+    p=>p.budget.units++,p=>p.evidence[0].source.source_id='other',p=>p.envelope.body.expiresAt++]){
+    const altered=structuredClone(packet);mutate(altered);
+    assert.throws(()=>reviewPacket(altered,config,now));
+  }
+  assert.throws(()=>reviewPacket(packet,{...config,relativity:null},now));
+});

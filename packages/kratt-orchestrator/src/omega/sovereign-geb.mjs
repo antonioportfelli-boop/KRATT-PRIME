@@ -1,3 +1,4 @@
+import { reviewPacket } from './relativity/boundary.mjs';
 import { canonical, digest, exact, isId, isSha } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 import { verifyCandidate } from '../../../kratt-core/src/sovereign-cia-proof.mjs';
 import { verifyHello } from '../../../kratt-core/src/sovereign-uip.mjs';
@@ -42,6 +43,7 @@ export function prepareGebTask(hello,candidate,host){
    !exact(c,['quantity','duration','challenge','omegaSourceSha','policyVersion'])||
    c.challenge!==u.challenge||c.omegaSourceSha!==sourceCommit||c.policyVersion!==policyVersion||
    b.units!==1||b.reservationId!==stableId(tenant,t.task_id))return denied('GEB_SCOPE');
+  reviewPacket(packet,host,now);
   // Every signed artifact's validity is an upper bound for the OMEGA grant.
   const deadline=Math.min(u.expiresAt,proof.expiresAt,Date.parse(host.context.expires_at),
     ...packet.grants.map(g=>g.body.expiresAt),...Object.values(packet.attestations).map(a=>a.body.expiresAt));

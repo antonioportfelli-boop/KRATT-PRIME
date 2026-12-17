@@ -1,3 +1,8 @@
+import { sample } from '../fixtures/relativity.mjs';
+import { hash,seal } from '../../src/omega/relativity/contracts.mjs';
+import { recordDigest } from '../../src/omega/relativity/knowledge.mjs';
+import { journalFor,readReceipts } from '../../src/omega/relativity/ledger.mjs';
+import { createTrustStore } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp,rm,writeFile,readFile } from 'node:fs/promises';
@@ -24,6 +29,10 @@ const openssl=(...args)=>execFileSync('openssl',args,{stdio:'ignore',timeout:150
 const serviceRoles=['cerberus','toepaera','pandora','omega','jackbot','goliath-os'];
 
 test('DRC separate role processes, mTLS, governed settlement, process loss, replay and key rotation',{skip,timeout:120000},async t=>{
+ await exercise(t,false);
+ await exercise(t,true);
+});
+async function exercise(t,assured){
  const dir=await mkdtemp(join(tmpdir(),'drc-')),schema='test_'+randomUUID().replaceAll('-',''),pool=poolFor(schema);
  const children=new Set(),configs=new Map(),endpoints={},pids=new Set();
  t.after(async()=>{
@@ -70,12 +79,27 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  const evidence=[{schema_version:'kratt-prime/v0.1',evidence_id:'drc-fixture-evidence',subject:accountId,claim_type:'INTEGRATION_VERIFIED',
   source:{source_type:'test',source_id:'disposable-drc-fixture',revision:commit},observed_at:new Date(window.issuedAt).toISOString(),
   verification_method:'fixture',result:'VERIFIED',artifact_digest:null,metadata:{}}];
+ let relativity;
+ if(assured){
+  const payload={quantity:task.constraints.quantity,duration:task.constraints.duration};
+  const artifact=hash(payload);
+  Object.assign(evidence[0],{artifact_digest:artifact,observed_at:new Date(start).toISOString(),
+    verification_method:'sandbox-input-digest'});
+  const {input:proposal,host}=sample({now:start,tenant,policy:policyVersion,scope:GEB_ACTION,artifact,payload,revision:commit});
+  const ref=proposal.evidenceReferences[0];
+  ref.source=evidence[0].source.source_id;
+  ref.artifactDigest=digest('evidence-record',evidence[0]);
+  const decision=seal(proposal);
+  relativity={decision,policyDigest:host.policyDigest,pins:[recordDigest(tenant,ref)]};
+  task.task_id=decision.decisionId;
+  await pool.query('INSERT INTO omega_journal_heads(journal_id) VALUES($1)',[journalFor(tenant)]);
+ }
  const budget={units:1,currency:'compute-unit',reservationId:reservationId(tenant,task.task_id)};
  const root=signStatement('grant',{version:CIA_VERSION,keyId:'key:ARHIDEKT',...window,
   tenant,source:expected.source,destination:expected.destination,sourceSha:commit,destinationSha:commit,taskId:task.task_id,
   taskDigest:canonicalTaskDigest(task),capability:GEB_ACTION,nonce:challenge,issuer:'ARHIDEKT',subject:'goliath-os',parentDigest:null},keys.ARHIDEKT.privateKey);
  const input={op:'submit',task,root,evidence,budget};
- const common={enabled:true,tenant,accountId,policyVersion,pins,context,expected,snapshot,minimumRevision:1,
+ const common={enabled:true,relativity,tenant,accountId,policyVersion,pins,context,expected,snapshot,minimumRevision:1,
   approvedEvidenceDigests:evidence.map(e=>digest('evidence-record',e)),nativeGrantPublic:pem(native.publicKey,'spki')};
  function cfg(role){
   const c={...common,role,keyId:'key:'+role,tls:tls[role],floorPath:join(dir,role+'.floor'),
@@ -169,6 +193,7 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  await assert.rejects(frame(),/DRC_CHILD_EXIT/);
  const pending=(await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows;
  assert.equal(pending.length,1);assert.equal(pending[0].state,'SETTLED');assert.equal(pending[0].event_digest,null);
+ if(assured)assert.equal((await pool.query('SELECT count(*) FROM omega_journal_entries WHERE journal_id=$1',[journalFor(tenant)])).rows[0].count,'1');
  const firstBundle=pending[0].bundle;assert.deepEqual(firstBundle.receipt.result,{rate:42});
  const readJournal=()=>createPostgresOmegaJournal({pool,journalId:accountId}).readAll();
  const before=await readJournal();
@@ -188,6 +213,38 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  const again=await frame();assert.equal(again.status,'REPLAYED');assert.deepEqual(again.bundle,firstBundle);
  assert.deepEqual(await readJournal(),before);
  assert.deepEqual((await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows,delivered);
+ if(assured){
+  const opts={tenant,trust:createTrustStore(snapshot,{minimumRevision:1}),sourceSha:commit};
+  const recorded=await readReceipts(pool,opts);
+  assert.deepEqual(recorded.map(x=>x.body.phase),['evaluation','execution']);
+  assert.equal(recorded[1].body.payload.receipt.result.rate,42);
+  assert.equal(recorded[0].body.report.baselineDecision,'primary');
+  assert.equal(recorded[0].body.report.verification.verified,true);
+  assert.equal(recorded[0].body.report.scenarioCoverage.fraction,1);
+  assert.equal(recorded[0].body.report.biasFindings.length,12);
+  assert.equal((await readReceipts(pool,{...opts,tenant:'another'}).catch(()=>[])).length,0);
+  await assert.rejects(readReceipts(pool,{...opts,expectedHead:'wrong'}),/TRUNCATION/);
+  await assert.rejects(readReceipts(pool,{...opts,sourceSha:'0'.repeat(40)}),/PROVENANCE/);
+  // Disabling the profile or losing an approved source on the OMEGA side
+  // must reject even a previously settled, correctly signed request.
+  for(const override of [{relativity:null},{approvedEvidenceDigests:[]},
+      {relativity:{...relativity,policyDigest:hash('substitution')}}]){
+   await stop('omega');await startRole('omega',{...cfg('omega'),...override});
+   await stop('goliath-os');await startRole('goliath-os');
+   assert.equal((await frame()).status,'DENIED');
+   assert.deepEqual(await readJournal(),before);
+  }
+  await stop('omega');await startRole('omega');
+  await stop('goliath-os');await startRole('goliath-os');
+  assert.equal((await frame()).status,"REPLAYED");
+  const head=recorded[1].entryHash;
+  assert.deepEqual(await readReceipts(pool,{...opts,expectedHead:head}),recorded);
+  console.log('RG_DRC_VERIFIED',JSON.stringify({commit,decisionId:task.task_id,processes:pids.size,
+    scenarios:recorded[0].body.report.scenarioCoverage,receipts:recorded.map(r=>r.receiptDigest),
+    outcome:replay.status,rate:replay.bundle.receipt.result.rate,settlements:before.filter(r=>r.key==='omega2-settled-v1').length,
+    eventId:replay.journal.eventId,delivery:delivered[0].state,head}));
+  if(process.env.RG_EVIDENCE_DIR)await writeFile(join(process.env.RG_EVIDENCE_DIR,'receipt-replay.json'),JSON.stringify(recorded,null,2));
+ }
  const tele=await drcCall(tls['frame-9'],endpoints['goliath-os'],{op:'telemetry'});
  assert.equal(tele.status,'OK');assert.ok(tele.counts.accepted>=1);
  // Rotated snapshot on OMEGA rejects the retired GOLIATH signing key.
@@ -200,5 +257,12 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  await stop('omega');
  await assert.rejects(child(oldOmega),/DRC_CHILD_EXIT/);
  assert.deepEqual(await readJournal(),before);
+ if(assured){
+  const opts={tenant,trust:createTrustStore(snapshot,{minimumRevision:1}),sourceSha:commit};
+  await pool.query("UPDATE omega_journal_entries SET value='{}'::jsonb WHERE journal_id=$1 AND sequence=1",[journalFor(tenant)]);
+  await assert.rejects(readReceipts(pool,opts));
+  await assert.rejects(frame(),/DRC_CHILD_EXIT/);
+  assert.deepEqual(await readJournal(),before);
+ }
  console.log('DRC_MULTIPROCESS_CONFIRMED six services plus FRAME client; mTLS; process restart; one durable settlement/event; inbox/outbox delivery recovered; revision rollback denied');
-});
+}
