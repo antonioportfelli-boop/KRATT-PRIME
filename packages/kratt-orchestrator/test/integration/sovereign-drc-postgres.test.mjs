@@ -1,3 +1,5 @@
+import { provision,verifyIsolation } from '../fixtures/relativity-logins.mjs';
+import { Pool } from 'pg';
 import { observeDecision,signedProjection } from '../../src/omega/relativity/observatory.mjs';
 import { sample } from '../fixtures/relativity.mjs';
 import { hash,seal } from '../../src/omega/relativity/contracts.mjs';
@@ -35,10 +37,15 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
 });
 async function exercise(t,assured){
  const dir=await mkdtemp(join(tmpdir(),'drc-')),schema='test_'+randomUUID().replaceAll('-',''),pool=poolFor(schema);
+ const cleanup=[];let urls,observer;
  const children=new Set(),configs=new Map(),endpoints={},pids=new Set();
  t.after(async()=>{
   await Promise.all([...children].map(async p=>{if(p.exitCode!==null||p.signalCode!==null)return;const done=once(p,'exit');p.kill('SIGKILL');await done;}));
-  try{await pool.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');}finally{await pool.end();await rm(dir,{recursive:true,force:true});}
+  try{
+   if(observer)await observer.end();
+   await pool.query('DROP SCHEMA IF EXISTS '+schema+' CASCADE');
+   for(const role of cleanup)await pool.query('DROP ROLE IF EXISTS '+role);
+  }finally{await pool.end();await rm(dir,{recursive:true,force:true});}
  });
  await pool.query('CREATE SCHEMA '+schema);
  for(const m of migrations)await pool.query(m);
@@ -93,7 +100,8 @@ async function exercise(t,assured){
   const decision=seal(proposal);
   relativity={decision,policyDigest:host.policyDigest,pins:[recordDigest(tenant,ref)]};
   task.task_id=decision.decisionId;
-  await pool.query('INSERT INTO omega_journal_heads(journal_id) VALUES($1)',[journalFor(tenant)]);
+  urls=await provision(pool,schema,tenant,accountId,cleanup);
+  observer=new Pool({connectionString:urls.observer,options:'-c search_path='+schema});
  }
  const budget={units:1,currency:'compute-unit',reservationId:reservationId(tenant,task.task_id)};
  const root=signStatement('grant',{version:CIA_VERSION,keyId:'key:ARHIDEKT',...window,
@@ -108,13 +116,16 @@ async function exercise(t,assured){
   if(['goliath-os','cerberus','toepaera','pandora'].includes(role))c.signingKey=pem(keys[role].privateKey,'pkcs8');
   if(role==='cerberus')c.nativeGrantPrivate=pem(native.privateKey,'pkcs8');
   if(['goliath-os','omega','jackbot'].includes(role)){c.databaseUrl=process.env.KRATT_INFERENCE_TEST_DATABASE_URL;c.schema=schema;}
+  if(assured&&role==='goliath-os')Object.assign(c,{databaseUrl:urls.transport,reviewWriterUrl:urls.audit,reviewGuardUrl:urls.guard});
+  if(assured&&role==='omega')Object.assign(c,{databaseUrl:urls.compute,fenceUrl:urls.fence});
+  if(assured&&role==='jackbot')c.databaseUrl=urls.events;
   if(role==='omega'){c.evidenceIdentity={issuer:'drc-evidence',keyId:'drc-evidence-key',audience:'drc-review'};c.evidencePrivate=pem(evidenceKey.privateKey,'pkcs8');c.evidencePublic=pem(evidenceKey.publicKey,'spki');}
   if(role==='goliath-os'){c.endpoints={...endpoints};c.frame9Observation={nodeId:'drc-frame-node',agentId:'drc-frame-agent'};}
   return c;
  }
  async function child(c){
   const path=join(dir,randomUUID()+'.json');await writeFile(path,JSON.stringify(c),{mode:0o600,flag:'wx'});
-  const p=fork(entry,[path],{stdio:['ignore','ignore','pipe','ipc']});
+  const p=fork(entry,[path],{env:{PATH:process.env.PATH},stdio:['ignore','ignore','pipe','ipc']});
   children.add(p);let err='';p.stderr.on('data',d=>{err+=d.toString().slice(0,1000);});
   const response=await new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>{p.kill('SIGKILL');reject(Error('DRC_CHILD_TIMEOUT '+c.role));},20000);
@@ -225,16 +236,17 @@ async function exercise(t,assured){
  assert.deepEqual((await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows,delivered);
  if(assured){
   const opts={tenant,trust:createTrustStore(snapshot,{minimumRevision:1}),sourceSha:commit};
-  const recorded=await readReceipts(pool,opts);
+  await verifyIsolation(urls,schema,tenant);
+  const recorded=await readReceipts(observer,opts);
   assert.deepEqual(recorded.map(x=>x.body.phase),['evaluation','execution']);
   assert.equal(recorded[1].body.payload.receipt.result.rate,42);
   assert.equal(recorded[0].body.report.baselineDecision,'primary');
   assert.equal(recorded[0].body.report.verification.verified,true);
   assert.equal(recorded[0].body.report.scenarioCoverage.fraction,1);
   assert.equal(recorded[0].body.report.biasFindings.length,12);
-  assert.equal((await readReceipts(pool,{...opts,tenant:'another'}).catch(()=>[])).length,0);
-  await assert.rejects(readReceipts(pool,{...opts,expectedHead:'wrong'}),/TRUNCATION/);
-  await assert.rejects(readReceipts(pool,{...opts,sourceSha:'0'.repeat(40)}),/PROVENANCE/);
+  await assert.rejects(readReceipts(observer,{...opts,tenant:'other'}),/OMEGA_PG/);
+  await assert.rejects(readReceipts(observer,{...opts,expectedHead:'wrong'}),/TRUNCATION/);
+  await assert.rejects(readReceipts(observer,{...opts,sourceSha:'0'.repeat(40)}),/PROVENANCE/);
   // Disabling the profile or losing an approved source on the OMEGA side
   // must reject even a previously settled, correctly signed request.
   for(const override of [{relativity:null},{approvedEvidenceDigests:[]},
@@ -247,8 +259,8 @@ async function exercise(t,assured){
   await stop('omega');await startRole('omega');
   await stop('goliath-os');await startRole('goliath-os');
   assert.equal((await frame()).status,"REPLAYED");
-  await assert.rejects(observeDecision(pool,opts,task.task_id),/READ_DENIED/);
-  const view=await observeDecision(pool,{...opts,principal:'observer',
+  await assert.rejects(observeDecision(observer,opts,task.task_id),/READ_DENIED/);
+  const view=await observeDecision(observer,{...opts,principal:'observer',
     authorize:scope=>scope.tenant===tenant&&scope.principal==='observer'},task.task_id);
   assert.equal(view.health,'DELIVERED');
   const projection=signedProjection(view,keys['goliath-os'].privateKey);
@@ -262,7 +274,7 @@ async function exercise(t,assured){
     'SELECT pg_database_size(current_database())::text AS database_bytes, pg_total_relation_size(\'omega_journal_entries\')::text AS journal_bytes, (SELECT count(*)::int FROM omega_journal_entries) AS entries')).rows[0]));
   }
   const head=recorded[1].entryHash;
-  assert.deepEqual(await readReceipts(pool,{...opts,expectedHead:head}),recorded);
+  assert.deepEqual(await readReceipts(observer,{...opts,expectedHead:head}),recorded);
   console.log('RG_DRC_VERIFIED',JSON.stringify({commit,decisionId:task.task_id,processes:pids.size,
     scenarios:recorded[0].body.report.scenarioCoverage,receipts:recorded.map(r=>r.receiptDigest),
     outcome:replay.status,rate:replay.bundle.receipt.result.rate,settlements:before.filter(r=>r.key==='omega2-settled-v1').length,
@@ -284,7 +296,7 @@ async function exercise(t,assured){
  if(assured){
   const opts={tenant,trust:createTrustStore(snapshot,{minimumRevision:1}),sourceSha:commit};
   await pool.query("UPDATE omega_journal_entries SET value='{}'::jsonb WHERE journal_id=$1 AND sequence=1",[journalFor(tenant)]);
-  await assert.rejects(readReceipts(pool,opts));
+  await assert.rejects(readReceipts(observer,opts));
   await assert.rejects(frame(),/DRC_CHILD_EXIT/);
   assert.deepEqual(await readJournal(),before);
  }
