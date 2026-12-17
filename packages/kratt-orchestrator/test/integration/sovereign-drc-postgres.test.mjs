@@ -34,7 +34,7 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  for(const m of migrations)await pool.query(m);
  const tenant='ci-drc',accountId='sandbox-'+tenant,policyVersion='drc-policy-1';
  await pool.query('INSERT INTO omega_journal_heads(journal_id,lease_required) VALUES($1,true)',[accountId]);
- const certRoles=[...serviceRoles,'frame-9','unknown'];
+ const certRoles=[...serviceRoles,'frame-9','frame-alt','unknown'];
  const caKey=join(dir,'ca.key'),caCert=join(dir,'ca.pem');
  openssl('req','-x509','-newkey','ed25519','-nodes','-keyout',caKey,'-out',caCert,'-subj','/CN=DRC disposable CA','-days','1');
  const ca=await readFile(caCert,'utf8'),tls={},fingerprints={};
@@ -75,6 +75,11 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
   tenant,source:expected.source,destination:expected.destination,sourceSha:commit,destinationSha:commit,taskId:task.task_id,
   taskDigest:canonicalTaskDigest(task),capability:GEB_ACTION,nonce:challenge,issuer:'ARHIDEKT',subject:'goliath-os',parentDigest:null},keys.ARHIDEKT.privateKey);
  const input={op:'submit',task,root,evidence,budget};
+ const enrollment=signStatement('workload-enrollment',{version:CIA_VERSION,keyId:'key:ARHIDEKT',...window,
+  tenant,workloadId:'frame-workload-1',nodeId:'drc-frame-node',agentId:'drc-frame-agent',
+  component:'frame-9',sourceSha:commit,audience:'goliath-os',audienceSha:commit,
+  certificateFingerprint:fingerprints['frame-9'],workloadKeyId:'key:frame-9',trustRevision:1,
+  capability:'frame9-observation'},keys.ARHIDEKT.privateKey);
  const common={enabled:true,tenant,accountId,policyVersion,pins,context,expected,snapshot,minimumRevision:1,
   approvedEvidenceDigests:evidence.map(e=>digest('evidence-record',e)),nativeGrantPublic:pem(native.publicKey,'spki')};
  function cfg(role){
@@ -84,7 +89,8 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
   if(role==='cerberus')c.nativeGrantPrivate=pem(native.privateKey,'pkcs8');
   if(['goliath-os','omega','jackbot'].includes(role)){c.databaseUrl=process.env.KRATT_INFERENCE_TEST_DATABASE_URL;c.schema=schema;}
   if(role==='omega'){c.evidenceIdentity={issuer:'drc-evidence',keyId:'drc-evidence-key',audience:'drc-review'};c.evidencePrivate=pem(evidenceKey.privateKey,'pkcs8');c.evidencePublic=pem(evidenceKey.publicKey,'spki');}
-  if(role==='goliath-os'){c.endpoints={...endpoints};c.frame9Observation={nodeId:'drc-frame-node',agentId:'drc-frame-agent'};}
+  if(role==='goliath-os'){c.endpoints={...endpoints};c.frame9Observation={nodeId:'drc-frame-node',agentId:'drc-frame-agent',statement:enrollment};
+   c.peers.push({role:'frame-9',fingerprint:fingerprints['frame-alt']});}
   return c;
  }
  async function child(c){
@@ -139,8 +145,11 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  const accepted=await sendObservation(signedObservation());
  assert.deepEqual(accepted,{status:'SIGNED_OBSERVATION_ACCEPTED',eventDigest:observationBody.eventDigest,
   sourceSha:commit,trustRevision:1,verification:'SIGNED_CLAIM_ONLY',hardwareVerified:false,runtimeVerified:false,
+  workloadId:'frame-workload-1',enrollmentDigest:digest('workload-enrollment-record',enrollment),
   persisted:false,dispatchAllowed:false,admission:'DENY'});
  assert.deepEqual(await sendObservation(signedObservation()),accepted); // no replay side effects
+ assert.equal((await drcCall(tls['frame-alt'],endpoints['goliath-os'],signedObservation())).status,'DENIED');
+ console.log('GENOME_WORKLOAD_CERTIFICATE_BINDING_CONFIRMED authenticated alternate role certificate denied');
  for(const invalid of [
   signedObservation({...observation,sequence:2}),
   ...[ {...observation,payload:{...observation.payload,hostname:'private'}},
