@@ -131,3 +131,48 @@ test('CIA signed peer receipt binds result and destination',()=>{
  assert.equal(verifyPeerReceipt(JSON.stringify(receipt),p,{status:'other'},f.host),false);
  assert.equal(verifyPeerReceipt(JSON.stringify(receipt),{...p,destinationSha:'b'.repeat(40)},value,f.host),false);
 });
+
+
+function scopedFixture(){
+ const f=fixture();
+ f.host.minimumDelegationRevision=3;
+ f.host.delegationPolicy={revision:3,rules:[{
+  source:'frame-9',destination:'kratt-prime',capability:'diagnostics.read',
+  targetType:'device',targetId:'device-1',maxUnits:2
+ }]};
+ return f;
+}
+test('GENOME delegated scope adds host restrictions to existing signed grants',()=>{
+ const f=scopedFixture(),r=check(f);
+ assert.equal(r.verified,true);
+ assert.equal(r.delegationPolicyRevision,3);
+ assert.equal(r.delegationPolicyDigest,digest('cia-delegation-policy',f.host.delegationPolicy));
+ assert.equal(r.admission,'DENY');
+});
+test('GENOME valid signatures cannot override target or budget restriction',()=>{
+ for(const change of [{targetId:'device-2'},{maxUnits:1},{capability:'other.read'},{source:'goliath-os'}]){
+  const f=scopedFixture();Object.assign(f.host.delegationPolicy.rules[0],change);
+  assert.equal(check(f).reason,'CIA_DELEGATION_POLICY');
+ }
+});
+test('GENOME strict delegation rejects missing, stale or empty host policy',()=>{
+ for(const change of [{revision:2},{rules:[]}]){
+  const f=scopedFixture();Object.assign(f.host.delegationPolicy,change);
+  assert.equal(check(f).reason,'CIA_DELEGATION_POLICY');
+ }
+ const f=scopedFixture();delete f.host.delegationPolicy;
+ assert.equal(check(f).reason,'CIA_DELEGATION_POLICY');
+});
+test('GENOME denied delegated scope never reserves a proof',async()=>{
+ const f=scopedFixture();f.host.delegationPolicy.rules[0].maxUnits=1;
+ const dir=await mkdtemp(join(tmpdir(),'cia-scoped-'));
+ try{
+  const path=join(dir,'journal'),input=JSON.stringify(f.packet);
+  const denied=await reserveCandidate(input,f.host,new PrimeStore({path}));
+  assert.equal(denied.reason,'CIA_DELEGATION_POLICY');
+  f.host.delegationPolicy.rules[0].maxUnits=2;
+  const accepted=await reserveCandidate(input,f.host,new PrimeStore({path}));
+  assert.equal(accepted.reservation,'PROOF_RECORDED');
+  assert.equal(accepted.admission,'DENY');
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
