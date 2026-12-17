@@ -6,7 +6,7 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/;
 const RESOURCE_KEYS = ['slots', 'cpuUnits', 'memoryMiB'];
 const RESOURCE_MAX = [128, 10_000, 1_048_576];
 const DEFAULT_DEMAND = [1, 1, 0];
-const STATUSES = new Set(['PENDING', 'DONE', 'BLOCKED']);
+const STATUSES = new Set(['PENDING', 'DONE', 'BLOCKED', 'ACTIVE']);
 
 function invalid(reason) { throw new TypeError('JACKBOT_PLAN_' + reason); }
 
@@ -76,9 +76,15 @@ function parse(input) {
   const dependents = new Map(ids.map(id => [id, []]));
   for (const id of ids) for (const need of tasks.get(id).dependencies) {
     if (tasks.get(id).status === 'DONE' && tasks.get(need)?.status !== 'DONE') invalid('DONE_DEPENDENCY_NOT_DONE');
+    if (tasks.get(id).status === 'ACTIVE' && tasks.get(need)?.status !== 'DONE') invalid('ACTIVE_DEPENDENCY_NOT_DONE');
     dependents.get(need)?.push(id);
   }
-  return { tasks, ids, capacity, dependents };
+  // ACTIVE durationMs is a remaining-duration estimate at the planning epoch.
+  // Active tasks cannot be dropped or treated as newly launched to make a plan fit.
+  const initialActive=ids.filter(id=>tasks.get(id).status==='ACTIVE');
+  const occupied=RESOURCE_KEYS.map((_,i)=>initialActive.reduce((sum,id)=>sum+tasks.get(id).demand[i],0));
+  if(occupied.some((n,i)=>n>capacity[i]))invalid('ACTIVE_CAPACITY_EXCEEDED');
+  return { tasks, ids, capacity, dependents, initialActive, occupied };
 }
 
 function cyclesOf(tasks, ids) {
@@ -154,8 +160,8 @@ function classifyBlockers({ tasks, ids, capacity, dependents }) {
 function compareId(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 function resources(vector) { return Object.fromEntries(RESOURCE_KEYS.map((key, i) => [key, vector[i]])); }
 
-function buildProjection({ ids, tasks, dependents, capacity }, blocked) {
-  const planned = ids.filter(id => tasks.get(id).status === 'PENDING' && !blocked.has(id));
+function buildProjection({ ids, tasks, dependents, capacity, initialActive, occupied }, blocked) {
+  const planned = ids.filter(id => ['PENDING','ACTIVE'].includes(tasks.get(id).status) && !blocked.has(id));
   const plannedSet = new Set(planned);
   const children = new Map(planned.map(id => [id, dependents.get(id).filter(child => plannedSet.has(child))]));
   const degree = new Map(planned.map(id => [id, tasks.get(id).dependencies.filter(dep => plannedSet.has(dep)).length]));
@@ -192,8 +198,10 @@ function buildProjection({ ids, tasks, dependents, capacity }, blocked) {
   // Critical-path-first list scheduling: choose the highest-priority task
   // that fits, then try others at the same event time; never idle merely
   // because the best task cannot currently fit. This isn't an optimality proof.
-  const ready = [...roots], active = new Map(), batches = [], timings = [];
-  const used = [0, 0, 0], peak = [0, 0, 0];
+  const currentReady=roots.filter(id=>tasks.get(id).status==='PENDING');
+  const ready=[...currentReady], active=new Map(initialActive.map(id=>[id,tasks.get(id).durationMs])), batches=[];
+  const timings=initialActive.map(id=>({taskId:id,startMs:0,finishMs:tasks.get(id).durationMs,resources:resources(tasks.get(id).demand)}));
+  const used=[...occupied],peak=[...occupied];
   let time = 0;
   while (ready.length || active.size) {
     const finished = [...active.keys()].filter(id => active.get(id) === time).sort();
@@ -221,12 +229,13 @@ function buildProjection({ ids, tasks, dependents, capacity }, blocked) {
       started.push(id);
       timings.push({ taskId: id, startMs: time, finishMs: time + durationMs, resources: resources(demand) });
     }
-    if (started.length || finished.length) batches.push({ atMs: time, started, finished, usage: resources(used) });
+    if (started.length || finished.length || time===0&&initialActive.length) batches.push({ atMs: time, started, finished, usage: resources(used) });
     ready.splice(0, ready.length, ...deferred);
     if (active.size) time = Math.min(...active.values());
     else if (ready.length) throw new Error('JACKBOT_PLAN_INVARIANT_CAPACITY');
   }
-  return { criticalPath, currentReady: roots, projectedMakespanMs: time, timings, batches, peakUsage: resources(peak) };
+  return { criticalPath, currentReady, projectedMakespanMs: time, timings, batches, peakUsage: resources(peak),
+    ...(initialActive.length?{initialActive:[...initialActive]}:{}) };
 }
 
 function freeze(value) {
@@ -241,6 +250,8 @@ function freeze(value) {
  * Read-only analysis, not execution or admission. Status and estimates are
  * supplied assumptions, not independently verified evidence. Blocked tasks
  * are excluded from the scheduled DAG and its critical-path lower bound.
+ * ACTIVE tasks reserve resources from epoch zero until estimated completion;
+ * their timings are projected remaining windows, not actual start timestamps.
  * A blocker with empty direct causes is blocked transitively by blockedBy.
  */
 export function planJackbotWork(input) {
