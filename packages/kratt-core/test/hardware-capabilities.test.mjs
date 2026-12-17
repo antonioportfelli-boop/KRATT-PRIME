@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateHardwareSnapshot, proposeComputeRoute, classifyRuntimeState } from "../src/hardware-capabilities.mjs";
+import { validateHardwareSnapshot, proposeComputeRoute, classifyRuntimeState, proposeModelRoute } from "../src/hardware-capabilities.mjs";
 
 const sample = () => ({
   schemaVersion: "0.2.0", platform: "linux", architecture: "x86_64", observedAt: 1794000000000,
@@ -74,4 +74,54 @@ test("revalidates a route snapshot and rejects a forged or malformed snapshot", 
   });
   assert.equal(result.ok, false);
   assert.equal(result.reason, "SNAPSHOT_INVALID:SNAPSHOT_UNKNOWN_FIELD");
+});
+
+
+const strictInput=()=>{
+ const snapshot=sample();
+ for(const device of snapshot.devices){
+  device.memoryBytes=device.kind==="GPU"?8192:4096;
+  for(const backend of device.backends)backend.precisions=["fp16"];
+ }
+ return {snapshot,now:snapshot.observedAt+1,
+  model:{modelId:"test-model",stage:"PREFILL",precision:"fp16",minimumMemoryBytes:4096,
+   allowedProviders:["ONNXRuntime-CPU","Vulkan","OpenVINO"]},
+  budget:{maxMemoryBytes:8192,allowedBackends:["CPU","GPU","NPU"]}};
+};
+test("GENOME model route selects available compatible local GPU but never grants execution",()=>{
+ const r=proposeModelRoute(strictInput()).proposal;
+ assert.equal(r.target,"GPU");
+ assert.equal(r.admission,"DENY");
+ assert.equal(r.executionStarted,false);
+ assert.equal(r.resourceReservationRequired,true);
+ assert.equal(r.freeMemoryCheckRequired,true);
+});
+test("GENOME model route blocks stale or future observations",()=>{
+ const x=strictInput();
+ for(const now of [x.snapshot.observedAt+60001,x.snapshot.observedAt-1])
+  assert.equal(proposeModelRoute({...x,now}).proposal.reason,"MODEL_ROUTE_STALE");
+});
+test("GENOME model route refuses remote fallback and insufficient resource grant",()=>{
+ const x=strictInput();
+ for(const budget of [{...x.budget,maxMemoryBytes:2048},{...x.budget,allowedBackends:["REMOTE"]}])
+  assert.equal(proposeModelRoute({...x,budget}).proposal.reason,"MODEL_ROUTE_BUDGET");
+});
+test("GENOME model route excludes unknown or insufficient memory, precision and providers",()=>{
+ const x=strictInput();
+ for(const model of [{...x.model,minimumMemoryBytes:8193},{...x.model,precision:"fp64"},
+  {...x.model,allowedProviders:["unavailable"]}]){
+  const budget={...x.budget,maxMemoryBytes:16384};
+  assert.equal(proposeModelRoute({...x,model,budget}).proposal.reason,"MODEL_ROUTE_NO_ELIGIBLE_BACKEND");
+ }
+ for(const d of x.snapshot.devices)delete d.memoryBytes;
+ assert.equal(proposeModelRoute(x).proposal.reason,"MODEL_ROUTE_NO_ELIGIBLE_BACKEND");
+});
+test("GENOME model route requires explicit stage support and rejects detected-only backends",()=>{
+ const x=strictInput();
+ for(const d of x.snapshot.devices)for(const b of d.backends)b.stages=[];
+ assert.equal(proposeModelRoute(x).proposal.state,"BLOCKED");
+ const y=strictInput();
+ for(const d of y.snapshot.devices)for(const b of d.backends)b.state="DETECTED";
+ assert.equal(proposeModelRoute(y).proposal.state,"BLOCKED");
+ console.log("GENOME_HARDWARE_MODEL_ROUTE_CONFIRMED");
 });
