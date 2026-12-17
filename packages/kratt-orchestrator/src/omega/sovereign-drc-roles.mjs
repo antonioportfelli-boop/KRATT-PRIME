@@ -74,6 +74,23 @@ export function createDrcRole(c){
    const event=validateFabricEvent(input.event);
    if(!event.ok)return denied();
    const e=event.value,p=e.payload,s=input.statement,b=s?.body,clock=now();
+   const snapshot=p.snapshot, mib=Math.floor(Number.MAX_SAFE_INTEGER/1048576);
+   const nullableInt=(v,max)=>v===null||(Number.isSafeInteger(v)&&v>=0&&v<=max);
+   if(!exact(p,['snapshot','logicalCpus','totalMemoryMiB','availableMemoryMiB','procfsAccessible','sysfsAccessible',
+     'verification','authority','executionStarted'])||
+    !nullableInt(p.logicalCpus,65536)||p.logicalCpus===0||
+    !nullableInt(p.totalMemoryMiB,mib)||!nullableInt(p.availableMemoryMiB,mib)||
+    (p.totalMemoryMiB!==null&&p.availableMemoryMiB!==null&&p.availableMemoryMiB>p.totalMemoryMiB)||
+    typeof p.procfsAccessible!=='boolean'||typeof p.sysfsAccessible!=='boolean'||
+    !exact(snapshot,['schemaVersion','platform','architecture','observedAt','devices'])||
+    snapshot.schemaVersion!=='0.2.0'||snapshot.platform!=='linux'||
+    !['x86_64','aarch64','arm64','armv7l','i386','i686','riscv64','ppc64le','s390x','unknown'].includes(snapshot.architecture)||
+    !Array.isArray(snapshot.devices)||snapshot.devices.length!==(p.logicalCpus===null?0:1))return denied();
+   if(snapshot.devices.length){
+    const d=snapshot.devices[0];
+    if(!exact(d,['id','kind','state','backends'])||d.id!=='local-cpu'||d.kind!=='CPU'||
+     d.state!=='DETECTED'||!Array.isArray(d.backends)||d.backends.length!==0)return denied();
+   }
    if(e.event_type!=='frame9.host.observed'||e.source.component!=='frame9-host-probe'||
     e.source.node_id!==enrollment.nodeId||e.source.agent_id!==enrollment.agentId||
     e.causation_id!==null||p.verification!=='UNVERIFIED'||p.authority!=='NONE'||p.executionStarted!==false||
@@ -81,7 +98,7 @@ export function createDrcRole(c){
       'destinationSha','trustRevision','eventDigest'])||b.version!==CIA_VERSION||
     b.tenant!==c.tenant||b.sourceSha!==c.pins['frame-9']||b.destinationSha!==c.pins['goliath-os']||
     b.trustRevision!==trust.revision||!validWindow(b,clock)||b.expiresAt-b.issuedAt>60000||
-    !Number.isSafeInteger(p.snapshot?.observedAt)||p.snapshot.observedAt>clock||
+    !Number.isSafeInteger(p.snapshot?.observedAt)||p.snapshot.observedAt<=0||p.snapshot.observedAt>clock||
     clock-p.snapshot.observedAt>60000||e.occurred_at!==new Date(p.snapshot.observedAt).toISOString()||
     b.eventDigest!==digest('frame9-observation-event',e)||
     !trust.verify('frame9-observation',s,{component:'frame-9',tenant:c.tenant,sourceSha:b.sourceSha,now:clock}))
