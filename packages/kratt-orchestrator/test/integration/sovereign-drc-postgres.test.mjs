@@ -46,7 +46,7 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
   tls[role]={key:await readFile(k,'utf8'),cert,ca};
   fingerprints[role]=new X509Certificate(cert).fingerprint256;
  }
- const signingRoles=['ARHIDEKT','goliath-os','kratt-prime','omega','cerberus','toepaera','pandora'];
+ const signingRoles=['ARHIDEKT','goliath-os','kratt-prime','omega','cerberus','toepaera','pandora','frame-9'];
  const keys=Object.fromEntries(signingRoles.map(r=>[r,keypair()]));
  const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
  assert.match(commit,/^[a-f0-9]{40}$/);
@@ -81,7 +81,7 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
   if(role==='cerberus')c.nativeGrantPrivate=pem(native.privateKey,'pkcs8');
   if(['goliath-os','omega','jackbot'].includes(role)){c.databaseUrl=process.env.KRATT_INFERENCE_TEST_DATABASE_URL;c.schema=schema;}
   if(role==='omega'){c.evidenceIdentity={issuer:'drc-evidence',keyId:'drc-evidence-key',audience:'drc-review'};c.evidencePrivate=pem(evidenceKey.privateKey,'pkcs8');c.evidencePublic=pem(evidenceKey.publicKey,'spki');}
-  if(role==='goliath-os')c.endpoints={...endpoints};
+  if(role==='goliath-os'){c.endpoints={...endpoints};c.frame9Observation={nodeId:'drc-frame-node',agentId:'drc-frame-agent'};}
   return c;
  }
  async function child(c){
@@ -110,6 +110,42 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  }
  for(const role of serviceRoles)await startRole(role);
  assert.equal(pids.size,6);
+ // A synthetic observation tests the signed transport contract, not device truth.
+ const observedAt=Date.now();
+ const observation={schema_version:'3xt-fabric-event/v1',event_id:'drc-observation-1',
+  event_type:'frame9.host.observed',source:{node_id:'drc-frame-node',agent_id:'drc-frame-agent',component:'frame9-host-probe'},
+  occurred_at:new Date(observedAt).toISOString(),correlation_id:'drc-review',causation_id:null,sequence:1,
+  payload:{snapshot:{schemaVersion:'0.2.0',platform:'linux',architecture:'x86_64',observedAt,
+   devices:[{id:'local-cpu',kind:'CPU',state:'DETECTED',backends:[]}]},logicalCpus:2,totalMemoryMiB:4096,
+   availableMemoryMiB:2048,procfsAccessible:true,sysfsAccessible:true,
+   verification:'UNVERIFIED',authority:'NONE',executionStarted:false}};
+ const observationBody={version:CIA_VERSION,keyId:'key:frame-9',issuedAt:observedAt-100,
+  expiresAt:observedAt+30000,tenant,sourceSha:commit,destinationSha:commit,trustRevision:1,
+  eventDigest:digest('frame9-observation-event',observation)};
+ const signedObservation=(event=observation,body=observationBody,signer=keys['frame-9'].privateKey)=>({
+  op:'observe-frame9',event,statement:signStatement('frame9-observation',body,signer)});
+ const sendObservation=body=>drcCall(tls['frame-9'],endpoints['goliath-os'],body);
+ const accepted=await sendObservation(signedObservation());
+ assert.deepEqual(accepted,{status:'SIGNED_OBSERVATION_ACCEPTED',eventDigest:observationBody.eventDigest,
+  sourceSha:commit,trustRevision:1,verification:'SIGNED_CLAIM_ONLY',hardwareVerified:false,runtimeVerified:false,
+  persisted:false,dispatchAllowed:false,admission:'DENY'});
+ assert.deepEqual(await sendObservation(signedObservation()),accepted); // no replay side effects
+ for(const invalid of [
+  signedObservation({...observation,sequence:2}),
+  ...[ {...observation,payload:{...observation.payload,hostname:'private'}},
+       {...observation,payload:{...observation.payload,availableMemoryMiB:8192}},
+       {...observation,payload:{...observation.payload,authority:'ALLOW'}} ].map(event=>
+     signedObservation(event,{...observationBody,eventDigest:digest('frame9-observation-event',event)})),
+  signedObservation(observation,{...observationBody,tenant:'other-tenant'}),
+  signedObservation(observation,{...observationBody,sourceSha:'f'.repeat(40)}),
+  signedObservation(observation,{...observationBody,trustRevision:2}),
+  signedObservation(observation,{...observationBody,expiresAt:observedAt-1,issuedAt:observedAt-1000}),
+  signedObservation(observation,observationBody,keys.omega.privateKey),
+  signedObservation({...observation,source:{...observation.source,node_id:'other-node'}})
+ ])assert.equal((await sendObservation(invalid)).status,'DENIED');
+ assert.equal((await pool.query('SELECT count(*) FROM drc_inbox')).rows[0].count,'0');
+ assert.equal((await pool.query('SELECT count(*) FROM drc_outbox')).rows[0].count,'0');
+ console.log('DRC_SIGNED_FRAME9_OBSERVATION_CONFIRMED read-only, scoped signature and mTLS; no dispatch or persistence');
  await assert.rejects(drcCall(tls.unknown,endpoints['goliath-os'],input));
  await assert.rejects(drcCall(tls['frame-9'],{...endpoints['goliath-os'],fingerprint:fingerprints.omega},input));
  await assert.rejects(drcCall({ca},endpoints['goliath-os'],input));
