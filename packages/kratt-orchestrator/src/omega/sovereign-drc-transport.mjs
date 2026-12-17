@@ -44,13 +44,14 @@ export function createDrcServer({identity,peers,handle}){
  const server=createServer({...tls(identity),requestCert:true},async(req,res)=>{
   const send=(status,v)=>{res.writeHead(status,{'content-type':'application/json','cache-control':'no-store'}).end(encode(v));};
   const cert=req.socket.getPeerCertificate();
-  const peer=allowed.find(p=>same(cert?.fingerprint256,p.fingerprint)&&(!strict||matchesWorkload(cert,p.workloadId)));
+  const peerFingerprint=cert?.fingerprint256;
+  const peer=allowed.find(p=>same(peerFingerprint,p.fingerprint)&&(!strict||matchesWorkload(cert,p.workloadId)));
   if(!req.socket.authorized||!peer||req.method!=='POST'||req.url!=='/v1'||active>=8){counts.denied++;send(403,{status:'DENIED'});return;}
   active++;
   try{
    const body=await read(req);
    if(exact(body,['op'])&&body.op==='telemetry'){send(200,{status:'OK',counts:{...counts}});return;}
-   const result=await handle(body,peer.role);
+   const result=await handle(body,peer.role,peerFingerprint);
    if(result?.status==='DENIED')counts.denied++;else if(result?.status==='BLOCKED')counts.blocked++;else counts.accepted++;
    send(200,result);
   }catch{counts.blocked++;send(503,{status:'BLOCKED',reason:'DRC_DEPENDENCY_OR_WIRE'});}
