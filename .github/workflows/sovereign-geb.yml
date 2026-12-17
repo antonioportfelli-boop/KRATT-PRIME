@@ -81,10 +81,11 @@ jobs:
         run: |
           set -euo pipefail
           node --test packages/kratt-core/test/sovereign-crf-build-provenance.test.mjs | tee "$RUNNER_TEMP/crf-build-provenance.log"
-          grep -Fx '# tests 9' "$RUNNER_TEMP/crf-build-provenance.log"
+          grep -Fx '# tests 11' "$RUNNER_TEMP/crf-build-provenance.log"
           grep -Fx '# fail 0' "$RUNNER_TEMP/crf-build-provenance.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/crf-build-provenance.log"
           grep -F 'FTC_BUILD_PROVENANCE_CONTRACT_CONFIRMED' "$RUNNER_TEMP/crf-build-provenance.log"
+          grep -F 'GENOME_SLSA_PROJECTION_CONFIRMED' "$RUNNER_TEMP/crf-build-provenance.log"
       - name: Actual isolated PostgreSQL and restart verification
         env:
           KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://postgres:disposable-ci-only@127.0.0.1:5432/kratt_inference_test
