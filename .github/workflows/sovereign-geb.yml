@@ -37,6 +37,14 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: GENOME scoped delegation proof
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test packages/kratt-core/test/sovereign-cia.test.mjs | tee "$RUNNER_TEMP/scoped-delegation.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/scoped-delegation.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/scoped-delegation.log"
+          grep -F 'GENOME_SCOPED_DELEGATION_CONFIRMED' "$RUNNER_TEMP/scoped-delegation.log"
       - name: Admission and adversarial tests
         run: node --test packages/kratt-orchestrator/test/sovereign-geb.test.mjs
       - name: FTC-04 immutable checkout hardening
