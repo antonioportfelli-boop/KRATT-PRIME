@@ -117,3 +117,50 @@ export function classifyRuntimeState({ adapterConfigured = false, snapshot, rout
   if (routeState === "PROPOSED") return "ROUTE_PROPOSED_NOT_EXECUTED";
   return "DISCOVERED_NOT_EXECUTED";
 }
+
+/**
+ * Strict local model route proposal, composed with the existing stage router.
+ * Caller owns the approved model requirements and resource limits.
+ * Capacity is declared, not measured free memory. No grant or execution.
+ */
+export function proposeModelRoute({snapshot,model,budget,now,maxAgeMs=60000}={}) {
+  const block=reason=>Object.freeze({ok:true,proposal:Object.freeze({
+    state:"BLOCKED",reason,executionStarted:false,admission:"DENY"
+  })});
+  const dataShape=(v,keys)=>isPlainObject(v)&&Reflect.ownKeys(v).length===keys.length&&keys.every(k=>
+    Object.hasOwn(v,k)&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k),"value"));
+  try {
+    if(!Number.isSafeInteger(now)||now<1||!Number.isSafeInteger(maxAgeMs)||maxAgeMs<1||maxAgeMs>300000)
+      return block("MODEL_ROUTE_CLOCK");
+    if(!dataShape(model,["modelId","stage","precision","minimumMemoryBytes","allowedProviders"])||
+      !ID.test(model.modelId??"")||typeof model.modelId!=="string"||
+      !INFERENCE_STAGES.includes(model.stage)||!boundedString(model.precision,16)||
+      !Number.isSafeInteger(model.minimumMemoryBytes)||model.minimumMemoryBytes<1||
+      !Array.isArray(model.allowedProviders)||model.allowedProviders.length<1||model.allowedProviders.length>32||
+      !model.allowedProviders.every(x=>boundedString(x,96)))
+      return block("MODEL_ROUTE_REQUIREMENTS");
+    if(!dataShape(budget,["maxMemoryBytes","allowedBackends"])||
+      !Number.isSafeInteger(budget.maxMemoryBytes)||budget.maxMemoryBytes<model.minimumMemoryBytes||
+      !Array.isArray(budget.allowedBackends)||budget.allowedBackends.length<1||
+      budget.allowedBackends.length>COMPUTE_BACKENDS.length||
+      !budget.allowedBackends.every(x=>COMPUTE_BACKENDS.includes(x)&&x!=="REMOTE"))
+      return block("MODEL_ROUTE_BUDGET");
+    const validated=validateHardwareSnapshot(snapshot);
+    if(!validated.ok)return block("MODEL_ROUTE_SNAPSHOT");
+    const s=validated.snapshot;
+    if(!Number.isSafeInteger(s.observedAt)||s.observedAt>now||now-s.observedAt>maxAgeMs)
+      return block("MODEL_ROUTE_STALE");
+    const devices=s.devices.filter(d=>d.state==="AVAILABLE"&&
+      Number.isSafeInteger(d.memoryBytes)&&d.memoryBytes>=model.minimumMemoryBytes)
+      .map(d=>({...d,backends:d.backends.filter(b=>b.state==="AVAILABLE"&&
+        b.stages.includes(model.stage)&&b.precisions.includes(model.precision)&&
+        model.allowedProviders.includes(b.kind))}));
+    const route=proposeComputeRoute({snapshot:{...s,devices},stage:model.stage,
+      allowedBackends:budget.allowedBackends,requireLocal:true});
+    if(!route.ok||route.proposal.state!=="PROPOSED")return block("MODEL_ROUTE_NO_ELIGIBLE_BACKEND");
+    return Object.freeze({ok:true,proposal:Object.freeze({...route.proposal,
+      modelId:model.modelId,precision:model.precision,minimumMemoryBytes:model.minimumMemoryBytes,
+      snapshotObservedAt:s.observedAt,freeMemoryCheckRequired:true,
+      resourceReservationRequired:true,admission:"DENY"})});
+  }catch{return block("MODEL_ROUTE_INVALID");}
+}
