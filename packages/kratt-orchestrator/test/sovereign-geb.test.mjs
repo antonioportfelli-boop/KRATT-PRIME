@@ -32,3 +32,17 @@ test('GEB signed task cannot be edited',()=>{const r=gebFixture().request();r.pa
 test('GEB altered PANDORA reservation denied',()=>{const r=gebFixture().request();r.packet.budget.reservationId='other';r.candidate=canonical('geb-candidate',r.packet).toString();assert.equal(check(r).status,'DENIED');});
 test('GEB duplicate key and noncanonical candidate rejected',()=>{const r=gebFixture().request();r.candidate=' '+r.candidate;assert.equal(check(r).status,'DENIED');});
 test('GEB no lease or authority injection from untrusted data',()=>{const f=gebFixture(),r=f.request();assert.throws(()=>createGebSandbox({host:r.host,authority:{verify:()=>({status:'ALLOW'})},capacityUnits:1}),/GEB_SANDBOX_CONFIG/);assert.throws(()=>createGebSandbox({host:r.host,authority:f.authority,capacityUnits:1}),/OMEGA_LEASE_BINDING_INVALID/);});
+
+test('GENOME GEB honors host delegation restriction before OMEGA preparation',()=>{
+ const r=gebFixture().request();
+ r.host.minimumDelegationRevision=2;
+ r.host.delegationPolicy={revision:2,rules:[{
+  source:'goliath-os',destination:'kratt-prime',capability:r.packet.task.action,
+  targetType:r.packet.task.target.resource_type,targetId:r.packet.task.target.resource_id,maxUnits:1
+ }]};
+ assert.equal(check(r).status,'PREPARED_ONLY');
+ r.host.delegationPolicy.rules[0].targetId='sandbox-other';
+ assert.equal(check(r).status,'DENIED');
+ r.host.delegationPolicy.rules=[];
+ assert.equal(check(r).status,'DENIED');
+});
