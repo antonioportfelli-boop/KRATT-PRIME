@@ -47,6 +47,15 @@ jobs:
           grep -Fx '# fail 0' "$RUNNER_TEMP/agent-harness.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/agent-harness.log"
           grep -F 'GENOME_PERSISTENT_HARNESS_RESTART_CONFIRMED' "$RUNNER_TEMP/agent-harness.log"
+      - name: GENOME active resource replanning
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test packages/kratt-orchestrator/test/genome-adaptive-replanning.test.mjs | tee "$RUNNER_TEMP/active-replan.log"
+          grep -Fx '# tests 5' "$RUNNER_TEMP/active-replan.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/active-replan.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/active-replan.log"
+          grep -F 'GENOME_ACTIVE_RESOURCE_REPLANNING_CONFIRMED' "$RUNNER_TEMP/active-replan.log"
       - name: Admission and adversarial tests
         run: node --test packages/kratt-orchestrator/test/sovereign-geb.test.mjs
       - name: FTC-04 immutable checkout hardening
