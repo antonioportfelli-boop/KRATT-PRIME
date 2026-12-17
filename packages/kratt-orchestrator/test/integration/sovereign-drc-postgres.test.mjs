@@ -115,7 +115,10 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  const observation={schema_version:'3xt-fabric-event/v1',event_id:'drc-observation-1',
   event_type:'frame9.host.observed',source:{node_id:'drc-frame-node',agent_id:'drc-frame-agent',component:'frame9-host-probe'},
   occurred_at:new Date(observedAt).toISOString(),correlation_id:'drc-review',causation_id:null,sequence:1,
-  payload:{snapshot:{observedAt},verification:'UNVERIFIED',authority:'NONE',executionStarted:false}};
+  payload:{snapshot:{schemaVersion:'0.2.0',platform:'linux',architecture:'x86_64',observedAt,
+   devices:[{id:'local-cpu',kind:'CPU',state:'DETECTED',backends:[]}]},logicalCpus:2,totalMemoryMiB:4096,
+   availableMemoryMiB:2048,procfsAccessible:true,sysfsAccessible:true,
+   verification:'UNVERIFIED',authority:'NONE',executionStarted:false}};
  const observationBody={version:CIA_VERSION,keyId:'key:frame-9',issuedAt:observedAt-100,
   expiresAt:observedAt+30000,tenant,sourceSha:commit,destinationSha:commit,trustRevision:1,
   eventDigest:digest('frame9-observation-event',observation)};
@@ -129,6 +132,10 @@ test('DRC separate role processes, mTLS, governed settlement, process loss, repl
  assert.deepEqual(await sendObservation(signedObservation()),accepted); // no replay side effects
  for(const invalid of [
   signedObservation({...observation,sequence:2}),
+  ...[ {...observation,payload:{...observation.payload,hostname:'private'}},
+       {...observation,payload:{...observation.payload,availableMemoryMiB:8192}},
+       {...observation,payload:{...observation.payload,authority:'ALLOW'}} ].map(event=>
+     signedObservation(event,{...observationBody,eventDigest:digest('frame9-observation-event',event)})),
   signedObservation(observation,{...observationBody,tenant:'other-tenant'}),
   signedObservation(observation,{...observationBody,sourceSha:'f'.repeat(40)}),
   signedObservation(observation,{...observationBody,trustRevision:2}),
