@@ -164,3 +164,30 @@ test('RG15-18 live scope is narrower than historical review and has a hard deadl
   }
   assert.throws(()=>reviewPacket(packet,{...config,relativity:null},now));
 });
+
+import {runBatch,segmentKnowledge} from '../src/omega/relativity/index.mjs';
+test('RG19-20 bounded workers reproduce single decision with no authority',async()=>{
+  const {d:decision,host,now}=sample(),job={decision,host,now};
+  const out=await runBatch([job,job]);
+  assert.deepEqual(out,[analyze(decision,host,{now}),analyze(decision,host,{now})]);
+  await assert.rejects(runBatch([job],{signal:AbortSignal.abort()}));
+  await assert.rejects(runBatch([job],{parallelism:5}));
+  const source=segmentKnowledge({sourceId:'local',content:'Unverified sentence.',observedAt:new Date(now).toISOString()});
+  assert.equal(source.segments[0].reviewState,'UNREVIEWED');
+});
+
+import {impactAnalysis} from '../src/omega/relativity/knowledge.mjs';
+test('RG07 evidence cannot imply causality and declared type is part of the evidence pin',()=>{
+  const f=sample(),v=evaluate(f).verification;
+  assert.throws(()=>impactAnalysis(f.d,v,[{from:'c1',to:'a1',type:'CAUSALLY_INFLUENCES'}],['c1']),/CAUSAL_SUPPORT/);
+  assert.deepEqual(impactAnalysis(f.d,v,[{from:'c1',to:'a1',type:'SUPPORTS'}],['c1']).affected,['a1','c1']);
+  const fact=f.input.factualClaims[0];
+  assert.notEqual(assertionDigest(fact),assertionDigest({...fact,kind:'ASSUMPTION'}));
+});
+test('RG11 explicit opposing values and source chronology are checked',()=>{
+  const f=sample(),x=f.input;
+  x.hypotheses.push({...x.factualClaims[0],kind:'HYPOTHESIS',id:'opposing',value:'other',references:[]});
+  assert.equal(evaluate(f).baselineDecision,null);
+  x.evidenceReferences[0].sourceUpdatedAt++;
+  assert.throws(()=>seal(x),/EVIDENCE_LINK/);
+});

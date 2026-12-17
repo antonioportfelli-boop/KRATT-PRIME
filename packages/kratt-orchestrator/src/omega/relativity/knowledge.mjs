@@ -1,6 +1,6 @@
 import { claims, hash, requireThat, unique } from './contracts.mjs';
 
-export const assertionDigest=({subject,predicate,value})=>hash({subject,predicate,value});
+export const assertionDigest=({subject,predicate,value,kind,dependencies})=>hash({subject,predicate,value,kind,dependencies});
 export const recordDigest=(tenant,record)=>hash({tenant,record});
 export function dependencyGraph(nodes){
   requireThat(nodes.length<=96&&unique(nodes.map(n=>n.id)),'GRAPH_SIZE');
@@ -83,4 +83,35 @@ export function contextTransition(a,b){
   const changed=Object.keys(a).filter(k=>hash(a[k])!==hash(b[k]));
   return {changed,distance:changed.length/Object.keys(a).length,compatible:changed.length===0,
     invalidated:changed.length?['decision','admission']:[]};
+}
+
+// A hypothesis may be registered only against separately pinned support.
+// Registration does not turn a sensitivity scenario into a causal estimate.
+export function impactAnalysis(d,verification,edges,changed){
+  hash(edges);
+  requireThat(Array.isArray(edges)&&edges.length<=128&&Array.isArray(changed)&&changed.length<=48,'GRAPH_SIZE');
+  const nodes=claims(d).map(c=>({id:c.id,dependencies:[...c.dependencies]}));
+  const exists=id=>nodes.some(n=>n.id===id);
+  const supported=id=>verification.rows.some(x=>x.id===id&&x.state==='SUPPORTED');
+  const conflicts=[];
+  requireThat(changed.every(exists),'UNKNOWN_NODE');
+  for(const edge of edges){
+    const {from,to,type}=edge;
+    requireThat(exists(from)&&exists(to)&&['REQUIRES','SUPPORTS','CONTRADICTS','DERIVES_FROM','ASSUMES',
+      'CONSTRAINS','POTENTIALLY_INFLUENCES','CAUSALLY_INFLUENCES'].includes(type),'EDGE');
+    if(type==='CAUSALLY_INFLUENCES'){
+      requireThat(typeof edge.model==='string'&&edge.model.length>0&&
+        Array.isArray(edge.assumptions)&&edge.assumptions.length>0&&
+        edge.assumptions.every(id=>d.assumptions.some(a=>a.id===id)&&supported(id))&&
+        Array.isArray(edge.support)&&edge.support.length>0&&
+        edge.support.every(id=>d.factualClaims.some(c=>c.id===id)&&supported(id)),'CAUSAL_SUPPORT');
+    }
+    if(type==='CONTRADICTS'){conflicts.push({from,to,proposal:'ESCALATE'});continue;}
+    const forward=['REQUIRES','ASSUMES','DERIVES_FROM'].includes(type);
+    const dependent=nodes.find(n=>n.id===(forward?from:to));
+    const parent=forward?to:from;
+    if(!dependent.dependencies.includes(parent))dependent.dependencies.push(parent);
+  }
+  const graph=dependencyGraph(nodes);
+  return {conflicts,affected:graph.impact(changed),minimalRoots:graph.minimal(changed),authority:'NONE'};
 }

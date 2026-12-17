@@ -1,7 +1,7 @@
 import { verify } from 'node:crypto';
 import { AgentRegistry } from '../../../../kratt-core/src/agent-registry.mjs';
 import { canonical,exact,isId } from '../../../../kratt-core/src/sovereign-cia-trust.mjs';
-import { check,hash,requireThat,unique,claims } from './contracts.mjs';
+import { check,hash,requireThat,claims } from './contracts.mjs';
 import { rank,evaluateDecision } from './core.mjs';
 import { temporalIndex } from './knowledge.mjs';
 

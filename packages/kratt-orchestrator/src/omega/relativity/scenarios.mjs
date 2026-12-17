@@ -61,9 +61,10 @@ export function identifySensitiveDimensions(rows){
   }));
 }
 export function analyze(d,host,{now=Date.now(),signal,q=generateScenarios(d),deadline=Infinity}={}){
-  const stop=Math.min(deadline,performance.now()+d.resourceBudget.maxMs);
+  const start=performance.now();check(d);
+  const stop=Math.min(deadline,start+d.resourceBudget.maxMs);
   const base=evaluateDecision(d,host,{now,signal,deadline:stop});
-  hash(q);
+  hash(q);requireThat(Number.isSafeInteger(q.seed),'SEED');
   requireThat(q.version===scenarioVersion&&Array.isArray(q.items)&&q.items.length<=128,'SCENARIO_SET');
   const unique=new Map();
   for(const s of q.items){
