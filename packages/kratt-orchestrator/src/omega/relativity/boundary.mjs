@@ -8,7 +8,7 @@ import {challenge} from './probes.mjs';
 // including task_id = rg-<full decision digest>. No wire-provided policy.
 export function reviewPacket(packet,host,now){
   const {task:t,evidence,budget}=packet;
-  if(!host.relativity){
+  if(host.relativity===undefined||host.relativity===null){
     requireThat(typeof t.task_id==='string'&&!t.task_id.startsWith('rg-'),'PROFILE_REQUIRED');
     return null;
   }
@@ -17,7 +17,7 @@ export function reviewPacket(packet,host,now){
   const {quantity,duration,policyVersion}=t.constraints;
   const envelope=packet.envelope.body;
   requireThat(Number.isSafeInteger(now)&&d.createdAt<=now&&now<window.validUntil&&
-    Number.isSafeInteger(envelope.expiresAt)&&envelope.expiresAt<=window.validUntil&&
+    Number.isSafeInteger(envelope.expiresAt)&&now<envelope.expiresAt&&envelope.expiresAt<=window.validUntil&&
     d.decisionId===t.task_id&&d.tenantId===host.tenant&&d.principalId===t.actor&&
     policyVersion===host.policyVersion&&d.policySnapshot.version===policyVersion&&
     t.action==='omega.sandbox.rate'&&a.scope===t.action&&a.units===1&&budget.units===a.units&&

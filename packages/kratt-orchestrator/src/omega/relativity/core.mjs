@@ -55,8 +55,9 @@ export function explainValidityConditions(d,base){
     principal:d.principalId,tenant:d.tenantId,algorithm:d.algorithmVersion};
 }
 export function evaluateDecision(d,host,{signal,now=Date.now(),deadline=Infinity}={}){
-  const stop=Math.min(deadline,performance.now()+(d?.resourceBudget?.maxMs??0));
+  const start=performance.now();
   check(d);
+  const stop=Math.min(deadline,start+d.resourceBudget.maxMs);
   requireThat(Number.isSafeInteger(now)&&now>=0&&Array.isArray(host.pins)&&host.pins.length<=64,'HOST');
   function guard(){requireThat(!signal?.aborted,'CANCELLED');requireThat(performance.now()<stop,'DEADLINE');}
   guard();
