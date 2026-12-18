@@ -270,7 +270,7 @@ function artifactResult(identity,files,totalBytes) {
  */
 export async function acquireCrfRepositorySourceV2({
   verifiedIdentity,credentialProvider,fetchImpl=globalThis.fetch,
-  maxFiles=512,maxBytes=16*1024*1024,timeoutMs=30000
+  githubSourcePin, maxFiles=512,maxBytes=16*1024*1024,timeoutMs=30000
 }={}) {
   let deadline;
   try {
@@ -288,6 +288,9 @@ export async function acquireCrfRepositorySourceV2({
     const owner=identity.provider==='github'?pathParts[0]:null;
     const name=identity.provider==='github'?pathParts[1]:null;
 
+    if(githubSourcePin!==undefined && (identity.provider!=='github' ||
+       typeof githubSourcePin.isFork!=='boolean'||!SHA.test(githubSourcePin.treeHash??'')))
+      return denied('CRF_SOURCE_GITHUB_PIN_INVALID');
     let entries=[];
     if(identity.provider==='github') {
       const repository=await getProviderJson(fetchImpl,
@@ -296,11 +299,15 @@ export async function acquireCrfRepositorySourceV2({
          repository.full_name!==owner+'/'+name ||
          repository.archived===true || repository.disabled===true)
         throw Error('CRF_SOURCE_GITHUB_REPOSITORY_IDENTITY');
+      if(githubSourcePin && repository.fork!==githubSourcePin.isFork)
+        throw Error('CRF_SOURCE_GITHUB_FORK_MISMATCH');
       const commitData=await getProviderJson(fetchImpl,
         'https://api.github.com/repos/'+owner+'/'+name+'/commits/'+identity.commitSHA,token,'github',deadline);
       if(commitData.sha!==identity.commitSHA || !SHA.test(commitData.commit?.tree?.sha ?? ''))
         throw Error('CRF_SOURCE_GITHUB_COMMIT_MISMATCH');
       const treeSha=commitData.commit.tree.sha;
+      if(githubSourcePin && treeSha!==githubSourcePin.treeHash)
+        throw Error('CRF_SOURCE_GITHUB_TREE_MISMATCH');
       const tree=await getProviderJson(fetchImpl,
         'https://api.github.com/repos/'+owner+'/'+name+'/git/trees/'+treeSha+'?recursive=1',token,'github',deadline);
       if(tree.sha!==treeSha || tree.truncated===true) throw Error('CRF_SOURCE_GITHUB_TREE_INCOMPLETE');
