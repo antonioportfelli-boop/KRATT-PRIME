@@ -29,6 +29,8 @@ export function prepareGebTask(hello,candidate,host){
   const p=JSON.parse(candidate);
   if(!exact(p,['body','domain','kind'])||p.domain!=='sovereign-cia/v1'||p.kind!=='geb-candidate'||canonical('geb-candidate',p.body).toString()!==candidate)return denied('GEB_CANDIDATE_FRAME');
   const packet=p.body;
+  if(host.revokedGrantDigests!==undefined&&(!Array.isArray(host.revokedGrantDigests)||
+   !Array.isArray(packet.grants)||packet.grants.some(g=>host.revokedGrantDigests.includes(digest('grant-record',g)))))return denied('GEB_GRANT_REVOKED');
   const u=verifyHello(hello,{...host.uip,trust:host.trust,now});
   if(!u.verified||u.source!=='goliath-os'||u.destination!=='kratt-prime'||u.tenant!==tenant||
    u.sourceSha!==host.pins['goliath-os']||u.destinationSha!==host.pins['kratt-prime']||
@@ -49,8 +51,9 @@ export function prepareGebTask(hello,candidate,host){
     ...packet.grants.map(g=>g.body.expiresAt),...Object.values(packet.attestations).map(a=>a.body.expiresAt));
   if(!Number.isSafeInteger(deadline)||deadline<=now)return denied('GEB_DEADLINE');
   const taskId=stableId(tenant,t.task_id);
+  if(host.nativeCorrelation!==undefined&&host.nativeCorrelation!==taskId)return denied('GEB_NATIVE_CORRELATION');
   const bindingDigest=digest('geb-binding',{hello,candidate});
-  const task={schemaVersion:2,taskId,correlationId:prefix+bindingDigest.slice(7),causationId:null,
+  const task={schemaVersion:2,taskId,correlationId:host.nativeCorrelation??(prefix+bindingDigest.slice(7)),causationId:null,
     capabilityId:RATE_CAPABILITY,input:{quantity:c.quantity,duration:c.duration},principalId:u.source,
     policyVersion,resourceLimits:{computeUnits:1},deadline,idempotencyKey:taskId};
   const prepared=prepareOmegaPhase2Task(task);
@@ -63,12 +66,12 @@ export function prepareGebTask(hello,candidate,host){
  * verifier. Independent OMEGA grant required; this bridge never mints one.
  * Host config is trusted, process-local and separate from all request data.
  */
-export function createGebSandbox({host,pool,lease,authority,capacityUnits,attestation,verifierIdentity}={}){
+export function createGebSandbox({host,pool,lease,authority,capacityUnits,attestation,verifierIdentity,beforeAppendCommit=null}={}){
  if(host?.enabled!==true||!isId(host.tenant)||host.accountId!=='sandbox-'+host.tenant||
   !Number.isSafeInteger(capacityUnits)||capacityUnits<1||capacityUnits>16||
   !isOmegaAuthorityFor(authority,'omega-local:'+host.accountId))throw new TypeError('GEB_SANDBOX_CONFIG');
  const pinned=pinOmegaLease(lease,host.accountId);
- const runtime=createOmegaPhase3PostgresRuntime({pool,lease:pinned,authority,accountId:host.accountId,
+ const runtime=createOmegaPhase3PostgresRuntime({pool,lease:pinned,authority,beforeAppendCommit,accountId:host.accountId,
   capacityUnits,sourceCommit:host.sourceCommit,now:host.now,enabled:true,attestation});
  const verifier=createOmegaComputationVerifier({...verifierIdentity,accountId:host.accountId,sourceCommit:host.sourceCommit});
  return Object.freeze({

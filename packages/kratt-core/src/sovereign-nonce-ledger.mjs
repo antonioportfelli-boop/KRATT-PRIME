@@ -23,7 +23,7 @@ export function verifyNonce(statement, {tenant, trust, rootSourceSha, now}) {
 // Only the owner of the pool constructs a ledger. No request-supplied storage,
 // transaction handles or fallback memory store. Unknown COMMIT means DENY.
 export function createPostgresNonceLedger({pool,tenant,trust,rootSourceSha} = {}) {
-  async function transact(action, input, execution, deadline) {
+  async function transact(action, input, execution, deadline, receipt) {
     let db, committing = false, discard = false;
     try {
       const signed = structuredClone(input);
@@ -75,6 +75,12 @@ export function createPostgresNonceLedger({pool,tenant,trust,rootSourceSha} = {}
             FROM tick WHERE tenant=$1 AND nonce_id=$2 AND binding=$3 AND state='BOUND'
               AND tick.ms>=issued_ms AND tick.ms<LEAST(expires_ms,$5::bigint)`,
           [...id,binding,execution,deadline]);
+          if (update.rowCount === 1 && receipt !== undefined) {
+            if (b.operation !== 'frame9.snapshot.read' || digest('w03-intake-record',receipt) !== execution)
+              throw Error('NONCE_RECEIPT_BINDING');
+            await db.query('INSERT INTO w03_intake_receipt(tenant,nonce_id,receipt) VALUES($1,$2,$3::jsonb)',
+              [...id,JSON.stringify(receipt)]);
+          }
           outcome = update.rowCount === 1 ? result('CONSUMED') : denied('REPLAY_OR_STALE');
         }
       }
@@ -92,6 +98,10 @@ export function createPostgresNonceLedger({pool,tenant,trust,rootSourceSha} = {}
     bind: statement => transact('bind',statement),
     consume: (statement,executionDigest,deadline = statement?.body?.expiresAt) =>
       transact('consume',statement,executionDigest,deadline),
+    consumeObservation: (statement,receipt,deadline) => {
+      const copy=structuredClone(receipt);
+      return transact('consume',statement,digest('w03-intake-record',copy),deadline,copy);
+    },
     inspect: key => transact('inspect',key),
     checkBinding: statement => transact('check',statement),
     revoke: key => transact('revoke',key),

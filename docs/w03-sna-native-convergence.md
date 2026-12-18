@@ -1,0 +1,1 @@
+Combined exact main 718cd6efee449ab85fe9738a3c2eb952dbb728cc and #169 37a948f7ffe3fae30c3a0ce050a3a9dbcc5916de. Separate source pins and FRAME Python transport, shared signed revocation fence. No cancellation guarantee for already admitted in-flight execution. Disposable sandbox only; keys remain fixture provisioned.

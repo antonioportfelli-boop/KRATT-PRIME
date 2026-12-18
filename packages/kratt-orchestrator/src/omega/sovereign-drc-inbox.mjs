@@ -1,18 +1,19 @@
+import { guardEffect } from './w03-grant-fence.mjs';
 import { digest, isDigest, isId } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 
 /** Transport state only, never authorizes execution or returns a cached result.
  * All calls follow fresh signed GEB preparation; OMEGA is the execution ledger.
  * A transaction failure or lost COMMIT acknowledgement blocks the caller.
  */
-export function createDrcInboxOutbox({pool,accountId}){
- if(!isId(accountId)||!accountId.startsWith('sandbox-')||typeof pool?.connect!=='function')throw Error('DRC_TRANSPORT_STORE_CONFIG');
+export function createDrcInboxOutbox({pool,accountId,verifyReadback,verifyIntake=null}){
+ if(!isId(accountId)||!accountId.startsWith('sandbox-')||typeof pool?.connect!=='function'||typeof verifyReadback!=='function')throw Error('DRC_TRANSPORT_STORE_CONFIG');
  async function tx(fn){
   const c=await pool.connect();let uncertain=false;
   try{
    await c.query('BEGIN');await c.query("SET LOCAL lock_timeout = '2s'");
    await c.query("SET LOCAL statement_timeout = '5s'");
    await c.query('SET LOCAL synchronous_commit = on');
-   const v=await fn(c);await c.query('COMMIT');return v;
+   const v=await fn(c);check((await c.query('COMMIT')).command==='COMMIT');return v;
   }catch(e){uncertain=true;try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release(uncertain);}
  }
  const check=(ok)=>{if(!ok)throw Error('DRC_TRANSPORT_BINDING');};
@@ -49,21 +50,54 @@ export function createDrcInboxOutbox({pool,accountId}){
     return true;
    });
   },
-  async acknowledge(p,wire,event){
+  async reserveAttempt(p,wire,grantDigest){
+   return tx(async c=>{
+    const row=await lock(c,p,wire);
+    if(row.state==='DELIVERED')return 'RECONCILE';
+    check(row.state==='SETTLED');
+    await guardEffect(c,accountId,grantDigest,p.deadline);
+    const r=await c.query(`UPDATE drc_outbox SET attempts=LEAST(attempts+1,8),dead_letter=(attempts>=8)
+      WHERE account_id=$1 AND task_id=$2 AND event_digest IS NULL AND NOT dead_letter RETURNING dead_letter`,[accountId,p.task.taskId]);
+    if(r.rowCount===0){
+     const prior=await c.query('SELECT 1 FROM drc_outbox WHERE account_id=$1 AND task_id=$2 AND dead_letter',[accountId,p.task.taskId]);
+     check(prior.rowCount===1);
+     return 'DEAD_LETTER';
+    }
+    check(r.rowCount===1);
+    return r.rows[0].dead_letter?'DEAD_LETTER':'RESERVED';
+   });
+  },
+  async acknowledge(p,wire,event,proof,challenge,grantDigest){
    return tx(async c=>{
     const row=await lock(c,p,wire);
     const o=(await c.query('SELECT * FROM drc_outbox WHERE account_id=$1 AND task_id=$2 FOR UPDATE',[accountId,p.task.taskId])).rows[0];
-    check(row.state!=='RECEIVED'&&o&&o.event_id===event.eventId&&
+    check(row.state!=='RECEIVED'&&o&&!o.dead_letter&&o.event_id===event.eventId&&
      o.bundle.evidence.contentDigest===event.evidenceRef&&event.correlationId===p.task.correlationId&&
      digest('drc-signed-bundle',o.bundle)===o.bundle_digest);
     const h=digest('drc-delivered-event',event);
     check(o.event_digest===null||o.event_digest===h);
     check((row.state==='DELIVERED')===(o.event_digest!==null));
+    const acceptedAt=Date.now();
+    check(acceptedAt<p.deadline&&verifyReadback(event,proof,challenge,acceptedAt));
+    let ack=(await c.query('SELECT * FROM drc_delivery_ack WHERE account_id=$1 AND task_id=$2',[accountId,p.task.taskId])).rows[0];
     if(row.state!=='DELIVERED'){
+     check(!ack);
+     await c.query('INSERT INTO drc_delivery_ack(account_id,task_id,event_id,event_digest,receipt_digest,proof,accepted_at) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7)',
+      [accountId,p.task.taskId,event.eventId,h,o.receipt_digest,JSON.stringify(proof),acceptedAt]);
      await c.query('UPDATE drc_outbox SET event_digest=$3 WHERE account_id=$1 AND task_id=$2',[accountId,p.task.taskId,h]);
      await c.query("UPDATE drc_inbox SET state='DELIVERED' WHERE account_id=$1 AND task_id=$2",[accountId,p.task.taskId]);
+     ack=(await c.query('SELECT * FROM drc_delivery_ack WHERE account_id=$1 AND task_id=$2',[accountId,p.task.taskId])).rows[0];
     }
-    return true;
+    // Never replace a historical proof with a new one. Historical validity
+    // is checked at acceptance time; fresh proof and admission are mandatory.
+    const savedAt=Number(ack?.accepted_at);
+    check(ack&&ack.event_id===event.eventId&&ack.event_digest===h&&ack.receipt_digest===o.receipt_digest&&
+     Number.isSafeInteger(savedAt)&&savedAt<=acceptedAt&&savedAt<p.deadline&&
+     verifyReadback(event,ack.proof,ack.proof?.body?.challenge,savedAt));
+    await guardEffect(c,accountId,grantDigest,p.deadline);
+    if(verifyIntake!==null)check(await verifyIntake(c,grantDigest,p.task.correlationId)===true);
+    check(Date.now()<p.deadline&&verifyReadback(event,proof,challenge,Date.now()));
+    return {proof:ack.proof,acceptedAt:savedAt,receiptDigest:ack.receipt_digest,eventDigest:h};
    });
   }
  });

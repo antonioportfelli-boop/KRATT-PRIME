@@ -1,15 +1,18 @@
 import { readFile, stat, open, rename, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { digest, createTrustStore } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
+import { digest, createTrustStore, isDigest } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 import { createDrcServer, drcCall } from './sovereign-drc-transport.mjs';
 import { createDrcRole } from './sovereign-drc-roles.mjs';
 
 // Trusted local provisioner owns directory and files. Per-role floor, not a
 // distributed consensus system. Lock survives abnormal exit: operator review
 // required before clearing. No rollback or equal-revision equivocation.
-export async function pinDrcRevision(path,snapshot,minimumRevision){
+export async function pinDrcRevision(path,snapshot,minimumRevision,revokedGrantDigests=[]){
  createTrustStore(snapshot,{minimumRevision});
- const next={revision:snapshot.revision,digest:digest('drc-trust',snapshot)};
+ if(!Array.isArray(revokedGrantDigests)||revokedGrantDigests.length>512||!revokedGrantDigests.every(isDigest)||
+  new Set(revokedGrantDigests).size!==revokedGrantDigests.length)throw Error('DRC_REVOKED_GRANTS_CONFIG');
+ const next={revision:snapshot.revision,digest:digest('drc-trust',revokedGrantDigests.length?
+  {snapshot,revokedGrantDigests:[...revokedGrantDigests].sort()}:snapshot)};
  const lock=await open(path+'.lock','wx',0o600);
  const tmp=path+'.next';
  try{
@@ -23,9 +26,9 @@ export async function pinDrcRevision(path,snapshot,minimumRevision){
   const d=await open(dirname(path),'r');try{await d.sync();}finally{await d.close();}
  }finally{await lock.close();await unlink(path+'.lock');}
 }
-export async function launchDrc(config){
- await pinDrcRevision(config.floorPath,config.snapshot,config.minimumRevision);
- const role=createDrcRole(config);
+export async function launchDrc(config,adapters){
+ await pinDrcRevision(config.floorPath,config.snapshot,config.minimumRevision,config.revokedGrantDigests);
+ const role=createDrcRole(config,adapters);
  const server=createDrcServer({identity:config.tls,peers:config.peers,handle:role.handle});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
  return {port:server.address().port,close:async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));await role.close();}};
