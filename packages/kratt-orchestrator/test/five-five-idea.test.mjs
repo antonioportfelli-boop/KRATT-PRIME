@@ -150,3 +150,23 @@ test('RELATIVITY: bounded, unique contexts, same objective, no claim of evidence
   assert.throws(()=>run([{...item,verified:true}]),/COUNTERFACTUAL/);
   assert.throws(()=>run([{...item,objective:{...item.objective,version:2}}]),/OBJECTIVE_SCOPE/);
 });
+
+test('RELATIVITY: empty baseline counts as an evaluated context with no suggestion', () => {
+  const good = scenario();
+  const empty = {...good, objective: {...good.objective, maximumCosts:{timeMs:1,resources:1,complexity:1}}};
+  const evaluate = (...counterfactuals) => compareIdeaObjectives(JSON.stringify({estimate:empty,counterfactuals}));
+  const mixed = evaluate({id:'feasible',objective:good.objective});
+  assert.equal(mixed.metric, 'DISCRETE_SUGGESTION_ID_MATCH');
+  assert.equal(mixed.schema, "kratt-five-five-sensitivity/v2");
+  assert.equal(mixed.noEstimatedOption, 1);
+  assert.equal(mixed.evaluated, 1); // Historical field remains counterfactual-only.
+  assert.equal(mixed.comparable, 0);
+  assert.equal(mixed.stability, null);
+  assert.equal(mixed.status, 'UNRESOLVED');
+  const allEmpty = evaluate({id:'infeasible',objective:empty.objective});
+  assert.equal(allEmpty.noEstimatedOption, 2);
+  assert.equal(allEmpty.status, 'UNRESOLVED');
+  assert.throws(() => evaluate(), /COUNTERFACTUALS/);
+  assert.throws(() => evaluate({id:'other',objective:{...good.objective,id:'unrelated'}}), /OBJECTIVE_SCOPE/);
+  assert.throws(() => compareIdeaObjectives(new Proxy({}, {get(){throw new Error('unexpected getter');}})), /INPUT_SIZE/);
+});

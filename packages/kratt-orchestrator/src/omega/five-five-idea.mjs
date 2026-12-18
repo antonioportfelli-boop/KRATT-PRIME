@@ -177,19 +177,21 @@ export function compareIdeaObjectives(text) {
     });
   }
   contexts.sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const noOptionContexts = contexts.filter(row => row.suggestion === null).length;
   const comparable = contexts.filter(row => row.suggestion !== null);
   const stability = base.suggestion === null ? null : computeStability(comparable.map(row => ({
     weight: 1, distance: compareDecisions(base.suggestion, row.suggestion),
   }))).stability;
   const body = {
-    schema: 'kratt-five-five-sensitivity/v1', baselineReceipt: base.receiptDigest,
+    schema: 'kratt-five-five-sensitivity/v2', baselineReceipt: base.receiptDigest,
     baselineSuggestion: base.suggestion, contexts,
     evaluated: contexts.length, comparable: base.suggestion === null ? 0 : comparable.length,
-    noEstimatedOption: contexts.length - comparable.length, stability,
+    metric: 'DISCRETE_SUGGESTION_ID_MATCH',
+    noEstimatedOption: noOptionContexts + Number(base.suggestion === null), stability,
     status: stability === null ? 'UNRESOLVED' :
-      comparable.length !== contexts.length ? 'CONSTRAINT_SENSITIVE' :
+      noOptionContexts !== 0 ? 'CONSTRAINT_SENSITIVE' :
       stability === 1 ? 'STABLE' : 'CONTEXT_SENSITIVE',
     scoreType: 'ESTIMATED_SCORE', authority: 'NONE', dispatchAllowed: false,
   };
-  return { ...body, receiptDigest: digest('five-five-sensitivity', body) };
+  return { ...body, receiptDigest: digest('five-five-sensitivity-v2', body) };
 }
