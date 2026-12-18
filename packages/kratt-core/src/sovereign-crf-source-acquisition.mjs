@@ -94,9 +94,30 @@ async function credentialFor(provider,identity,credentialProvider) {
 }
 
 async function boundedJson(response,maxBytes=1024*1024) {
-  const text=await response.text();
-  if(Buffer.byteLength(text)>maxBytes) throw Error('CRF_SOURCE_RESPONSE_LIMIT');
-  try {return JSON.parse(text);} catch {throw Error('CRF_SOURCE_RESPONSE_INVALID');}
+  // Never buffer an unbounded provider body via Response.text(). The limit
+  // applies to decoded HTTP body bytes, including chunked/compressed responses.
+  if(typeof response.body?.getReader!=='function')
+    throw Error('CRF_SOURCE_RESPONSE_STREAM_REQUIRED');
+  const reader=response.body.getReader();
+  const bytes=Buffer.alloc(maxBytes);
+  let total=0,complete=false;
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      if(done) {complete=true;break;}
+      if(!(value instanceof Uint8Array)) throw Error('CRF_SOURCE_RESPONSE_INVALID');
+      if(value.byteLength>maxBytes-total) throw Error('CRF_SOURCE_RESPONSE_LIMIT');
+      bytes.set(value,total);
+      total+=value.byteLength;
+    }
+    try {
+      return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(0,total)));
+    } catch {throw Error('CRF_SOURCE_RESPONSE_INVALID');}
+  } finally {
+    // Abort unread content on failure; do not await a potentially stalled cancel.
+    if(!complete) void reader.cancel().catch(()=>{});
+    reader.releaseLock();
+  }
 }
 
 async function getJson(fetchImpl,url,token,provider) {
@@ -208,7 +229,7 @@ export async function acquireCrfRepositorySourceV2({
         if(collected.length>4096) throw Error('CRF_SOURCE_TREE_LIMIT');
         const next=response.headers.get('x-next-page');
         if(!next) break;
-        if(!/^[1-9][0-9]{0,2}$/.test(next) || page===32)
+        if(next!==String(page+1) || page===32)
           throw Error('CRF_SOURCE_GITLAB_PAGINATION_LIMIT');
       }
       entries=collected.map(entry=>({
