@@ -20,6 +20,8 @@ import { createDrcInboxOutbox } from './sovereign-drc-inbox.mjs';
 const denied=()=>({status:'DENIED'});
 const blocked=()=>({status:'BLOCKED'});
 const scopeFields=['tenant','source','destination','sourceSha','destinationSha','taskDigest','taskId','capability','nonce'];
+const eventProofKind='drc-jackbot-readback-v1';
+const eventProofFields=['version','keyId','issuedAt','expiresAt','tenant','accountId','challenge','sourceSha','audienceSha','eventDigest'];
 const roles=['cerberus','toepaera','pandora'];
 const details=(p,context)=>({cerberus:digest('policy-context',context),toepaera:digest('evidence-set',p.evidence),pandora:digest('budget',p.budget)});
 function poolFor(c){
@@ -36,6 +38,10 @@ export function createDrcRole(c){
   relativity:c.relativity,approvedEvidenceDigests:c.approvedEvidenceDigests,
   pins:c.pins,context:c.context,trust,now,uip:{expected:c.expected,minimumVersion:1,allowedCapabilities:[GEB_ACTION]}};
  const key=c.signingKey?createPrivateKey(c.signingKey):null;
+ if(['goliath-os','jackbot'].includes(c.role)&&(!isSha(c.pins.jackbot)||!isSha(c.pins['goliath-os'])))
+  throw Error('DRC_JACKBOT_PINS_REQUIRED');
+ if(c.role==='jackbot'&&(key?.asymmetricKeyType!=='ed25519'||!isId(c.keyId)))
+  throw Error('DRC_JACKBOT_SIGNER_REQUIRED');
  const statement=(kind,b)=>signStatement(kind,{version:CIA_VERSION,keyId:c.keyId,...b},key);
  const verifyRole=(kind,s,role)=>trust.verify(kind,s,{component:role,tenant:c.tenant,sourceSha:c.pins[role],now:now()});
  const approved=e=>validateEvidenceRecord(e).ok&&e.result==='VERIFIED'&&c.approvedEvidenceDigests.includes(digest('evidence-record',e));
@@ -147,15 +153,23 @@ export function createDrcRole(c){
    const result=await call('omega',{op:'execute',wire});
    if(!['COMPLETED','REPLAYED'].includes(result.status))return result;
    await transportStore.settle(prepared,wire,result);
-   const event=await call('jackbot',{op:'event',eventId:result.journal.eventId});
-   if(event.status!=='FOUND'||event.event.evidenceRef!==result.bundle.evidence.contentDigest||
+   const challenge=randomUUID();
+   const event=await call('jackbot',{op:'event',eventId:result.journal.eventId,challenge});
+   if(!exact(event,['status','event','proof'])||event.status!=='FOUND'||
+    event.event?.eventId!==result.journal.eventId||event.event.evidenceRef!==result.bundle.evidence.contentDigest||
     event.event.correlationId!==prepared.task.correlationId)return blocked();
+   const proof=event.proof?.body;
+   if(!exact(proof,eventProofFields)||proof.version!==CIA_VERSION||proof.tenant!==c.tenant||
+    proof.accountId!==c.accountId||proof.challenge!==challenge||proof.sourceSha!==c.pins.jackbot||
+    proof.audienceSha!==c.pins['goliath-os']||proof.expiresAt-proof.issuedAt>15000||
+    proof.eventDigest!==digest('drc-delivered-event',event.event)||
+    !verifyRole(eventProofKind,event.proof,'jackbot'))return blocked();
    await transportStore.acknowledge(prepared,wire,event.event);
    if(prepareGebTask(hello,candidate,host).status!=='PREPARED_ONLY')return blocked();
    if(review)await appendReceipt(reviewPools,c,key,review,'execution',{
     binding:prepared.bindingDigest,receipt:result.bundle.receipt,verification:result.verification,
     eventDigest:digest('delivery',event.event),eventId:result.journal.eventId});
-   return {...result,event:event.event};
+   return {...result,event:event.event,jackbotReadbackProof:event.proof};
   }
   if(peer!=='goliath-os')return denied();
   if(roles.includes(c.role)){
@@ -188,11 +202,15 @@ export function createDrcRole(c){
    }finally{if((await m.release(a.lease)).status!=='RELEASED')throw Error('DRC_LEASE_RELEASE_UNCERTAIN');}
    return result;
   }
-  if(c.role==='jackbot'&&exact(input,['op','eventId'])&&input.op==='event'&&typeof input.eventId==='string'){
+  if(c.role==='jackbot'&&exact(input,['op','eventId','challenge'])&&input.op==='event'&&isId(input.eventId)&&isId(input.challenge)){
    const store=createPostgresOmegaJournal({pool,journalId:c.accountId});
    const events=await createJackbotEventStore({store,maxPageSize:500}).list({limit:500});
    const event=events.items.find(e=>e.eventId===input.eventId);
-   return event?{status:'FOUND',event}:denied();
+   if(!event)return denied();
+   const issuedAt=now();
+   const proof=statement(eventProofKind,{issuedAt,expiresAt:issuedAt+10000,tenant:c.tenant,accountId:c.accountId,
+    challenge:input.challenge,sourceSha:c.pins.jackbot,audienceSha:c.pins['goliath-os'],eventDigest:digest('drc-delivered-event',event)});
+   return {status:'FOUND',event,proof};
   }
   return denied();
  }

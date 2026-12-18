@@ -66,7 +66,7 @@ async function exercise(t,assured){
   tls[role]={key:await readFile(k,'utf8'),cert,ca,workloadId};
   fingerprints[role]=new X509Certificate(cert).fingerprint256;
  }
- const signingRoles=['ARHIDEKT','goliath-os','kratt-prime','omega','cerberus','toepaera','pandora','frame-9'];
+ const signingRoles=['ARHIDEKT','goliath-os','kratt-prime','omega','cerberus','toepaera','pandora','frame-9','jackbot'];
  const keys=Object.fromEntries(signingRoles.map(r=>[r,keypair()]));
  const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
  assert.match(commit,/^[a-f0-9]{40}$/);
@@ -113,7 +113,7 @@ async function exercise(t,assured){
  function cfg(role){
   const c={...common,role,keyId:'key:'+role,tls:tls[role],floorPath:join(dir,role+'.floor'),
    peers:[{role:role==='goliath-os'?'frame-9':'goliath-os',fingerprint:fingerprints[role==='goliath-os'?'frame-9':'goliath-os'],workloadId:tls[role==='goliath-os'?'frame-9':'goliath-os'].workloadId}]};
-  if(['goliath-os','cerberus','toepaera','pandora'].includes(role))c.signingKey=pem(keys[role].privateKey,'pkcs8');
+  if(['goliath-os','cerberus','toepaera','pandora','jackbot'].includes(role))c.signingKey=pem(keys[role].privateKey,'pkcs8');
   if(role==='cerberus')c.nativeGrantPrivate=pem(native.privateKey,'pkcs8');
   if(['goliath-os','omega','jackbot'].includes(role)){c.databaseUrl=process.env.KRATT_INFERENCE_TEST_DATABASE_URL;c.schema=schema;}
   if(assured&&role==='goliath-os')Object.assign(c,{databaseUrl:urls.transport,reviewWriterUrl:urls.audit,reviewGuardUrl:urls.guard});
@@ -221,9 +221,18 @@ async function exercise(t,assured){
  assert.deepEqual(before.map(r=>r.key),['omega2-account-v1','omega2-reserved-v1','omega2-claimed-v1','omega2-settled-v1','jackbot-event-v1']);
  // Actual abrupt loss of the two other owners after settlement, then restart.
  await stop('goliath-os','SIGKILL');await stop('omega','SIGKILL');
- await startRole('omega');await startRole('jackbot');await startRole('goliath-os');
+ await startRole('omega');await startRole('jackbot',{...cfg('jackbot'),signingKey:pem(keypair().privateKey,'pkcs8')});
+ await startRole('goliath-os');
+ assert.equal((await frame()).status,'BLOCKED','valid transport alone must not acknowledge delivery');
+ assert.deepEqual(await readJournal(),before);
+ assert.equal((await pool.query('SELECT state FROM drc_inbox')).rows[0].state,'SETTLED');
+ await stop('goliath-os');await stop('jackbot');
+ await startRole('jackbot');await startRole('goliath-os');
  const replay=await frame();
  assert.equal(replay.status,'REPLAYED',JSON.stringify(replay));assert.deepEqual(replay.bundle,firstBundle);
+ assert.equal(createTrustStore(snapshot,{minimumRevision:1}).verify('drc-jackbot-readback-v1',
+  replay.jackbotReadbackProof,{component:'jackbot',tenant,sourceSha:commit,now:Date.now()}),true);
+ assert.equal(replay.jackbotReadbackProof.body.eventDigest,digest('drc-delivered-event',replay.event));
  assert.equal(replay.event.evidenceRef,replay.bundle.evidence.contentDigest);
  assert.equal(replay.financialOperationsAllowed,false);assert.equal(replay.remoteDispatchAllowed,false);
  assert.ok(pids.size>=9);
@@ -232,6 +241,7 @@ async function exercise(t,assured){
  assert.equal(delivered.length,1);assert.equal(delivered[0].state,'DELIVERED');assert.match(delivered[0].event_digest,/^sha256:[a-f0-9]{64}$/);
  assert.deepEqual(delivered[0].bundle,firstBundle);
  const again=await frame();assert.equal(again.status,'REPLAYED');assert.deepEqual(again.bundle,firstBundle);
+ assert.notEqual(again.jackbotReadbackProof.body.challenge,replay.jackbotReadbackProof.body.challenge);
  assert.deepEqual(await readJournal(),before);
  assert.deepEqual((await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows,delivered);
  if(assured){
