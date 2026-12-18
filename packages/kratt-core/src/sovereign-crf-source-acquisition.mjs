@@ -93,7 +93,7 @@ async function credentialFor(provider,identity,credentialProvider) {
   return grant.token;
 }
 
-async function boundedJson(response,maxBytes=1024*1024) {
+export async function boundedProviderBytes(response,maxBytes) {
   // Never buffer an unbounded provider body via Response.text(). The limit
   // applies to decoded HTTP body bytes, including chunked/compressed responses.
   if(typeof response.body?.getReader!=='function')
@@ -110,9 +110,7 @@ async function boundedJson(response,maxBytes=1024*1024) {
       bytes.set(value,total);
       total+=value.byteLength;
     }
-    try {
-      return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(0,total)));
-    } catch {throw Error('CRF_SOURCE_RESPONSE_INVALID');}
+    return bytes.subarray(0,total);
   } finally {
     // Abort unread content on failure; do not await a potentially stalled cancel.
     if(!complete) void reader.cancel().catch(()=>{});
@@ -120,13 +118,20 @@ async function boundedJson(response,maxBytes=1024*1024) {
   }
 }
 
-async function getJson(fetchImpl,url,token,provider) {
+async function boundedJson(response,maxBytes=1024*1024) {
+  const bytes=await boundedProviderBytes(response,maxBytes);
+  try {
+    return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  } catch {throw Error('CRF_SOURCE_RESPONSE_INVALID');}
+}
+
+export async function getProviderJson(fetchImpl,url,token,provider) {
   const expected=provider==='github'?'https://api.github.com':'https://gitlab.com';
   const parsed=new URL(url);
   if(parsed.origin!==expected || parsed.username || parsed.password || parsed.hash)
     throw Error('CRF_SOURCE_ENDPOINT_DENIED');
   const response=await fetchImpl(url,{
-    method:'GET',redirect:'error',
+    method:'GET',redirect:'error',signal:AbortSignal.timeout(10000),
     headers:{
       Authorization:'Bearer '+token,
       Accept:provider==='github'?'application/vnd.github+json':'application/json',
@@ -186,29 +191,29 @@ export async function acquireCrfRepositorySourceV2({
 
     let entries=[];
     if(identity.provider==='github') {
-      const repository=await getJson(fetchImpl,
+      const repository=await getProviderJson(fetchImpl,
         'https://api.github.com/repositories/'+identity.repositoryId,token,'github');
       if(String(repository.id)!==identity.repositoryId ||
          repository.full_name!==owner+'/'+name ||
          repository.archived===true || repository.disabled===true)
         throw Error('CRF_SOURCE_GITHUB_REPOSITORY_IDENTITY');
-      const commitData=await getJson(fetchImpl,
+      const commitData=await getProviderJson(fetchImpl,
         'https://api.github.com/repos/'+owner+'/'+name+'/commits/'+identity.commitSHA,token,'github');
       if(commitData.sha!==identity.commitSHA || !SHA.test(commitData.commit?.tree?.sha ?? ''))
         throw Error('CRF_SOURCE_GITHUB_COMMIT_MISMATCH');
       const treeSha=commitData.commit.tree.sha;
-      const tree=await getJson(fetchImpl,
+      const tree=await getProviderJson(fetchImpl,
         'https://api.github.com/repos/'+owner+'/'+name+'/git/trees/'+treeSha+'?recursive=1',token,'github');
       if(tree.sha!==treeSha || tree.truncated===true) throw Error('CRF_SOURCE_GITHUB_TREE_INCOMPLETE');
       entries=tree.tree;
     } else {
-      const project=await getJson(fetchImpl,
+      const project=await getProviderJson(fetchImpl,
         'https://gitlab.com/api/v4/projects/'+identity.repositoryId,token,'gitlab');
       const expectedPath=pathParts.join('/');
       if(String(project.id)!==identity.repositoryId ||
          project.path_with_namespace!==expectedPath || project.archived===true)
         throw Error('CRF_SOURCE_GITLAB_PROJECT_IDENTITY');
-      const commitData=await getJson(fetchImpl,
+      const commitData=await getProviderJson(fetchImpl,
         'https://gitlab.com/api/v4/projects/'+identity.repositoryId+'/repository/commits/'+identity.commitSHA,
         token,'gitlab');
       if(commitData.id!==identity.commitSHA) throw Error('CRF_SOURCE_GITLAB_COMMIT_MISMATCH');
@@ -217,7 +222,7 @@ export async function acquireCrfRepositorySourceV2({
         const treeUrl='https://gitlab.com/api/v4/projects/'+identity.repositoryId+
           '/repository/tree?ref='+identity.commitSHA+'&recursive=true&per_page=100&page='+page;
         const response=await fetchImpl(treeUrl,{
-          method:'GET',redirect:'error',
+          method:'GET',redirect:'error',signal:AbortSignal.timeout(10000),
           headers:{Authorization:'Bearer '+token,Accept:'application/json'}
         });
         if(!response || response.redirected===true || response.status<200 || response.status>=300 ||
@@ -243,16 +248,18 @@ export async function acquireCrfRepositorySourceV2({
     for(const file of files) {
       let bytes;
       if(identity.provider==='github') {
-        const blob=await getJson(fetchImpl,
+        const blob=await getProviderJson(fetchImpl,
           'https://api.github.com/repos/'+owner+'/'+name+'/git/blobs/'+file.blobSha,token,'github');
         if(blob.sha!==file.blobSha || blob.encoding!=='base64')
           throw Error('CRF_SOURCE_GITHUB_BLOB_IDENTITY');
-        bytes=parseBase64(blob.content);
+        // GitHub wraps blob base64 in LF-delimited lines. Validate the
+        // normalized encoding, declared length and Git object ID independently.
+        bytes=parseBase64(blob.content.replaceAll('\n',''));
         if(blob.size!==bytes.length) throw Error('CRF_SOURCE_GITHUB_BLOB_SIZE');
       } else {
         const fullPath=identity.modulePath==='.'?file.path:identity.modulePath+'/'+file.path;
         const encoded=encodeURIComponent(fullPath);
-        const fileData=await getJson(fetchImpl,
+        const fileData=await getProviderJson(fetchImpl,
           'https://gitlab.com/api/v4/projects/'+identity.repositoryId+
           '/repository/files/'+encoded+'?ref='+identity.commitSHA,token,'gitlab');
         if(fileData.file_path!==fullPath || fileData.commit_id!==identity.commitSHA ||
