@@ -35,12 +35,17 @@ export function createDrcInboxOutbox({pool,accountId,verifyReadback,verifyIntake
   return r;
  }
  return Object.freeze({
-  async receive(p,wire){
+  async receive(p,wire,grantDigest){
    return tx(async c=>{
     check(p.status==='PREPARED_ONLY'&&p.deadline>Date.now()&&isId(p.task.taskId));
     await c.query('INSERT INTO drc_inbox(account_id,task_id,nonce,wire_digest,wire,expires_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',
      [accountId,p.task.taskId,p.nonce,digest('drc-inbox-wire',wire),wire,p.deadline]);
     const row=await lock(c,p,wire);
+    // Keep inbox -> grant lock ordering consistent with ACK and retry.
+    // The row is not durable unless these checks and COMMIT all succeed.
+    await guardEffect(c,accountId,grantDigest,p.deadline);
+    if(verifyIntake!==null)check(await verifyIntake(c,grantDigest,p.task.correlationId)===true);
+    check(Date.now()<p.deadline);
     return row.state;
    });
   },
