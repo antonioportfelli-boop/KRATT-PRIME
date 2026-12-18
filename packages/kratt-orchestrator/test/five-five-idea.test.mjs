@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IDEA_SCHEMA, objectiveMath, assessIdeaEstimates, replayIdeaEstimate, projectIdeaWork }
+import { IDEA_SCHEMA, objectiveMath, assessIdeaEstimates, replayIdeaEstimate, projectIdeaWork, compareIdeaObjectives }
   from '../src/omega/five-five-idea.mjs';
 
 const q = (value, unit) => ({value, unit});
@@ -108,4 +108,65 @@ test('JACKBOT critical path and cycle semantics are reused without dispatch', ()
   assert.equal(cycle.criticalPath.durationMs,0);
   assert.equal(cycle.blockers.length,2);
   assert.ok(cycle.blockers.every(b=>b.direct.some(x=>x.code==='DEPENDENCY_CYCLE')));
+});
+
+test('RELATIVITY: a faster, costlier plan flips when resources dominate', () => {
+  const estimate=scenario([candidate('fast',{timeMs:20,resources:20}),candidate('lean',{timeMs:110,resources:1})],
+    {timeMs:2,resources:0,complexity:0});
+  const alternative={id:'resources',objective:{...estimate.objective,weights:{timeMs:0,resources:2,complexity:0}}};
+  const reference={id:'time',objective:estimate.objective};
+  const run=counterfactuals=>compareIdeaObjectives(JSON.stringify({estimate,counterfactuals}));
+  const result=run([alternative,reference]);
+  assert.equal(result.baselineSuggestion,'fast');
+  assert.deepEqual(result.contexts.map(x=>x.suggestion),['lean','fast']);
+  assert.equal(result.stability,0.5);
+  assert.equal(result.status,'CONTEXT_SENSITIVE');
+  assert.equal(result.receiptDigest,run([reference,alternative]).receiptDigest);
+  assert.equal(result.authority,'NONE');
+  assert.equal(result.dispatchAllowed,false);
+});
+test('RELATIVITY: infeasible scenarios are reported, never counted as stable', () => {
+  const estimate=scenario();
+  const impossible={id:'impossible',objective:{...estimate.objective,maximumCosts:{timeMs:1,resources:1,complexity:1}}};
+  const same={id:'same',objective:estimate.objective};
+  const run=counterfactuals=>compareIdeaObjectives(JSON.stringify({estimate,counterfactuals}));
+  const mixed=run([same,impossible]);
+  assert.equal(mixed.stability,1);
+  assert.equal(mixed.noEstimatedOption,1);
+  assert.equal(mixed.comparable,1);
+  assert.equal(mixed.status,'CONSTRAINT_SENSITIVE');
+  assert.equal(run([same]).status,'STABLE');
+  assert.equal(run([impossible]).status,'UNRESOLVED');
+  const withoutBase=compareIdeaObjectives(JSON.stringify({estimate:{...estimate,objective:impossible.objective},counterfactuals:[same]}));
+  assert.equal(withoutBase.stability,null);
+  assert.equal(withoutBase.comparable,0);
+});
+test('RELATIVITY: bounded, unique contexts, same objective, no claim of evidence', () => {
+  const estimate=scenario();
+  const item={id:'same',objective:estimate.objective};
+  const run=counterfactuals=>compareIdeaObjectives(JSON.stringify({estimate,counterfactuals}));
+  assert.throws(()=>run(Array(17).fill(item)),/COUNTERFACTUALS/);
+  assert.throws(()=>run([item,item]),/COUNTERFACTUAL/);
+  assert.throws(()=>run([{...item,verified:true}]),/COUNTERFACTUAL/);
+  assert.throws(()=>run([{...item,objective:{...item.objective,version:2}}]),/OBJECTIVE_SCOPE/);
+});
+
+test('RELATIVITY: empty baseline counts as an evaluated context with no suggestion', () => {
+  const good = scenario();
+  const empty = {...good, objective: {...good.objective, maximumCosts:{timeMs:1,resources:1,complexity:1}}};
+  const evaluate = (...counterfactuals) => compareIdeaObjectives(JSON.stringify({estimate:empty,counterfactuals}));
+  const mixed = evaluate({id:'feasible',objective:good.objective});
+  assert.equal(mixed.metric, 'DISCRETE_SUGGESTION_ID_MATCH');
+  assert.equal(mixed.schema, "kratt-five-five-sensitivity/v2");
+  assert.equal(mixed.noEstimatedOption, 1);
+  assert.equal(mixed.evaluated, 1); // Historical field remains counterfactual-only.
+  assert.equal(mixed.comparable, 0);
+  assert.equal(mixed.stability, null);
+  assert.equal(mixed.status, 'UNRESOLVED');
+  const allEmpty = evaluate({id:'infeasible',objective:empty.objective});
+  assert.equal(allEmpty.noEstimatedOption, 2);
+  assert.equal(allEmpty.status, 'UNRESOLVED');
+  assert.throws(() => evaluate(), /COUNTERFACTUALS/);
+  assert.throws(() => evaluate({id:'other',objective:{...good.objective,id:'unrelated'}}), /OBJECTIVE_SCOPE/);
+  assert.throws(() => compareIdeaObjectives(new Proxy({}, {get(){throw new Error('unexpected getter');}})), /INPUT_SIZE/);
 });
