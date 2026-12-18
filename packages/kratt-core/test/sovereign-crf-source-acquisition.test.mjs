@@ -26,7 +26,7 @@ function response(data,{status=200,type='application/json',redirected=false,next
   return {
     status,redirected,
     headers:{get(name){const h=name.toLowerCase();return h==='content-type'?type:h==='x-next-page'?nextPage:null;}},
-    async text(){return JSON.stringify(data);}
+    body:new Response(JSON.stringify(data)).body
   };
 }
 function credential(provider) {
@@ -155,4 +155,93 @@ test('FTC-03 enforces file-count and byte bounds and never returns the credentia
   assert.equal(result.status,'BLOCKED');
   assert.equal(JSON.stringify(result).includes('read-token'),false);
   console.log('FTC_SOURCE_ACQUISITION_CONFIRMED');
+});
+
+const acquireFirstResponse=fetchImpl=>acquireCrfRepositorySourceV2({
+  verifiedIdentity:githubIdentity(),credentialProvider:credential('github'),fetchImpl
+});
+
+test('provider response is cancelled at the actual streaming byte limit',async()=>{
+  let pulls=0,cancelled=false,calls=0;
+  const stream=new ReadableStream({pull(controller){
+    pulls++;controller.enqueue(new Uint8Array(512*1024));
+    if(pulls===5) controller.close();
+  },cancel(){cancelled=true;}},{highWaterMark:0});
+  const result=await acquireFirstResponse(async()=>{
+    calls++;
+    return new Response(stream,{headers:{'content-type':'application/json','content-length':'1'}});
+  });
+  assert.equal(result.reason,'CRF_SOURCE_RESPONSE_LIMIT');
+  assert.equal(result.admission,'DENY');
+  assert.equal(result.sourceAcquisitionVerified,false);
+  assert.equal(pulls,3);
+  assert.equal(cancelled,true);
+  assert.equal(calls,1);
+});
+
+test('text-only transport is denied without invoking unbounded text fallback',async()=>{
+  let textCalls=0;
+  const result=await acquireFirstResponse(async()=>({status:200,
+    headers:new Headers({'content-type':'application/json'}),
+    async text(){textCalls++;return '{}';}
+  }));
+  assert.equal(result.reason,'CRF_SOURCE_RESPONSE_STREAM_REQUIRED');
+  assert.equal(textCalls,0);
+});
+
+test('invalid UTF-8 fails closed rather than silently replacing bytes',async()=>{
+  const result=await acquireFirstResponse(async()=>new Response(
+    new Uint8Array([123,34,120,34,58,34,255,34,125]),
+    {headers:{'content-type':'application/json'}}));
+  assert.equal(result.reason,'CRF_SOURCE_RESPONSE_INVALID');
+});
+
+test('split UTF-8 code point and exact one MiB response remain valid',async()=>{
+  const identity=githubIdentity();
+  const prefix=Buffer.from(JSON.stringify({id:1408364881,full_name:'antonioportfelli-boop/FRAME.9',description:'ö'}));
+  const split=prefix.indexOf(Buffer.from('ö'))+1;
+  const padded=Buffer.concat([prefix,Buffer.alloc(1024*1024-prefix.length,32)]);
+  const first=new Response(new ReadableStream({start(controller){
+    controller.enqueue(padded.subarray(0,split));controller.enqueue(padded.subarray(split));controller.close();
+  }}),{headers:{'content-type':'application/json'}});
+  const result=await acquireFirstResponse(async url=>{
+    if(url.includes('/repositories/')) return first;
+    if(url.includes('/commits/'))return response({sha:identity.identity.commitSHA,commit:{tree:{sha:'d'.repeat(40)}}});
+    if(url.includes('/git/trees/'))return response({sha:'d'.repeat(40),truncated:false,tree:[{path:'x',type:'blob',mode:'100644',sha:blobSha}]});
+    return response({sha:blobSha,encoding:'base64',size:body.length,content});
+  });
+  assert.equal(result.status,'PROVIDER_SOURCE_ACQUIRED');
+  assert.equal(result.admission,'DENY');
+});
+
+async function pagedGitlab(nextPage) {
+  const identity=gitlabIdentity(),pages=[];let fileReads=0;
+  const result=await acquireCrfRepositorySourceV2({verifiedIdentity:identity,
+    credentialProvider:credential('gitlab'),fetchImpl:async url=>{
+      if(url.endsWith('/projects/80718519'))return response({id:80718519,path_with_namespace:'3xtrinity/goliath-os'});
+      if(url.includes('/commits/'))return response({id:identity.identity.commitSHA});
+      if(url.includes('/repository/tree?')){
+        const page=new URL(url).searchParams.get('page');pages.push(page);
+        return response([{path:`file${page}.js`,type:'blob',mode:'100644',id:blobSha}],{nextPage:page==='1'?nextPage:''});
+      }
+      fileReads++;
+      const path=decodeURIComponent(new URL(url).pathname.split('/').at(-1));
+      return response({file_path:path,commit_id:identity.identity.commitSHA,blob_id:blobSha,encoding:'base64',content});
+    }});
+  return {result,pages,fileReads};
+}
+
+test('GitLab pagination refuses skipped, repeated or malformed next-page pointers',async()=>{
+  for(const next of ['3','1','02','https://example.org']) {
+    const {result,pages,fileReads}=await pagedGitlab(next);
+    assert.equal(result.reason,'CRF_SOURCE_GITLAB_PAGINATION_LIMIT');
+    assert.deepEqual(pages,['1']);assert.equal(fileReads,0);
+  }
+});
+
+test('GitLab pagination accepts contiguous pages and returns both pinned blobs',async()=>{
+  const {result,pages,fileReads}=await pagedGitlab('2');
+  assert.equal(result.status,'PROVIDER_SOURCE_ACQUIRED');
+  assert.deepEqual(pages,['1','2']);assert.equal(fileReads,2);
+  assert.equal(result.fileCount,2);assert.equal(result.admission,'DENY');
 });
