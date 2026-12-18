@@ -82,6 +82,15 @@ jobs:
           grep -Fx '# fail 0' "$RUNNER_TEMP/geb-postgres.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/geb-postgres.log"
           grep -F 'GEB_POSTGRES_RESTART_CONFIRMED' "$RUNNER_TEMP/geb-postgres.log"
+      - name: RAC concurrent ACK and revocation fence
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test packages/kratt-orchestrator/test/integration/rac-ack-revocation-postgres.test.mjs | tee "$RUNNER_TEMP/rac-ack-revocation.log"
+          grep -Fx '# tests 4' "$RUNNER_TEMP/rac-ack-revocation.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/rac-ack-revocation.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/rac-ack-revocation.log"
+          grep -F 'RAC_PG_ACK_REVOCATION_CONFIRMED' "$RUNNER_TEMP/rac-ack-revocation.log"
       - name: DRC independent role processes and mutual TLS gate
         shell: bash
         run: |
