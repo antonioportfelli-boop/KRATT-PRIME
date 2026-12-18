@@ -49,6 +49,12 @@ export async function provision(pool,schema,tenant,account,cleanup){
   await pool.query('ALTER TABLE drc_delivery_ack ENABLE ROW LEVEL SECURITY');
   await pool.query('GRANT SELECT,INSERT ON drc_delivery_ack TO '+transport);
   await pool.query('CREATE POLICY scoped ON drc_delivery_ack TO '+transport+" USING (account_id='sandbox-ci-drc') WITH CHECK (account_id='sandbox-ci-drc')");
+  await pool.query('ALTER TABLE drc_grant_revocation ENABLE ROW LEVEL SECURITY');
+  await pool.query('GRANT SELECT,INSERT ON drc_grant_revocation TO '+transport);
+  await pool.query('CREATE POLICY revoke_writer ON drc_grant_revocation TO '+transport+" USING (account_id='sandbox-ci-drc') WITH CHECK (account_id='sandbox-ci-drc')");
+  const compute=new URL(urls.compute).username;
+  await pool.query('GRANT SELECT ON drc_grant_revocation TO '+compute);
+  await pool.query('CREATE POLICY revoke_reader ON drc_grant_revocation FOR SELECT TO '+compute+" USING (account_id='sandbox-ci-drc')");
   return urls;
 }
 

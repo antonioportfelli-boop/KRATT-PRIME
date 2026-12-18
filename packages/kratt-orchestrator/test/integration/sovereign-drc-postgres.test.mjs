@@ -12,11 +12,11 @@ import { mkdtemp,rm,writeFile,readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fork,execFileSync } from 'node:child_process';
+import { fork,execFileSync,spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { generateKeyPairSync,randomUUID,X509Certificate } from 'node:crypto';
 import { poolFor } from './inference-fixture.mjs';
-import { CIA_VERSION,digest,signStatement } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
+import { CIA_VERSION,digest,signStatement,canonical } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 import { canonicalTaskDigest } from '../../../kratt-core/src/policy.mjs';
 import { issueChallenge } from '../../../kratt-core/src/sovereign-uip.mjs';
 import { GEB_ACTION,reservationId } from '../../src/omega/sovereign-geb.mjs';
@@ -26,7 +26,12 @@ import { createPostgresOmegaJournal } from '../../../kratt-core/src/postgres-ome
 const entry=fileURLToPath(new URL('../../src/omega/sovereign-drc-process.mjs',import.meta.url));
 const externalGoliath=process.env.W03_GOLIATH_PROCESS_ENTRY;
 if(externalGoliath&&!isAbsolute(externalGoliath))throw Error('W03_GOLIATH_ABSOLUTE_ENTRY_REQUIRED');
-const migrations=await Promise.all(['0005_omega_postgres_journal.sql','0006_omega_execution_lease.sql','0009_drc_transport.sql','0019_drc_signed_ack.sql'].map(n=>readFile(new URL('../../../kratt-core/migrations/'+n,import.meta.url),'utf8')));
+const nativeFrame=process.env.W03_FRAME9_PROCESS_ENTRY;
+const externalSha=process.env.W03_GOLIATH_SOURCE_SHA;
+const frameSha=process.env.W03_FRAME9_SOURCE_SHA;
+if((externalSha&&!externalGoliath)||(nativeFrame&&(!isAbsolute(nativeFrame)||!frameSha))||
+ [externalSha,frameSha].some(v=>v!==undefined&&!/^[a-f0-9]{40}$/.test(v)))throw Error('W03_SOURCE_PINS_REQUIRED');
+const migrations=await Promise.all(['0005_omega_postgres_journal.sql','0006_omega_execution_lease.sql','0009_drc_transport.sql','0019_drc_signed_ack.sql','0020_drc_grant_revocation.sql'].map(n=>readFile(new URL('../../../kratt-core/migrations/'+n,import.meta.url),'utf8')));
 const skip=process.env.KRATT_INFERENCE_TEST_DATABASE_URL?false:'disposable database required';
 const pem=(key,kind)=>key.export({format:'pem',type:kind});
 const keypair=()=>generateKeyPairSync('ed25519');
@@ -73,11 +78,13 @@ async function exercise(t,assured){
  const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
  assert.match(commit,/^[a-f0-9]{40}$/);
  const pins=Object.fromEntries(signingRoles.map(r=>[r,commit]));
+ if(externalSha)pins['goliath-os']=externalSha;
+ if(frameSha)pins['frame-9']=frameSha;
  const start=Date.now(),window={issuedAt:start-1000,expiresAt:start+120000};
- const keyEntry=(role,key,keyId)=>({keyId,component:role,tenant,sourceSha:commit,publicKeyPem:pem(key.publicKey,'spki'),notBefore:start-10000,notAfter:start+180000,revoked:false});
+ const keyEntry=(role,key,keyId)=>({keyId,component:role,tenant,sourceSha:pins[role],publicKeyPem:pem(key.publicKey,'spki'),notBefore:start-10000,notAfter:start+180000,revoked:false});
  const snapshot={revision:1,keys:signingRoles.map(r=>keyEntry(r,keys[r],'key:'+r))};
  const native=keypair(),evidenceKey=keypair(),challenge=issueChallenge();
- const expected={tenant,source:'goliath-os',destination:'kratt-prime',sourceSha:commit,destinationSha:commit,challenge};
+ const expected={tenant,source:'goliath-os',destination:'kratt-prime',sourceSha:pins['goliath-os'],destinationSha:commit,challenge};
  const target={resource_type:'omega-sandbox-account',resource_id:accountId};
  const context={schema_version:'kratt-prime/v0.1',authorities:['sandbox-compute'],allowed_targets:[target],
   policies:[{action:GEB_ACTION,required_authority:'sandbox-compute',target_types:[target.resource_type],side_effect_class:'READ_ONLY'}],
@@ -107,7 +114,7 @@ async function exercise(t,assured){
  }
  const budget={units:1,currency:'compute-unit',reservationId:reservationId(tenant,task.task_id)};
  const root=signStatement('grant',{version:CIA_VERSION,keyId:'key:ARHIDEKT',...window,
-  tenant,source:expected.source,destination:expected.destination,sourceSha:commit,destinationSha:commit,taskId:task.task_id,
+  tenant,source:expected.source,destination:expected.destination,sourceSha:expected.sourceSha,destinationSha:commit,taskId:task.task_id,
   taskDigest:canonicalTaskDigest(task),capability:GEB_ACTION,nonce:challenge,issuer:'ARHIDEKT',subject:'goliath-os',parentDigest:null},keys.ARHIDEKT.privateKey);
  const input={op:'submit',task,root,evidence,budget};
  const common={enabled:true,relativity,tenant,accountId,policyVersion,pins,context,expected,snapshot,minimumRevision:1,
@@ -140,6 +147,7 @@ async function exercise(t,assured){
    assert.equal(response.owner,'goliath-os-gitlab');
    assert.equal(response.krattSha,commit);
    assert.match(response.goliathSha,/^[a-f0-9]{40}$/);
+   if(externalSha)assert.equal(response.goliathSha,externalSha);
    console.log('W03_EXTERNAL_GOLIATH_PROCESS',JSON.stringify({pid:p.pid,krattSha:commit,goliathSha:response.goliathSha}));
   }
   return {p,response};
@@ -153,6 +161,28 @@ async function exercise(t,assured){
   const {p}=configs.get(role);const done=once(p,'exit');p.kill(signal);await done;children.delete(p);
  }
  async function frame(body=input){
+  if(nativeFrame){
+   const result=await new Promise((resolve,reject)=>{
+    const p=spawn('python3',['-I','-B',nativeFrame],{env:{PATH:process.env.PATH},stdio:['pipe','pipe','ignore']});
+    pids.add(p.pid);let bytes=0;const chunks=[];
+    const timer=setTimeout(()=>{p.kill('SIGKILL');reject(Error('DRC_CHILD_EXIT FRAME_TIMEOUT'));},20000);
+    p.once('error',e=>{clearTimeout(timer);reject(e);});
+    p.stdin.on('error',()=>{});
+    p.stdout.on('data',chunk=>{bytes+=chunk.length;if(bytes>65536)p.kill('SIGKILL');else chunks.push(chunk);});
+    p.once('close',code=>{
+     clearTimeout(timer);
+     try{
+      if(code!==0||bytes>65536)throw Error('DRC_CHILD_EXIT FRAME_NATIVE');
+      const wire=Buffer.concat(chunks).toString('utf8'),v=JSON.parse(wire);
+      assert.equal(canonical('drc-wire',v.body).toString(),wire);
+      resolve(v.body);
+     }catch(e){reject(e);}
+    });
+    p.stdin.end(JSON.stringify({tls:tls['frame-9'],endpoint:endpoints['goliath-os'],wire:canonical('drc-wire',body).toString()}));
+   });
+   console.log('W03_NATIVE_FRAME_PROCESS',JSON.stringify({frameSha,status:result.status}));
+   return result;
+  }
   const x=await child({mode:'frame-client',role:'frame-9',tls:tls['frame-9'],endpoint:endpoints['goliath-os'],input:body});
   pids.add(x.p.pid);return x.response.result;
  }
@@ -176,14 +206,14 @@ async function exercise(t,assured){
    availableMemoryMiB:2048,procfsAccessible:true,sysfsAccessible:true,
    verification:'UNVERIFIED',authority:'NONE',executionStarted:false}};
  const observationBody={version:CIA_VERSION,keyId:'key:frame-9',issuedAt:observedAt-100,
-  expiresAt:observedAt+30000,tenant,sourceSha:commit,destinationSha:commit,trustRevision:1,
+  expiresAt:observedAt+30000,tenant,sourceSha:pins['frame-9'],destinationSha:pins['goliath-os'],trustRevision:1,
   eventDigest:digest('frame9-observation-event',observation)};
  const signedObservation=(event=observation,body=observationBody,signer=keys['frame-9'].privateKey)=>({
   op:'observe-frame9',event,statement:signStatement('frame9-observation',body,signer)});
- const sendObservation=body=>drcCall(tls['frame-9'],endpoints['goliath-os'],body);
+ const sendObservation=body=>frame(body);
  const accepted=await sendObservation(signedObservation());
  assert.deepEqual(accepted,{status:'SIGNED_OBSERVATION_ACCEPTED',eventDigest:observationBody.eventDigest,
-  sourceSha:commit,trustRevision:1,verification:'SIGNED_CLAIM_ONLY',hardwareVerified:false,runtimeVerified:false,
+  sourceSha:pins['frame-9'],trustRevision:1,verification:'SIGNED_CLAIM_ONLY',hardwareVerified:false,runtimeVerified:false,
   persisted:false,dispatchAllowed:false,admission:'DENY'});
  assert.deepEqual(await sendObservation(signedObservation()),accepted); // no replay side effects
  for(const invalid of [
@@ -269,7 +299,7 @@ async function exercise(t,assured){
  assert.deepEqual(await readJournal(),before);
  assert.deepEqual((await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows,delivered);
  if(assured){
-  const opts={tenant,trust:createTrustStore(snapshot,{minimumRevision:1}),sourceSha:commit};
+  const opts={tenant,trust:createTrustStore(snapshot,{minimumRevision:1}),sourceSha:pins['goliath-os']};
   await verifyIsolation(urls,schema,tenant);
   const recorded=await readReceipts(observer,opts);
   assert.deepEqual(recorded.map(x=>x.body.phase),['evaluation','execution']);
@@ -328,7 +358,7 @@ async function exercise(t,assured){
  await assert.rejects(child(oldOmega),/DRC_CHILD_EXIT/);
  assert.deepEqual(await readJournal(),before);
  if(assured){
-  const opts={tenant,trust:createTrustStore(snapshot,{minimumRevision:1}),sourceSha:commit};
+  const opts={tenant,trust:createTrustStore(snapshot,{minimumRevision:1}),sourceSha:pins['goliath-os']};
   await pool.query("UPDATE omega_journal_entries SET value='{}'::jsonb WHERE journal_id=$1 AND sequence=1",[journalFor(tenant)]);
   await assert.rejects(readReceipts(observer,opts));
   await assert.rejects(frame(),/DRC_CHILD_EXIT/);
@@ -336,6 +366,18 @@ async function exercise(t,assured){
  }
  // Exact grant revocation is independent of key retirement and survives restart.
  const priorGoliath=configs.get('goliath-os').c;
+ const grantDigest=digest('grant-record',root);
+ const revokeBody={version:CIA_VERSION,keyId:'key:ARHIDEKT',tenant,accountId,
+  grantDigest,issuedAt:Date.now()-1,expiresAt:Date.now()+30000};
+ const revoke=(body=revokeBody,signer=keys.ARHIDEKT.privateKey)=>({op:'revoke-grant',statement:signStatement('drc-grant-revocation-v1',body,signer)});
+ assert.equal((await frame(revoke(revokeBody,keys.omega.privateKey))).status,'DENIED');
+ assert.equal((await frame(revoke({...revokeBody,accountId:'sandbox-other'}))).status,'DENIED');
+ assert.equal((await frame(revoke())).status,'REVOKED');
+ assert.equal((await frame()).status,'DENIED');
+ assert.equal((await frame(revoke())).status,'REVOKED');
+ assert.equal((await pool.query('SELECT count(*) FROM drc_grant_revocation WHERE account_id=$1 AND grant_digest=$2',[accountId,grantDigest])).rows[0].count,'1');
+ assert.deepEqual(await readJournal(),before);
+ console.log('W03_LIVE_GRANT_REVOCATION_CONFIRMED signed scoped grant digest; no duplicate settlement');
  await stop('goliath-os');
  await startRole('goliath-os',{...priorGoliath,snapshot:{...snapshot,revision:3},revokedGrantDigests:[digest('grant-record',root)]});
  assert.equal((await frame()).status,'DENIED');
