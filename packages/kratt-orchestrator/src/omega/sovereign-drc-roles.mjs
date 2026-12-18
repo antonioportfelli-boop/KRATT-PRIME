@@ -204,9 +204,13 @@ export function createDrcRole(c,adapters={}){
    if(review)await appendReceipt(reviewPools,c,key,review,'evaluation',{
     binding:prepared.bindingDigest,task:prepared.requestDigest,attestations,
     grantDigest:digest('admission-receipt',grant.credential),expiresAt:grant.credential.expiresAt});
-   await transportStore.receive(prepared,wire);
+   try{await transportStore.receive(prepared,wire,grantDigest);}catch{return blocked();}
    if(await isRevoked(grantDigest))return denied();
    if(intake&&!await authorizeIntakeVerdict(()=>intake.ready(grantDigest,prepared.task.correlationId)))return denied();
+   // The adapter and the revocation lookup may both yield. Keep the final
+   // deadline/packet check synchronous; OMEGA fences the actual commit.
+   if(intake&&(await isRevoked(grantDigest)||!(Date.parse(grant.credential.expiresAt)>now())||
+     prepareGebTask(hello,candidate,host).status!=='PREPARED_ONLY'))return denied();
    const result=await call('omega',{op:'execute',wire});
    if(!['COMPLETED','REPLAYED'].includes(result.status))return result;
    // The orchestrator rechecks the signed bundle against its own trusted

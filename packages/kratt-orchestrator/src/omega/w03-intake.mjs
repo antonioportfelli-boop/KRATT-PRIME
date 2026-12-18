@@ -1,4 +1,5 @@
 import { X509Certificate } from 'node:crypto';
+import { types } from 'node:util';
 import { digest, signStatement, isDigest } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 import { createPostgresNonceLedger, NONCE_KIND } from '../../../kratt-core/src/sovereign-nonce-ledger.mjs';
 import { verifyNativeObservation } from '../../../kratt-core/src/w03-host.mjs';
@@ -6,7 +7,24 @@ import { enrollNative } from './w03-enrollment.mjs';
 
 // An async decision is not authorization until its resolved value is true.
 export async function authorizeIntakeVerdict(decide){
- try{return (await decide())===true;}catch{return false;}
+ try{
+  const verdict=decide();
+  return verdict===true||(types.isPromise(verdict)&&(await verdict)===true);
+ }catch{return false;}
+}
+
+// The route decision applies only to the independently verified receipt it
+// saw. The second verification does not replace OMEGA's transaction fence.
+export async function authorizeIntakeRoute(readConfirmed,route){
+ try{
+  const verified=await readConfirmed();
+  if(!verified)return false;
+  const {body,recordDigest}=verified;
+  if(!isDigest(recordDigest))return false;
+  if(!await authorizeIntakeVerdict(()=>route(structuredClone(body),Date.now())))return false;
+  const current=await readConfirmed();
+  return !!current&&current.recordDigest===recordDigest;
+ }catch{return false;}
 }
 
 export function createNativeIntake({c,trust,key,pool,adapters}){
@@ -39,13 +57,18 @@ export function createNativeIntake({c,trust,key,pool,adapters}){
   }catch{return deny();}
  }
  async function ready(grant,correlationId){
-  const r=await confirmedIntake(c,trust,pool,grant,correlationId);
-  return !!r&&adapters.route(r,Date.now())===true;
+  return authorizeIntakeRoute(()=>confirmedIntakeRecord(c,trust,pool,grant,correlationId),
+   (receipt,now)=>adapters.route(receipt,now));
  }
  return Object.freeze({accept,ready,schedule:adapters.schedule,reconcile:adapters.reconcile});
 }
 
 export async function confirmedIntake(c,trust,pool,grant,correlationId){
+ const record=await confirmedIntakeRecord(c,trust,pool,grant,correlationId);
+ return record?record.body:false;
+}
+
+async function confirmedIntakeRecord(c,trust,pool,grant,correlationId){
  const {native:n,tenant}=c;
  const b=n.nonce.body,me=n.pins['goliath-os'];
   try{
@@ -61,6 +84,6 @@ export async function confirmedIntake(c,trust,pool,grant,correlationId){
     r.grantDigest===grant&&r.correlationId===correlationId&&r.manifestDigest===b.manifestDigest&&
     isDigest(r.auditDigest)&&row.execution_digest===digest('w03-intake-record',receipt)&&
     trust.verify('w03-intake',receipt,{tenant,component:'goliath-os',sourceSha:me.commitSha,now})&&
-    r.capability==='CPU_DETECTED'?r:false;
+    r.capability==='CPU_DETECTED'?{body:r,recordDigest:row.execution_digest}:false;
   }catch{return false;}
  }
