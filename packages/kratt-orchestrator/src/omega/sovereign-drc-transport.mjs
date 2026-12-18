@@ -14,15 +14,16 @@ function decode(s){
 async function read(stream){
  const parts=[];let n=0;
  for await(const c of stream){n+=c.length;if(n>LIMIT)throw Error('DRC_LIMIT');parts.push(c);}
- return decode(Buffer.concat(parts).toString('utf8'));
+ return decode(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(Buffer.concat(parts)));
 }
 // Restricted single-URI SAN profile, inspired by SPIFFE X.509 identities.
  // This is not a SPIRE issuer, Workload API, or full X.509-SVID validator.
  const workloadId=v=>typeof v==='string'&&v.length<=256&&
   /^spiffe:\/\/[a-z0-9][a-z0-9.-]*\/tenant\/[a-zA-Z0-9][a-zA-Z0-9._-]*\/role\/[a-z0-9][a-z0-9-]*$/.test(v);
+ const sameDomain=(a,b)=>a.split('/role/')[0]===b.split('/role/')[0];
  const matchesWorkload=(cert,id)=>workloadId(id)&&cert?.subjectaltname==='URI:'+id;
  function validateOwnIdentity(c){
-  if(c?.workloadId===undefined)return false;
+  if(c?.workloadId===undefined)throw Error('DRC_WORKLOAD_REQUIRED');
   if(!workloadId(c.workloadId)||!c.cert||
    !matchesWorkload({subjectaltname:new X509Certificate(c.cert).subjectAltName},c.workloadId))
     throw Error('DRC_WORKLOAD_IDENTITY');
@@ -35,7 +36,7 @@ export function createDrcServer({identity,peers,handle}){
   new Set(peers.map(p=>p.fingerprint)).size!==peers.length)throw Error('DRC_TLS_CONFIG');
  const strict=validateOwnIdentity(identity);
  if(peers.some(p=>strict?(!exact(p,['role','fingerprint','workloadId'])||
-  !workloadId(p.workloadId)||!p.workloadId.endsWith('/role/'+p.role)):!exact(p,['role','fingerprint']))||
+  !workloadId(p.workloadId)||!sameDomain(identity.workloadId,p.workloadId)||!p.workloadId.endsWith('/role/'+p.role)):!exact(p,['role','fingerprint']))||
   (strict&&new Set(peers.map(p=>p.workloadId)).size!==peers.length))throw Error('DRC_WORKLOAD_PEERS');
  // Copy allowlist, so caller mutation after startup cannot replace authority.
  const allowed=Object.freeze(peers.map(p=>Object.freeze({...p})));
@@ -64,7 +65,7 @@ export async function drcCall(identity,endpoint,body){
  const strict=validateOwnIdentity(identity);
  if(!exact(endpoint,strict?['port','fingerprint','workloadId']:['port','fingerprint'])||
   !Number.isInteger(endpoint.port)||endpoint.port<1||endpoint.port>65535||!fingerprint(endpoint.fingerprint)||
-  (strict&&!workloadId(endpoint.workloadId)))throw Error('DRC_ENDPOINT');
+  (strict&&(!workloadId(endpoint.workloadId)||!sameDomain(identity.workloadId,endpoint.workloadId))))throw Error('DRC_ENDPOINT');
  const target=Object.freeze({...endpoint});
  const payload=encode(body);
  return new Promise((resolve,reject)=>{
@@ -73,6 +74,8 @@ export async function drcCall(identity,endpoint,body){
    checkServerIdentity:(_host,cert)=>same(cert.fingerprint256,target.fingerprint)&&(!strict||matchesWorkload(cert,target.workloadId))?undefined:Error('DRC_SERVER_PIN_OR_WORKLOAD')},async res=>{
    try{const result=await read(res);if(res.statusCode!==200)throw Error('DRC_HTTP_DENIED');resolve(result);}catch(e){reject(e);}
   });
+  const deadline=setTimeout(()=>req.destroy(Error('DRC_DEADLINE')),15000);
+  req.once('close',()=>clearTimeout(deadline));
   req.on('error',reject);req.setTimeout(15000,()=>req.destroy(Error('DRC_TIMEOUT')));req.end(payload);
  });
 }
