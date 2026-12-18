@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {acquireCrfRepositorySourceV2 as acquire} from '../src/sovereign-crf-source-acquisition.mjs';
+
+const sha='a'.repeat(40),tree='b'.repeat(40),bytes=Buffer.from('deadline fixture');
+const blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+const never=()=>new Promise(()=>{});
+const json=(data,extra={})=>new Response(JSON.stringify(data),{headers:{'content-type':'application/json',...extra}});
+function config(provider='github'){
+  const github=provider==='github';
+  return {timeoutMs:30,verifiedIdentity:{status:'SOURCE_IDENTITY_V2_SIGNED_ONLY',admission:'DENY',
+    sourceAuthenticated:false,sourceAcquisitionVerified:false,identity:{
+      tenant:'tenant-a',componentId:'kratt-prime',provider,repositoryId:'123',
+      repositoryPath:github?'github.com/example/kratt':'gitlab.com/example/kratt',commitSHA:sha,modulePath:'.'}},
+    credentialProvider:async req=>({provider,repositoryId:req.repositoryId,token:'fixture-read-token',
+      expiresAt:Date.now()+60000,...(github?{permissions:{contents:'read'}}:{scopes:['read_api','read_repository']})})};
+}
+function denied(r){
+  assert.equal(r.status,'BLOCKED');assert.equal(r.reason,'CRF_SOURCE_DEADLINE_EXCEEDED');
+  assert.equal(r.sourceAcquisitionVerified,false);assert.equal(r.admission,'DENY');
+}
+test('deadline configuration rejects non-integer or out-of-range budgets before network',async()=>{
+  let calls=0;
+  for(const timeoutMs of [0,-1,1.5,120001,Infinity]){
+    const r=await acquire({...config(),timeoutMs,fetchImpl:async()=>{calls++;}});
+    assert.equal(r.reason,'CRF_SOURCE_ACQUISITION_CONFIG');
+  }
+  assert.equal(calls,0);
+});
+test('stalled credential provider returns denial without starting HTTP',async()=>{
+  let calls=0;
+  denied(await acquire({...config(),credentialProvider:never,fetchImpl:async()=>{calls++;}}));
+  assert.equal(calls,0);
+});
+test('stalled fetch headers abort the signal even if the transport ignores it',async()=>{
+  let signal,calls=0;
+  denied(await acquire({...config(),fetchImpl:async(_url,options)=>{calls++;signal=options.signal;return never();}}));
+  assert.equal(calls,1);assert.equal(signal.aborted,true);
+});
+test('stalled response body cancels the reader and releases its lock',async()=>{
+  let cancelled=false,calls=0,signal;
+  const body=new ReadableStream({pull(){},cancel(){cancelled=true;}},{highWaterMark:0});
+  denied(await acquire({...config(),fetchImpl:async(_url,options)=>{
+    calls++;signal=options.signal;return new Response(body,{headers:{'content-type':'application/json'}});
+  }}));
+  assert.equal(calls,1);assert.equal(cancelled,true);assert.equal(body.locked,false);assert.equal(signal.aborted,true);
+});
+test('GitLab uses one shared signal and deadline across pages, never reading blobs after timeout',async()=>{
+  const calls=[],signals=[];
+  denied(await acquire({...config('gitlab'),timeoutMs:100,fetchImpl:async(url,options)=>{
+    calls.push(url);signals.push(options.signal);
+    if(url.endsWith('/projects/123'))return json({id:123,path_with_namespace:'example/kratt'});
+    if(url.includes('/commits/'))return json({id:sha});
+    if(url.includes('page=1')&&!url.includes('page=2'))return json([{path:'x',type:'blob',mode:'100644',id:blob}],{'x-next-page':'2'});
+    return never();
+  }}));
+  assert.equal(calls.length,4);assert.ok(calls[3].endsWith('&page=2'));
+  assert.ok(signals.every(s=>s===signals[0]&&s.aborted));
+});
+test('successful acquisition clears its timer and preserves all existing DENY boundaries',async()=>{
+  const signals=[];
+  const r=await acquire({...config(),timeoutMs:500,fetchImpl:async(url,options)=>{
+    signals.push(options.signal);
+    if(url.includes('/repositories/'))return json({id:123,full_name:'example/kratt'});
+    if(url.includes('/commits/'))return json({sha,commit:{tree:{sha:tree}}});
+    if(url.includes('/git/trees/'))return json({sha:tree,truncated:false,tree:[{path:'x',type:'blob',mode:'100644',sha:blob}]});
+    return json({sha:blob,size:bytes.length,encoding:'base64',content:bytes.toString('base64')});
+  }});
+  assert.equal(r.status,'PROVIDER_SOURCE_ACQUIRED',JSON.stringify(r));assert.equal(r.admission,'DENY');
+  assert.equal(r.runtimeVerified,false);assert.equal(signals.length,4);
+  assert.ok(signals.every(s=>s===signals[0]&&!s.aborted));
+  await new Promise(resolve=>setTimeout(resolve,550));
+  assert.equal(signals[0].aborted,false);
+  console.log('CRF_ACQUISITION_DEADLINE_CONFIRMED');
+});
