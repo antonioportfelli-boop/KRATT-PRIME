@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp,rm,writeFile,readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fork,execFileSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -24,6 +24,8 @@ import { drcCall } from '../../src/omega/sovereign-drc-transport.mjs';
 import { createPostgresOmegaJournal } from '../../../kratt-core/src/postgres-omega-journal.mjs';
 
 const entry=fileURLToPath(new URL('../../src/omega/sovereign-drc-process.mjs',import.meta.url));
+const externalGoliath=process.env.W03_GOLIATH_PROCESS_ENTRY;
+if(externalGoliath&&!isAbsolute(externalGoliath))throw Error('W03_GOLIATH_ABSOLUTE_ENTRY_REQUIRED');
 const migrations=await Promise.all(['0005_omega_postgres_journal.sql','0006_omega_execution_lease.sql','0009_drc_transport.sql','0019_drc_signed_ack.sql'].map(n=>readFile(new URL('../../../kratt-core/migrations/'+n,import.meta.url),'utf8')));
 const skip=process.env.KRATT_INFERENCE_TEST_DATABASE_URL?false:'disposable database required';
 const pem=(key,kind)=>key.export({format:'pem',type:kind});
@@ -125,7 +127,8 @@ async function exercise(t,assured){
  }
  async function child(c){
   const path=join(dir,randomUUID()+'.json');await writeFile(path,JSON.stringify(c),{mode:0o600,flag:'wx'});
-  const p=fork(entry,[path],{env:{PATH:process.env.PATH},stdio:['ignore','ignore','pipe','ipc']});
+  const external=externalGoliath&&c.role==='goliath-os'&&!c.mode;
+  const p=fork(external?externalGoliath:entry,external?[path,process.cwd(),commit]:[path],{env:{PATH:process.env.PATH},stdio:['ignore','ignore','pipe','ipc']});
   children.add(p);let err='';p.stderr.on('data',d=>{err+=d.toString().slice(0,1000);});
   const response=await new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>{p.kill('SIGKILL');reject(Error('DRC_CHILD_TIMEOUT '+c.role));},20000);
@@ -133,6 +136,12 @@ async function exercise(t,assured){
    p.once('exit',code=>{clearTimeout(timer);reject(Error('DRC_CHILD_EXIT '+c.role+' '+code+' '+err));});
    p.once('error',e=>{clearTimeout(timer);reject(e);});
   });
+  if(external){
+   assert.equal(response.owner,'goliath-os-gitlab');
+   assert.equal(response.krattSha,commit);
+   assert.match(response.goliathSha,/^[a-f0-9]{40}$/);
+   console.log('W03_EXTERNAL_GOLIATH_PROCESS',JSON.stringify({pid:p.pid,krattSha:commit,goliathSha:response.goliathSha}));
+  }
   return {p,response};
  }
  async function startRole(role,c=cfg(role)){
