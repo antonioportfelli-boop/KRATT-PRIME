@@ -507,15 +507,44 @@ async function exercise(t,assured){
   await revoker.query('ROLLBACK');await writer.query('ROLLBACK');
   revoker.release();writer.release();
  }
+ // A failed authority recheck must not commit an inbox entry.
+ {
+  const account='sandbox-admission-test',id='fixture',wire='test-only';
+  const p={status:'PREPARED_ONLY',task:{taskId:id,correlationId:'fixture'},nonce:'fixture',deadline:Date.now()+15000};
+  const h=digest('test-admission',id);
+  const store=verifyIntake=>createDrcInboxOutbox({pool,accountId:account,verifyReadback:()=>false,verifyIntake});
+  const rows=async()=>(await pool.query('SELECT state FROM drc_inbox WHERE account_id=$1',[account])).rows;
+  await assert.rejects(store(async()=>false).receive(p,wire,h),/DRC_TRANSPORT_BINDING/);
+  assert.deepEqual(await rows(),[]);
+  const revoker=await pool.connect();
+  try{
+   await revoker.query('BEGIN');
+   await lockGrant(revoker,account,h);
+   await revoker.query("INSERT INTO drc_grant_revocation VALUES($1,$2,'{}')",[account,h]);
+   const pending=assert.rejects(store(async()=>true).receive(p,wire,h),/DRC_GRANT_INACTIVE/);
+   pending.catch(()=>{});
+   let waited=false;
+   for(let n=0;n<100&&!waited;n++){
+    waited=(await revoker.query("SELECT 1 FROM pg_locks WHERE locktype='advisory' AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))")).rowCount===1;
+    if(!waited)await new Promise(r=>setTimeout(r,5));
+   }
+   assert.ok(waited);
+   assert.deepEqual(await rows(),[]);
+   await revoker.query('COMMIT');
+   await pending;
+   assert.deepEqual(await rows(),[]);
+   console.log('W03_INBOX_ADMISSION_ROLLBACK_CONFIRMED');
+  }finally{await revoker.query('ROLLBACK');revoker.release();}
+ }
  // Separate transport fixture exercises the durable attempt ceiling. No execution
  // journal or ACK is synthesized. The original, confirmed event must be untouched.
  if(!assured){
   const account='sandbox-attempt-test',id='fixture',wire='test-only';
   const p={status:'PREPARED_ONLY',task:{taskId:id},nonce:'test',deadline:Date.now()+10000};
   const store=()=>createDrcInboxOutbox({pool,accountId:account,verifyReadback:()=>false});
-  await store().receive(p,wire);
-  await pool.query("UPDATE drc_inbox SET state='SETTLED' WHERE account_id=$1",[account]);
   const h=digest('test',id);
+  await store().receive(p,wire,h);
+  await pool.query("UPDATE drc_inbox SET state='SETTLED' WHERE account_id=$1",[account]);
   await pool.query("INSERT INTO drc_outbox(account_id,task_id,event_id,receipt_digest,bundle_digest,bundle) VALUES($1,$2,'test',$3,$3,'{}')",[account,id,h]);
   for(let i=0;i<8;i++)assert.equal(await store().reserveAttempt(p,wire,h),'RESERVED');
   for(let i=0;i<2;i++)assert.equal(await store().reserveAttempt(p,wire,h),'DEAD_LETTER');
