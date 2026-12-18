@@ -162,11 +162,11 @@ export function createOmegaPhase3Runtime({attestation, ...options}={}) {
   }});
 }
 
-export function createOmegaPhase3PostgresRuntime({pool,accountId,lease=null,...options}={}) {
+export function createOmegaPhase3PostgresRuntime({pool,accountId,lease=null,beforeAppendCommit=null,...options}={}) {
   if (lease!==null && options.enabled===true && !isOmegaAuthorityFor(options.authority,`omega-local:${accountId}`))
     throw new TypeError("OMEGA_LEASED_ACCOUNT_AUTHORITY_MISMATCH");
   return createOmegaPhase3Runtime({...options,accountId,
-    store:createPostgresOmegaJournal({pool,journalId:accountId,lease})});
+    store:createPostgresOmegaJournal({pool,journalId:accountId,lease,beforeAppendCommit})});
 }
 
 

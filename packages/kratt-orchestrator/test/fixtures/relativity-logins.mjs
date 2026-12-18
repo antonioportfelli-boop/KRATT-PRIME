@@ -41,6 +41,12 @@ export async function provision(pool,schema,tenant,account,cleanup){
     }
   }
   const transport=await login('transport');
+  await pool.query('GRANT UPDATE(attempts,dead_letter) ON drc_outbox TO '+transport);
+  // One restricted observation writer. Do not grant the full CRF binder's unrelated rights.
+  await pool.query("INSERT INTO crf_evidence_access(login_oid,tenant,access_kind) VALUES($1::regrole::oid,$2,'proof_writer')",[transport,tenant]);
+  await pool.query('GRANT EXECUTE ON FUNCTION crf_evidence_role_can(text,text) TO '+transport);
+  await pool.query('GRANT SELECT,INSERT,UPDATE(state,consumed_ms,execution_digest) ON sovereign_nonce TO '+transport);
+  await pool.query('GRANT SELECT,INSERT ON w03_intake_receipt TO '+transport);
   for(const [table,column] of [['drc_inbox','state'],['drc_outbox','event_digest']]){
     await pool.query('ALTER TABLE '+table+' ENABLE ROW LEVEL SECURITY');
     await pool.query('GRANT SELECT,INSERT,UPDATE('+column+') ON '+table+' TO '+transport);
@@ -54,6 +60,11 @@ export async function provision(pool,schema,tenant,account,cleanup){
   await pool.query('CREATE POLICY revoke_writer ON drc_grant_revocation TO '+transport+" USING (account_id='sandbox-ci-drc') WITH CHECK (account_id='sandbox-ci-drc')");
   const compute=new URL(urls.compute).username;
   await pool.query('GRANT SELECT ON drc_grant_revocation TO '+compute);
+  await pool.query('GRANT EXECUTE ON FUNCTION crf_evidence_role_can(text,text) TO '+compute);
+  for(const name of ['sovereign_nonce','w03_intake_receipt']){
+    await pool.query('GRANT SELECT ON '+name+' TO '+compute);
+    await pool.query('CREATE POLICY compute_observation ON '+name+' FOR SELECT TO '+compute+" USING (tenant='ci-drc')");
+  }
   await pool.query('CREATE POLICY revoke_reader ON drc_grant_revocation FOR SELECT TO '+compute+" USING (account_id='sandbox-ci-drc')");
   return urls;
 }
@@ -69,7 +80,9 @@ export async function verifyIsolation(urls,schema,tenant){
     assert.equal((await events.query('SELECT * FROM omega_journal_entries')).rowCount,5);
     for(const [p,sql] of [[reader,'DELETE FROM omega_journal_entries'],[reader,'SELECT wire FROM drc_inbox'],
       [events,'UPDATE omega_journal_entries SET value=NULL'],[transport,'SELECT * FROM omega_journal_entries'],
-      [transport,'UPDATE drc_grant_revocation SET statement=NULL'],[transport,'DELETE FROM drc_grant_revocation'],[compute,'DELETE FROM drc_grant_revocation'],[reader,'SELECT * FROM drc_grant_revocation'],[transport,'UPDATE drc_delivery_ack SET proof=NULL'],[transport,'DELETE FROM drc_delivery_ack'],[reader,'SELECT * FROM drc_delivery_ack'],[transport,'UPDATE drc_inbox SET wire=NULL'],[writer,'UPDATE omega_journal_entries SET value=NULL'],
+      [transport,'UPDATE drc_grant_revocation SET statement=NULL'],[transport,'DELETE FROM drc_grant_revocation'],[compute,'DELETE FROM drc_grant_revocation'],[reader,'SELECT * FROM drc_grant_revocation'],
+      [compute,'DELETE FROM w03_intake_receipt'],[compute,'UPDATE sovereign_nonce SET binding=NULL'],
+      [transport,'UPDATE drc_delivery_ack SET proof=NULL'],[transport,'DELETE FROM drc_delivery_ack'],[transport,'DELETE FROM w03_intake_receipt'],[transport,'UPDATE sovereign_nonce SET binding=NULL'],[reader,'SELECT * FROM drc_delivery_ack'],[transport,'UPDATE drc_inbox SET wire=NULL'],[writer,'UPDATE omega_journal_entries SET value=NULL'],
       [writer,'DELETE FROM omega_journal_entries'],[writer,'TRUNCATE omega_journal_entries']])
       await assert.rejects(p.query(sql),{code:'42501'});
     console.log('RG_TENANT_ISOLATION_VERIFIED independent logins, scoped journals, read-only observer and delivery restrictions');
