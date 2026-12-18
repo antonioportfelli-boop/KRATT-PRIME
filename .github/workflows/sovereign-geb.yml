@@ -66,6 +66,16 @@ jobs:
           grep -Fx '# fail 0' "$RUNNER_TEMP/crf-source.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/crf-source.log"
           grep -F 'FTC_SOURCE_ACQUISITION_CONFIRMED' "$RUNNER_TEMP/crf-source.log"
+      - name: Combined trusted evidence, typed contradiction and acquisition deadline
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test packages/kratt-core/test/sovereign-engineering-trusted-evidence.test.mjs packages/kratt-core/test/sovereign-typed-contradiction.test.mjs packages/kratt-core/test/sovereign-crf-deadline.test.mjs | tee "$RUNNER_TEMP/crf-convergence.log"
+          grep -Fx '# tests 27' "$RUNNER_TEMP/crf-convergence.log"
+          grep -Fx '# pass 27' "$RUNNER_TEMP/crf-convergence.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/crf-convergence.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/crf-convergence.log"
+          grep -F 'CRF_ACQUISITION_DEADLINE_CONFIRMED' "$RUNNER_TEMP/crf-convergence.log"
       - name: NFC-03 source authority and checkout composition
         shell: bash
         run: |
