@@ -91,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test packages/kratt-orchestrator/test/sovereign-nfc-checkout.test.mjs | tee "$RUNNER_TEMP/nfc-checkout.log"
-          grep -Fx '# tests 8' "$RUNNER_TEMP/nfc-checkout.log"
+          grep -Fx '# tests 9' "$RUNNER_TEMP/nfc-checkout.log"
           grep -Fx '# fail 0' "$RUNNER_TEMP/nfc-checkout.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/nfc-checkout.log"
           grep -F 'NFC_SOURCE_CHECKOUT_CONTRACT_CONFIRMED' "$RUNNER_TEMP/nfc-checkout.log"

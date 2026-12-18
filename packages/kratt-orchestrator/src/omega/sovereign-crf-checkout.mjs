@@ -22,7 +22,7 @@ export function inspectCrfCheckout(checkout,pin){
  return inspectSnapshot(checkout,pin,null);
 }
 
-function inspectSnapshot(checkout,pin,acquired){
+function inspectSnapshot(checkout,pin,acquired,sourceMaterial){
  try{
   requireValue(exact(pin,['repository','sha','modulePath'])&&typeof pin.repository==='string'&&
     pin.repository.length<=256&&repoPattern.test(pin.repository)&&!pin.repository.split('/').some(x=>x==='.'||x==='..')&&
@@ -43,6 +43,14 @@ function inspectSnapshot(checkout,pin,acquired){
   requireValue(realpathSync(git('rev-parse','--show-toplevel').trim())===root&&git('rev-parse','HEAD').trim()===pin.sha);
   const origin=git('config','--local','--get-all','remote.origin.url').trim();
   requireValue([ 'https://'+pin.repository,'https://'+pin.repository+'.git' ].includes(origin));
+  const treeHash=git('rev-parse',pin.sha+'^{tree}').trim();
+  const materials=new Map();
+  if(sourceMaterial){
+   requireValue(sourceMaterial.treeHash===treeHash && safePath(sourceMaterial.moduleRelativePath) &&
+    safePath(sourceMaterial.lockPath) && sourceMaterial.moduleRelativePath!==sourceMaterial.lockPath &&
+    (pin.modulePath==='.'||sourceMaterial.moduleRelativePath.startsWith(pin.modulePath+'/')));
+   git('fsck','--full','--strict','--no-reflogs','--no-dangling');
+  }
   const tree=git('ls-tree','-r','-z','--full-tree',pin.sha).split('\0').filter(Boolean);
   requireValue(tree.length>0&&tree.length<=10000);
   const expected=new Map();
@@ -76,17 +84,26 @@ function inspectSnapshot(checkout,pin,acquired){
        remote.contentBase64===content.toString('base64'));
      matchedFiles++;matchedBytes+=content.length;
     }
+    if(sourceMaterial&&(path===sourceMaterial.moduleRelativePath||path===sourceMaterial.lockPath)){
+     requireValue(!content.subarray(0,128).toString('utf8').startsWith('version https://git-lfs.github.com/spec/'));
+     materials.set(path,'sha256:'+createHash('sha256').update(content).digest('hex'));
+    }
     seen.add(path);
    }
   }
   walk(root);
   requireValue(seen.size===expected.size&&(pin.modulePath==='.'||[...seen].some(p=>p.startsWith(pin.modulePath+'/'))));
   requireValue(git('rev-parse','HEAD').trim()===pin.sha);
+  if(sourceMaterial)requireValue(materials.size===2 &&
+   materials.get(sourceMaterial.moduleRelativePath)===sourceMaterial.moduleSourceDigest &&
+   materials.get(sourceMaterial.lockPath)===sourceMaterial.lockDigest);
   if(providerFiles)requireValue(matchedFiles===providerFiles.size&&matchedBytes===acquired.totalBytes);
   return Object.freeze({status:'LOCAL_CHECKOUT_MATCH',sourceSha:pin.sha,repository:pin.repository,
-   modulePath:pin.modulePath,fileCount:seen.size,snapshotDigest:digest('crf-checkout',{...pin,tree:git('rev-parse',pin.sha+'^{tree}').trim()}),
+   modulePath:pin.modulePath,fileCount:seen.size,snapshotDigest:digest('crf-checkout',{...pin,tree:treeHash}),
    remoteAuthenticated:false,runtimeVerified:false,admission:'DENY',
-   ...(providerFiles?{providerModuleMatched:true,matchedFiles,matchedBytes}: {})});
+   ...(providerFiles?{providerModuleMatched:true,matchedFiles,matchedBytes}: {}),
+   ...(sourceMaterial?{moduleDigest:materials.get(sourceMaterial.moduleRelativePath),
+     lockDigest:materials.get(sourceMaterial.lockPath),treeHash}:{})});
  }catch{return fail();}
 }
 
@@ -108,10 +125,15 @@ export function verifyNativeCrfBuild(input){
  return inspectNativeSource(input,true);
 }
 
+// This opt-in path adds strict source-material checks without changing legacy receipts.
+export function verifyCrfSourceMaterial(input, material){
+ return inspectNativeSource(input,false,Object.freeze({...material}));
+}
+
 async function inspectNativeSource({
  checkout,manifest,approval,identityStatement,componentId,hostSnapshot,
  credentialProvider,fetchImpl,buildEvidence
-}={},requireBuild=false){
+}={},requireBuild=false,sourceMaterial=null){
  const blocked=reason=>Object.freeze({status:'BLOCKED',reason,sourceCheckoutMatched:false,
   buildVerified:false,buildProvenanceVerified:false,reproducibleBuildVerified:false,runtimeVerified:false,admission:'DENY',productionAdmission:'DENY'});
  try{
@@ -139,7 +161,11 @@ async function inspectNativeSource({
   const initialRevision=before?.trust?.revision,initialFloor=before?.minimumRevision,initialNow=before?.now;
   const initial=verifyCrfRepositoryIdentityV2(m,a,s,before,{componentId});
   if(initial.status!=='SOURCE_IDENTITY_V2_SIGNED_ONLY')return blocked('NFC_SOURCE_AUTHORITY');
-  const acquired=await acquireCrfRepositorySourceV2({verifiedIdentity:initial,credentialProvider,fetchImpl});
+  if(sourceMaterial && (initial.identity.provider!==sourceMaterial.provider ||
+     initial.identity.repositoryId!==sourceMaterial.repositoryId ||
+     initial.identity.repositoryPath!=='github.com/'+sourceMaterial.repositoryCanonicalName ||
+     initial.identity.commitSHA!==sourceMaterial.commitSha))return blocked('NFC_MATERIAL_IDENTITY');
+  const acquired=await acquireCrfRepositorySourceV2({verifiedIdentity:initial,credentialProvider,fetchImpl,githubSourcePin:sourceMaterial??undefined});
   if(acquired.status!=='PROVIDER_SOURCE_ACQUIRED'||acquired.providerAuthenticated!==true)
    return blocked('NFC_SOURCE_ACQUISITION');
   const after=hostSnapshot();
@@ -152,7 +178,7 @@ async function inspectNativeSource({
   const identity=current.identity;
   if(Object.keys(identity).some(key=>acquired[key]!==identity[key]))return blocked('NFC_SOURCE_BINDING');
   const pin={repository:identity.repositoryPath,sha:identity.commitSHA,modulePath:identity.modulePath};
-  const local=inspectSnapshot(checkout,pin,acquired);
+  const local=inspectSnapshot(checkout,pin,acquired,sourceMaterial);
   if(local.status!=='LOCAL_CHECKOUT_MATCH'||local.providerModuleMatched!==true)
    return blocked('NFC_CHECKOUT_MISMATCH');
   const provenance=requireBuild?verifyCrfBuildProvenance({...build,sourceIdentityEvidence:current,
@@ -163,6 +189,8 @@ async function inspectNativeSource({
    sourceArtifactDigest:acquired.artifactDigest,snapshotDigest:local.snapshotDigest,
    provider:identity.provider,repositoryId:identity.repositoryId,repositoryPath:identity.repositoryPath,
    commitSHA:identity.commitSHA,modulePath:identity.modulePath,tenant:identity.tenant,componentId,
+   ...(sourceMaterial?{treeHash:local.treeHash,moduleDigest:local.moduleDigest,lockDigest:local.lockDigest,
+      verifiedAt:after.now,expiry:Math.min(s.body.expiresAt,a.body.expiresAt),issuerKeyId:s.body.keyId}:{}),
    matchedFiles:local.matchedFiles,matchedBytes:local.matchedBytes,trustRevision:after.trust.revision,
    buildVerified:false,buildProvenanceVerified:requireBuild,reproducibleBuildVerified:false,
    ...(provenance?{buildArtifactDigest:provenance.buildArtifactDigest,runtimeIdentityDigest:provenance.runtimeIdentityDigest,
