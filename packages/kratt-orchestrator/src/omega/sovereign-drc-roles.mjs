@@ -2,7 +2,7 @@ import { reviewPacket } from './relativity/boundary.mjs';
 import { appendReceipt } from './relativity/ledger.mjs';
 import { createPrivateKey, createPublicKey, randomUUID, sign } from 'node:crypto';
 import { Pool } from 'pg';
-import { CIA_VERSION, canonical, digest, exact, signStatement, createTrustStore, validWindow, isId, isSha } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
+import { CIA_VERSION, canonical, digest, exact, signStatement, createTrustStore, validWindow, isId, isSha, isDigest } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 import { validateFabricEvent } from '../../../kratt-core/src/fabric-event.mjs';
 import { canonicalTaskDigest, evaluatePolicy } from '../../../kratt-core/src/policy.mjs';
 import { validateEvidenceRecord } from '../../../kratt-core/src/contracts.mjs';
@@ -34,9 +34,11 @@ export function createDrcRole(c){
  if(c.enabled!==true||c.accountId!=='sandbox-'+c.tenant||!['goliath-os',...roles,'omega','jackbot'].includes(c.role))throw Error('DRC_CONFIG');
  const trust=createTrustStore(c.snapshot,{minimumRevision:c.minimumRevision});
  const now=()=>Date.now();
+ const revoked=c.revokedGrantDigests??[];
+ if(!Array.isArray(revoked)||revoked.length>512||!revoked.every(isDigest)||new Set(revoked).size!==revoked.length)throw Error('DRC_REVOKED_GRANTS_CONFIG');
  const host={enabled:true,tenant:c.tenant,accountId:c.accountId,policyVersion:c.policyVersion,sourceCommit:c.pins.omega,
   relativity:c.relativity,approvedEvidenceDigests:c.approvedEvidenceDigests,
-  pins:c.pins,context:c.context,trust,now,uip:{expected:c.expected,minimumVersion:1,allowedCapabilities:[GEB_ACTION]}};
+  pins:c.pins,context:c.context,trust,now,revokedGrantDigests:Object.freeze([...revoked]),uip:{expected:c.expected,minimumVersion:1,allowedCapabilities:[GEB_ACTION]}};
  const key=c.signingKey?createPrivateKey(c.signingKey):null;
  if(['goliath-os','jackbot'].includes(c.role)&&(!isSha(c.pins.jackbot)||!isSha(c.pins['goliath-os'])))
   throw Error('DRC_JACKBOT_PINS_REQUIRED');
@@ -44,6 +46,16 @@ export function createDrcRole(c){
   throw Error('DRC_JACKBOT_SIGNER_REQUIRED');
  const statement=(kind,b)=>signStatement(kind,{version:CIA_VERSION,keyId:c.keyId,...b},key);
  const verifyRole=(kind,s,role)=>trust.verify(kind,s,{component:role,tenant:c.tenant,sourceSha:c.pins[role],now:now()});
+ const verifyReadback=(event,s,challenge,clock)=>{
+  try{
+   const b=s?.body;
+   return exact(b,eventProofFields)&&b.version===CIA_VERSION&&b.tenant===c.tenant&&
+    b.accountId===c.accountId&&isId(challenge)&&b.challenge===challenge&&b.sourceSha===c.pins.jackbot&&
+    b.audienceSha===c.pins['goliath-os']&&validWindow(b,clock)&&b.expiresAt-b.issuedAt<=15000&&
+    b.eventDigest===digest('drc-delivered-event',event)&&
+    trust.verify(eventProofKind,s,{component:'jackbot',tenant:c.tenant,sourceSha:c.pins.jackbot,now:clock});
+  }catch{return false;}
+ };
  const approved=e=>validateEvidenceRecord(e).ok&&e.result==='VERIFIED'&&c.approvedEvidenceDigests.includes(digest('evidence-record',e));
  function checkBase(hello,p){
   if(!exact(p,['task','envelope','grants','evidence','budget'])||!Array.isArray(p.grants)||p.grants.length!==1||
@@ -52,7 +64,7 @@ export function createDrcRole(c){
   if(!u.verified||!u.capabilities.includes(GEB_ACTION))return false;
   const b=p.envelope?.body,g=p.grants[0]?.body,t=p.task;
   if(!b||!g||!verifyRole('task',p.envelope,'goliath-os')||!verifyRole('grant',p.grants[0],'ARHIDEKT')||
-   g.issuer!=='ARHIDEKT'||g.subject!=='goliath-os'||g.parentDigest!==null||
+   revoked.includes(digest('grant-record',p.grants[0]))||g.issuer!=='ARHIDEKT'||g.subject!=='goliath-os'||g.parentDigest!==null||
    !scopeFields.every(k=>b[k]===g[k])||b.grantDigest!==digest('grant-record',p.grants[0])||
    b.issuedAt<g.issuedAt||b.expiresAt>g.expiresAt||
    b.source!==u.source||b.destination!==u.destination||b.tenant!==u.tenant||b.sourceSha!==u.sourceSha||b.destinationSha!==u.destinationSha||
@@ -71,7 +83,7 @@ export function createDrcRole(c){
  const reviewPools=c.role==='goliath-os'&&c.relativity?
   {writer:scoped(c.reviewWriterUrl),guard:scoped(c.reviewGuardUrl)}:null;
  const fencePool=c.role==='omega'&&(c.relativity||c.fenceUrl)?scoped(c.fenceUrl):pool;
- const transportStore=c.role==='goliath-os'?createDrcInboxOutbox({pool,accountId:c.accountId}):null;
+ const transportStore=c.role==='goliath-os'?createDrcInboxOutbox({pool,accountId:c.accountId,verifyReadback}):null;
  const nativeAuthority=c.role==='omega'?createOmegaAuthority({audience:'omega-local:'+c.accountId,policyVersion:c.policyVersion,now,
   trustedKeys:[{issuer:'drc-cerberus',keyId:'drc-omega-grant',publicKey:createPublicKey(c.nativeGrantPublic),
    principals:['goliath-os'],capabilities:[RATE_CAPABILITY]}]}):null;
@@ -127,7 +139,7 @@ export function createDrcRole(c){
    if(input?.op==='observe-frame9')return observe(input,peer);
    if(peer!=='frame-9'||!exact(input,['op','task','root','evidence','budget'])||input.op!=='submit')return denied();
    const {task,root,evidence,budget}=input,g=root?.body;
-   if(!g||!verifyRole('grant',root,'ARHIDEKT')||!validWindow(g,now()))return denied();
+   if(!g||revoked.includes(digest('grant-record',root))||!verifyRole('grant',root,'ARHIDEKT')||!validWindow(g,now()))return denied();
    const envelope=statement('task',{...Object.fromEntries(scopeFields.map(k=>[k,g[k]])),issuedAt:g.issuedAt,expiresAt:g.expiresAt,grantDigest:digest('grant-record',root)});
    const hello=encodeHello({version:UIP_VERSION,keyId:c.keyId,issuedAt:g.issuedAt,expiresAt:g.expiresAt,
     ...c.expected,capabilities:GEB_ACTION,versions:'1'},key);
@@ -158,18 +170,16 @@ export function createDrcRole(c){
    if(!exact(event,['status','event','proof'])||event.status!=='FOUND'||
     event.event?.eventId!==result.journal.eventId||event.event.evidenceRef!==result.bundle.evidence.contentDigest||
     event.event.correlationId!==prepared.task.correlationId)return blocked();
-   const proof=event.proof?.body;
-   if(!exact(proof,eventProofFields)||proof.version!==CIA_VERSION||proof.tenant!==c.tenant||
-    proof.accountId!==c.accountId||proof.challenge!==challenge||proof.sourceSha!==c.pins.jackbot||
-    proof.audienceSha!==c.pins['goliath-os']||proof.expiresAt-proof.issuedAt>15000||
-    proof.eventDigest!==digest('drc-delivered-event',event.event)||
-    !verifyRole(eventProofKind,event.proof,'jackbot'))return blocked();
-   await transportStore.acknowledge(prepared,wire,event.event);
+   if(!verifyReadback(event.event,event.proof,challenge,now()))return blocked();
+   if(prepareGebTask(hello,candidate,host).status!=='PREPARED_ONLY')return blocked();
+   let durableAck;
+   try{durableAck=await transportStore.acknowledge(prepared,wire,event.event,event.proof,challenge);}
+   catch{return blocked();}
    if(prepareGebTask(hello,candidate,host).status!=='PREPARED_ONLY')return blocked();
    if(review)await appendReceipt(reviewPools,c,key,review,'execution',{
     binding:prepared.bindingDigest,receipt:result.bundle.receipt,verification:result.verification,
     eventDigest:digest('delivery',event.event),eventId:result.journal.eventId});
-   return {...result,event:event.event,jackbotReadbackProof:event.proof};
+   return {...result,event:event.event,jackbotReadbackProof:event.proof,durableAck};
   }
   if(peer!=='goliath-os')return denied();
   if(roles.includes(c.role)){

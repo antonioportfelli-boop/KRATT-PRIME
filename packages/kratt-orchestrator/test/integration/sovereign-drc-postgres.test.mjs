@@ -24,7 +24,7 @@ import { drcCall } from '../../src/omega/sovereign-drc-transport.mjs';
 import { createPostgresOmegaJournal } from '../../../kratt-core/src/postgres-omega-journal.mjs';
 
 const entry=fileURLToPath(new URL('../../src/omega/sovereign-drc-process.mjs',import.meta.url));
-const migrations=await Promise.all(['0005_omega_postgres_journal.sql','0006_omega_execution_lease.sql','0009_drc_transport.sql'].map(n=>readFile(new URL('../../../kratt-core/migrations/'+n,import.meta.url),'utf8')));
+const migrations=await Promise.all(['0005_omega_postgres_journal.sql','0006_omega_execution_lease.sql','0009_drc_transport.sql','0019_drc_signed_ack.sql'].map(n=>readFile(new URL('../../../kratt-core/migrations/'+n,import.meta.url),'utf8')));
 const skip=process.env.KRATT_INFERENCE_TEST_DATABASE_URL?false:'disposable database required';
 const pem=(key,kind)=>key.export({format:'pem',type:kind});
 const keypair=()=>generateKeyPairSync('ed25519');
@@ -215,6 +215,7 @@ async function exercise(t,assured){
  const pending=(await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows;
  assert.equal(pending.length,1);assert.equal(pending[0].state,'SETTLED');assert.equal(pending[0].event_digest,null);
  if(assured)assert.equal((await pool.query('SELECT count(*) FROM omega_journal_entries WHERE journal_id=$1',[journalFor(tenant)])).rows[0].count,'1');
+ assert.equal((await pool.query('SELECT count(*) FROM drc_delivery_ack')).rows[0].count,'0');
  const firstBundle=pending[0].bundle;assert.deepEqual(firstBundle.receipt.result,{rate:42});
  const readJournal=()=>createPostgresOmegaJournal({pool,journalId:accountId}).readAll();
  const before=await readJournal();
@@ -226,6 +227,7 @@ async function exercise(t,assured){
  assert.equal((await frame()).status,'BLOCKED','valid transport alone must not acknowledge delivery');
  assert.deepEqual(await readJournal(),before);
  assert.equal((await pool.query('SELECT state FROM drc_inbox')).rows[0].state,'SETTLED');
+ assert.equal((await pool.query('SELECT count(*) FROM drc_delivery_ack')).rows[0].count,'0');
  await stop('goliath-os');await stop('jackbot');
  await startRole('jackbot');await startRole('goliath-os');
  const replay=await frame();
@@ -240,8 +242,21 @@ async function exercise(t,assured){
  const delivered=(await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows;
  assert.equal(delivered.length,1);assert.equal(delivered[0].state,'DELIVERED');assert.match(delivered[0].event_digest,/^sha256:[a-f0-9]{64}$/);
  assert.deepEqual(delivered[0].bundle,firstBundle);
+ assert.deepEqual(replay.durableAck.proof,replay.jackbotReadbackProof);
+ const saved=(await pool.query('SELECT * FROM drc_delivery_ack')).rows;
+ assert.equal(saved.length,1);
+ assert.equal(saved[0].receipt_digest,firstBundle.receipt.receiptDigest);
+ assert.deepEqual(saved[0].proof,replay.durableAck.proof);
+ await stop('goliath-os','SIGKILL');await startRole('goliath-os');
  const again=await frame();assert.equal(again.status,'REPLAYED');assert.deepEqual(again.bundle,firstBundle);
  assert.notEqual(again.jackbotReadbackProof.body.challenge,replay.jackbotReadbackProof.body.challenge);
+ assert.deepEqual(again.durableAck,replay.durableAck);
+ assert.deepEqual((await pool.query('SELECT * FROM drc_delivery_ack')).rows,saved);
+ // Administrative corruption must block; a fresh JACKBOT response cannot heal it.
+ await pool.query("UPDATE drc_delivery_ack SET proof=jsonb_set(proof,'{signature}',to_jsonb('invalid'::text))");
+ assert.equal((await frame()).status,'BLOCKED');
+ assert.deepEqual(await readJournal(),before);
+ await pool.query('UPDATE drc_delivery_ack SET proof=$1::jsonb',[JSON.stringify(saved[0].proof)]);
  assert.deepEqual(await readJournal(),before);
  assert.deepEqual((await pool.query("SELECT i.state,o.bundle,o.event_digest FROM drc_inbox i JOIN drc_outbox o USING(account_id,task_id)")).rows,delivered);
  if(assured){
@@ -310,5 +325,15 @@ async function exercise(t,assured){
   await assert.rejects(frame(),/DRC_CHILD_EXIT/);
   assert.deepEqual(await readJournal(),before);
  }
+ // Exact grant revocation is independent of key retirement and survives restart.
+ const priorGoliath=configs.get('goliath-os').c;
+ await stop('goliath-os');
+ await startRole('goliath-os',{...priorGoliath,snapshot:{...snapshot,revision:3},revokedGrantDigests:[digest('grant-record',root)]});
+ assert.equal((await frame()).status,'DENIED');
+ assert.deepEqual(await readJournal(),before);
+ assert.deepEqual((await pool.query('SELECT * FROM drc_delivery_ack')).rows,saved);
+ await stop('goliath-os');
+ await assert.rejects(child(priorGoliath),/DRC_CHILD_EXIT/);
+ await assert.rejects(child({...priorGoliath,snapshot:{...snapshot,revision:3}}),/DRC_CHILD_EXIT/);
  console.log('DRC_MULTIPROCESS_CONFIRMED six services plus FRAME client; mTLS; process restart; one durable settlement/event; inbox/outbox delivery recovered; revision rollback denied');
 }
