@@ -4,6 +4,11 @@ import { createPostgresNonceLedger, NONCE_KIND } from '../../../kratt-core/src/s
 import { verifyNativeObservation } from '../../../kratt-core/src/w03-host.mjs';
 import { enrollNative } from './w03-enrollment.mjs';
 
+// An async decision is not authorization until its resolved value is true.
+export async function authorizeIntakeVerdict(decide){
+ try{return (await decide())===true;}catch{return false;}
+}
+
 export function createNativeIntake({c,trust,key,pool,adapters}){
  const {native:n,tenant}=c;
  const ctx=enrollNative(c,trust);

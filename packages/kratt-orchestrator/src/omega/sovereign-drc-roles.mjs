@@ -1,6 +1,6 @@
 import { createOmegaComputationVerifier } from './phase3-attestation.mjs';
 import { guardEffect,lockGrant } from './w03-grant-fence.mjs';
-import { createNativeIntake,confirmedIntake } from './w03-intake.mjs';
+import { authorizeIntakeVerdict,createNativeIntake,confirmedIntake } from './w03-intake.mjs';
 import { reviewPacket } from './relativity/boundary.mjs';
 import { appendReceipt } from './relativity/ledger.mjs';
 import { createPrivateKey, createPublicKey, randomUUID, sign } from 'node:crypto';
@@ -177,7 +177,7 @@ export function createDrcRole(c,adapters={}){
    if(!g||revoked.includes(digest('grant-record',root))||!verifyRole('grant',root,'ARHIDEKT')||!validWindow(g,now()))return denied();
    const grantDigest=digest('grant-record',root);
    if(await isRevoked(grantDigest))return denied();
-   if(intake&&!await intake.ready(grantDigest,reservationId(c.tenant,task.task_id)))return denied();
+   if(intake&&!await authorizeIntakeVerdict(()=>intake.ready(grantDigest,reservationId(c.tenant,task.task_id))))return denied();
    const envelope=statement('task',{...Object.fromEntries(scopeFields.map(k=>[k,g[k]])),issuedAt:g.issuedAt,expiresAt:g.expiresAt,grantDigest:digest('grant-record',root)});
    const hello=encodeHello({version:UIP_VERSION,keyId:c.keyId,issuedAt:g.issuedAt,expiresAt:g.expiresAt,
     ...c.expected,capabilities:GEB_ACTION,versions:'1'},key);
@@ -194,7 +194,11 @@ export function createDrcRole(c,adapters={}){
    if(prepared.status!=='PREPARED_ONLY')return denied();
    const grant=await call('cerberus',{op:'native-grant',hello,candidate});
    if(grant.status!=='APPROVED')return denied();
-   if(intake&&!intake.schedule(prepared,grant,attestations))return denied();
+   if(intake){
+    if(!await authorizeIntakeVerdict(()=>intake.schedule(prepared,grant,attestations)))return denied();
+    // Revalidate admission after awaiting an external decision, before any write.
+    if(await isRevoked(grantDigest)||prepareGebTask(hello,candidate,host).status!=='PREPARED_ONLY')return denied();
+   }
    const wire=canonical('geb-wire',{hello,candidate,credential:grant.credential}).toString();
    const review=reviewPacket(p,host,now());
    if(review)await appendReceipt(reviewPools,c,key,review,'evaluation',{
@@ -202,7 +206,7 @@ export function createDrcRole(c,adapters={}){
     grantDigest:digest('admission-receipt',grant.credential),expiresAt:grant.credential.expiresAt});
    await transportStore.receive(prepared,wire);
    if(await isRevoked(grantDigest))return denied();
-   if(intake&&!await intake.ready(grantDigest,prepared.task.correlationId))return denied();
+   if(intake&&!await authorizeIntakeVerdict(()=>intake.ready(grantDigest,prepared.task.correlationId)))return denied();
    const result=await call('omega',{op:'execute',wire});
    if(!['COMPLETED','REPLAYED'].includes(result.status))return result;
    // The orchestrator rechecks the signed bundle against its own trusted
@@ -229,8 +233,13 @@ export function createDrcRole(c,adapters={}){
    if(review)await appendReceipt(reviewPools,c,key,review,'execution',{
     binding:prepared.bindingDigest,receipt:result.bundle.receipt,verification:result.verification,
     eventDigest:digest('delivery',event.event),eventId:result.journal.eventId});
+   // A reconciliation denial blocks disclosure, not the durable audit of
+   // an effect that has already committed.
    if(await isRevoked(grantDigest))return blocked();
-   if(intake&&!intake.reconcile(prepared,result,event.event,durableAck))return blocked();
+   if(intake){
+    if(!await authorizeIntakeVerdict(()=>intake.reconcile(prepared,result,event.event,durableAck)))return blocked();
+    if(await isRevoked(grantDigest)||prepareGebTask(hello,candidate,host).status!=='PREPARED_ONLY')return blocked();
+   }
    return {...result,event:event.event,jackbotReadbackProof:event.proof,durableAck};
   }
   if(peer!=='goliath-os')return denied();
