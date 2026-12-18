@@ -46,6 +46,9 @@ export async function provision(pool,schema,tenant,account,cleanup){
     await pool.query('GRANT SELECT,INSERT,UPDATE('+column+') ON '+table+' TO '+transport);
     await pool.query('CREATE POLICY scoped ON '+table+' TO '+transport+" USING (account_id='sandbox-ci-drc') WITH CHECK (account_id='sandbox-ci-drc')");
   }
+  await pool.query('ALTER TABLE drc_delivery_ack ENABLE ROW LEVEL SECURITY');
+  await pool.query('GRANT SELECT,INSERT ON drc_delivery_ack TO '+transport);
+  await pool.query('CREATE POLICY scoped ON drc_delivery_ack TO '+transport+" USING (account_id='sandbox-ci-drc') WITH CHECK (account_id='sandbox-ci-drc')");
   return urls;
 }
 
@@ -60,7 +63,7 @@ export async function verifyIsolation(urls,schema,tenant){
     assert.equal((await events.query('SELECT * FROM omega_journal_entries')).rowCount,5);
     for(const [p,sql] of [[reader,'DELETE FROM omega_journal_entries'],[reader,'SELECT wire FROM drc_inbox'],
       [events,'UPDATE omega_journal_entries SET value=NULL'],[transport,'SELECT * FROM omega_journal_entries'],
-      [transport,'UPDATE drc_inbox SET wire=NULL'],[writer,'UPDATE omega_journal_entries SET value=NULL'],
+      [transport,'UPDATE drc_delivery_ack SET proof=NULL'],[transport,'DELETE FROM drc_delivery_ack'],[reader,'SELECT * FROM drc_delivery_ack'],[transport,'UPDATE drc_inbox SET wire=NULL'],[writer,'UPDATE omega_journal_entries SET value=NULL'],
       [writer,'DELETE FROM omega_journal_entries'],[writer,'TRUNCATE omega_journal_entries']])
       await assert.rejects(p.query(sql),{code:'42501'});
     console.log('RG_TENANT_ISOLATION_VERIFIED independent logins, scoped journals, read-only observer and delivery restrictions');

@@ -29,6 +29,8 @@ export function prepareGebTask(hello,candidate,host){
   const p=JSON.parse(candidate);
   if(!exact(p,['body','domain','kind'])||p.domain!=='sovereign-cia/v1'||p.kind!=='geb-candidate'||canonical('geb-candidate',p.body).toString()!==candidate)return denied('GEB_CANDIDATE_FRAME');
   const packet=p.body;
+  if(host.revokedGrantDigests!==undefined&&(!Array.isArray(host.revokedGrantDigests)||
+   !Array.isArray(packet.grants)||packet.grants.some(g=>host.revokedGrantDigests.includes(digest('grant-record',g)))))return denied('GEB_GRANT_REVOKED');
   const u=verifyHello(hello,{...host.uip,trust:host.trust,now});
   if(!u.verified||u.source!=='goliath-os'||u.destination!=='kratt-prime'||u.tenant!==tenant||
    u.sourceSha!==host.pins['goliath-os']||u.destinationSha!==host.pins['kratt-prime']||
