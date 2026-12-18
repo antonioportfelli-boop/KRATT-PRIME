@@ -216,7 +216,29 @@ export async function acquireCrfRepositorySourceV2({
       return denied('CRF_SOURCE_ACQUISITION_CONFIG');
 
     deadline=acquisitionDeadline(timeoutMs);
-    const request=(url,options)=>deadline.wait(()=>fetchImpl(url,{...options,signal:deadline.signal}));
+    // Own any response even if it arrives after the deadline race settled.
+    // A late injected transport may ignore AbortSignal; discard its body.
+    const request=async(url,options)=>{
+      let response,discarded=false;
+      const discard=()=>{
+        if(discarded||!response) return;
+        discarded=true;
+        try {
+          if(response.body && !response.body.locked)
+            void Promise.resolve(response.body.cancel()).catch(()=>{});
+        } catch { /* best-effort transport cleanup, never override denial */ }
+      };
+      try {
+        return await deadline.wait(async()=>{
+          response=await fetchImpl(url,{...options,signal:deadline.signal});
+          if(deadline.signal.aborted) discard();
+          return response;
+        });
+      } catch(error) {
+        discard();
+        throw error;
+      }
+    };
     const token=await deadline.wait(()=>credentialFor(identity.provider,identity,credentialProvider));
     const pathParts=identity.repositoryPath.split('/').slice(1);
     const owner=identity.provider==='github'?pathParts[0]:null;

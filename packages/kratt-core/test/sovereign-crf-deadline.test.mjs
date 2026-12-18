@@ -39,12 +39,28 @@ test('stalled fetch headers abort the signal even if the transport ignores it',a
   assert.equal(calls,1);assert.equal(signal.aborted,true);
 });
 test('stalled response body cancels the reader and releases its lock',async()=>{
-  let cancelled=false,calls=0,signal;
-  const body=new ReadableStream({pull(){},cancel(){cancelled=true;}},{highWaterMark:0});
-  denied(await acquire({...config(),fetchImpl:async(_url,options)=>{
-    calls++;signal=options.signal;return new Response(body,{headers:{'content-type':'application/json'}});
+  let cancelled=false,calls=0,pulls=0,signal;
+  const body=new ReadableStream({pull(){pulls++;},cancel(){cancelled=true;}},{highWaterMark:0});
+  // Construct the response before the clock starts (Undici cold startup).
+  const response=new Response(body,{headers:{'content-type':'application/json'}});
+  denied(await acquire({...config(),timeoutMs:250,fetchImpl:async(_url,options)=>{
+    calls++;signal=options.signal;return response;
   }}));
-  assert.equal(calls,1);assert.equal(cancelled,true);assert.equal(body.locked,false);assert.equal(signal.aborted,true);
+  assert.equal(calls,1);assert.ok(pulls>0);assert.equal(cancelled,true);
+  assert.equal(body.locked,false);assert.equal(signal.aborted,true);
+});
+test('late response from an abort-ignoring transport is discarded without acquiring its reader',async()=>{
+  let resolveFetch,signal,cancelled=false,pulls=0;
+  const body=new ReadableStream({pull(){pulls++;},cancel(){cancelled=true;}},{highWaterMark:0});
+  const response=new Response(body,{headers:{'content-type':'application/json'}});
+  denied(await acquire({...config(),timeoutMs:100,fetchImpl:(_url,options)=>{
+    signal=options.signal;return new Promise(resolve=>{resolveFetch=resolve;});
+  }}));
+  assert.equal(signal.aborted,true);
+  assert.equal(cancelled,false);
+  resolveFetch(response);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(cancelled,true);assert.equal(body.locked,false);assert.equal(pulls,0);
 });
 test('GitLab uses one shared signal and deadline across pages, never reading blobs after timeout',async()=>{
   const calls=[],signals=[];
