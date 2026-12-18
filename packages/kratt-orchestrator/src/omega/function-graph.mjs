@@ -117,6 +117,16 @@ export function createFunctionRegistrySnapshot(hostJson) {
   return registry;
 }
 
+// Narrow host-side projection. No executable module is resolved or loaded.
+export function describeFunctionSource(hostRegistry, functionId, functionVersion) {
+  const entry = registryEntries.get(hostRegistry)?.(functionId,functionVersion);
+  if (!entry) return null;
+  const {provider,repositoryId,repositoryCanonicalName,commitSha,treeHash,moduleRelativePath,
+    exportName,moduleSourceDigest,contractDigest,entryDigest} = entry;
+  return Object.freeze({provider,repositoryId,repositoryCanonicalName,commitSha,treeHash,moduleRelativePath,
+    exportName,moduleSourceDigest,contractDigest,entryDigest});
+}
+
 export function validateFunctionGraph(graphJson, hostRegistry) {
   const resolve = registryEntries.get(hostRegistry);
   need(resolve, 'HOST_REGISTRY_REQUIRED');

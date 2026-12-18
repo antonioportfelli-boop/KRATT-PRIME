@@ -5,6 +5,8 @@ import { generateKeyPairSync, createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { attestFunctionSource } from '../src/omega/source-attestation.mjs';
+import { createFunctionRegistrySnapshot } from '../src/omega/function-graph.mjs';
 import { acquireAndInspectCrfCheckout, verifyNativeCrfBuild } from '../src/omega/sovereign-crf-checkout.mjs';
 import { CIA_VERSION, createTrustStore, digest, signStatement } from '../../kratt-core/src/sovereign-cia-trust.mjs';
 import { REQUIRED } from '../../kratt-core/src/sovereign-release-preflight.mjs';
@@ -17,7 +19,7 @@ const hash=bytes=>'sha256:'+createHash('sha256').update(bytes).digest('hex');
 const blob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 const response=data=>new Response(JSON.stringify(data),{headers:{'content-type':'application/json'}});
 
-function fixture(t,{provider='github',modulePath='src',withBuild=false}={}){
+function fixture(t,{provider='github',modulePath='src',withBuild=false,withRootLock=false}={}){
  const root=mkdtempSync(join(tmpdir(),'nfc-checkout-'));
  t.after(()=>rmSync(root,{recursive:true,force:true}));
  const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
@@ -31,6 +33,7 @@ function fixture(t,{provider='github',modulePath='src',withBuild=false}={}){
   {path:'src/empty.txt',bytes:Buffer.alloc(0)},{path:'README.md',bytes:Buffer.from('native fixture\n')}];
  if(withBuild)files.push({path:'src/package-lock.json',bytes:Buffer.from('{"lockfileVersion":3}\n')},
   {path:'src/Dockerfile',bytes:Buffer.from('FROM node:22\n')});
+ if(withRootLock)files.push({path:'package-lock.json',bytes:Buffer.from('{"lockfileVersion":3}\n')});
  for(const f of files)writeFileSync(join(root,f.path),f.bytes);
  git('add','.');git('commit','-qm','native fixture');
  const commitSHA=git('rev-parse','HEAD'),treeSHA=git('rev-parse','HEAD^{tree}');
@@ -65,7 +68,7 @@ function fixture(t,{provider='github',modulePath='src',withBuild=false}={}){
   const entries=remoteFiles.map(f=>({path:f.path,type:'blob',mode:f.mode??'100644',sha:blob(f.bytes),id:blob(f.bytes)}));
   if(provider==='github'){
    assert.equal(u.origin,'https://api.github.com');
-   if(u.pathname==='/repositories/'+repositoryId)return response({id:Number(repositoryId),full_name:'example/native'});
+   if(u.pathname==='/repositories/'+repositoryId)return response({id:Number(repositoryId),full_name:'example/native',fork:false});
    if(u.pathname==='/repos/example/native/commits/'+commitSHA)return response({sha:commitSHA,commit:{tree:{sha:treeSHA}}});
    if(u.pathname==='/repos/example/native/git/trees/'+treeSHA)return response({sha:treeSHA,truncated:false,tree:entries});
    const file=remoteFiles.find(f=>u.pathname==='/repos/example/native/git/blobs/'+blob(f.bytes));
@@ -82,7 +85,7 @@ function fixture(t,{provider='github',modulePath='src',withBuild=false}={}){
   }
   throw Error('unexpected provider route');
  };
- return {root,files,host,trust,identityStatement,fetchFor,builder,
+ return {root,files,host,trust,identityStatement,fetchFor,builder,treeSHA,commitSHA,
   input:{checkout:root,manifest,approval,identityStatement,componentId,hostSnapshot:()=>host,
    credentialProvider,fetchImpl:fetchFor()}};
 }
@@ -184,4 +187,34 @@ test('NFC denies missing build evidence, changed build bytes and checkout substi
  writeFileSync(join(f.root,'src/main.mjs'),'changed\n');
  assert.equal((await verifyNativeCrfBuild({...f.input,buildEvidence})).reason,'NFC_CHECKOUT_MISMATCH');
  console.log('NFC_NATIVE_BUILD_BINDING_CONTRACT_CONFIRMED');
+});
+
+
+test('V15.2 binds an independently read GitHub tuple, Git tree and registry module bytes',async t=>{
+ const f=fixture(t,{withRootLock:true});
+ const entry={functionId:'example',functionVersion:1,provider:'github',repositoryId:'1234567',
+  repositoryCanonicalName:'example/native',commitSha:f.commitSHA,treeHash:f.treeSHA,
+  moduleRelativePath:'src/main.mjs',exportName:'value',moduleSourceDigest:hash(f.files[0].bytes),
+  verificationRequirements:['source'],inputPorts:[],outputPorts:[],
+  resourceRequirements:{workUnits:0,memoryMiB:0}};
+ const registry=e=>createFunctionRegistrySnapshot(JSON.stringify({schema:'kratt-function-registry/v1',entries:[e]}));
+ const input={hostRegistry:registry(entry),functionId:'example',functionVersion:1,isFork:false,
+  lockDigest:hash(f.files.find(x=>x.path==='package-lock.json').bytes),crf:f.input};
+ const out=await attestFunctionSource(input);
+ assert.equal(out.verificationStatus,'SOURCE_VERIFIED',JSON.stringify(out));
+ assert.equal(out.sourceTree,f.treeSHA);assert.equal(out.exportContractVerified,false);
+ assert.equal(out.dispatchAllowed,false);assert.equal(out.productionAdmission,'DENY');
+ for(const changes of [
+   {isFork:true},
+   {hostRegistry:registry({...entry,treeHash:'0'.repeat(40)})},
+   {hostRegistry:registry({...entry,moduleSourceDigest:hash(Buffer.from('other'))})},
+   {lockDigest:hash(Buffer.from('another lock'))},
+   {crf:{...f.input,hostSnapshot:()=>({...f.host,now:now+61000})}},
+ ]){
+   const denied=await attestFunctionSource({...input,...changes});
+   assert.equal(denied.verificationStatus,'NOT_VERIFIED',JSON.stringify(denied));
+   assert.equal(denied.dispatchAllowed,false);
+ }
+ writeFileSync(join(f.root,'untracked.txt'),'extra');
+ assert.equal((await attestFunctionSource(input)).verificationStatus,'NOT_VERIFIED');
 });
