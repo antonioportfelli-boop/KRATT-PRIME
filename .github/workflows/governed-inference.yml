@@ -37,8 +37,32 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: TW4 verify exact head, Node 22 and module syntax
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          node -e "if (process.versions.node.split('.')[0] !== '22') process.exit(1)"
+          echo "TW4_HEAD=$EXPECTED_HEAD NODE=$(node -v)"
+          for file in packages/kratt-core/src/sovereign-{nonce-ledger,ci-provenance,execution-attestation,runtime-authorization,proof-federation}.mjs; do
+            node --check "$file"
+          done
       - run: npm ci
       - run: npm test
+      - name: TW4 durable replay, provider provenance and signed sandbox decisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$KRATT_INFERENCE_TEST_DATABASE_URL"
+          node --test packages/kratt-core/test/sovereign-tw4.test.mjs packages/kratt-orchestrator/test/sovereign-tw4-postgres.test.mjs | tee "$RUNNER_TEMP/tw4.log"
+          grep -Fx '# tests 17' "$RUNNER_TEMP/tw4.log"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/tw4.log"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/tw4.log"
+          grep -F 'TW4_POSTGRES_CONCURRENCY_CONFIRMED contenders=24 consumed=1' "$RUNNER_TEMP/tw4.log"
+          grep -F 'TW4_PROCESS_RESTART_CONFIRMED' "$RUNNER_TEMP/tw4.log"
+          grep -F 'TW4_SANDBOX_AUTHORIZATION_CONFIRMED production=DENY' "$RUNNER_TEMP/tw4.log"
       - run: node --test packages/kratt-orchestrator/test/integration/openai-postgres.test.mjs
       - run: node --test packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs
       - run: node --test packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs
