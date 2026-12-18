@@ -93,7 +93,91 @@ async function credentialFor(provider,identity,credentialProvider) {
   return grant.token;
 }
 
-export async function boundedProviderBytes(response,maxBytes) {
+// One host-configured monotonic budget covers credentials, HTTP headers,
+// response streaming and all pages/blobs. The signal aborts native fetch;
+// the race also bounds waiting on an injected asynchronous transport.
+function acquisitionDeadline(timeoutMs) {
+  const controller=new AbortController();
+  const expires=performance.now()+timeoutMs;
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  const timeout=()=>Error('CRF_SOURCE_DEADLINE_EXCEEDED');
+  function check() {
+    if(performance.now()>=expires && !controller.signal.aborted) controller.abort();
+    if(controller.signal.aborted) throw timeout();
+  }
+  return {
+    signal:controller.signal,check,close:()=>clearTimeout(timer),
+    async limit(operation) {
+      check();
+      const limit=performance.now()+10000;
+      const cap=setTimeout(()=>controller.abort(),10000);
+      try {
+        const result=await operation();
+        if(performance.now()>=limit) controller.abort();
+        check();
+        return result;
+      } finally {clearTimeout(cap);}
+    },
+    async wait(operation) {
+      check();
+      let onAbort;
+      const aborted=new Promise((_,reject)=>{
+        onAbort=()=>reject(timeout());
+        controller.signal.addEventListener('abort',onAbort,{once:true});
+      });
+      try {
+        const result=await Promise.race([
+          Promise.resolve().then(()=>{check();return operation();}),aborted
+        ]);
+        check();
+        return result;
+      } finally {
+        controller.signal.removeEventListener('abort',onAbort);
+      }
+    }
+  };
+}
+
+function providerRequest(fetchImpl,deadline) {
+  // Own any response even if it arrives after the deadline race settled.
+  // A late injected transport may ignore AbortSignal; discard its body.
+  return async(url,options)=>{
+    let response,discarded=false;
+    const discard=()=>{
+      if(discarded||!response) return;
+      discarded=true;
+      try {
+        if(response.body && !response.body.locked)
+          void Promise.resolve(response.body.cancel()).catch(()=>{});
+      } catch { /* best-effort transport cleanup, never override denial */ }
+    };
+    try {
+      return await deadline.wait(async()=>{
+        response=await fetchImpl(url,{...options,signal:deadline.signal});
+        if(deadline.signal.aborted) discard();
+        return response;
+      });
+    } catch(error) {
+      discard();
+      throw error;
+    }
+  };
+}
+
+// Keep the TW4 public byte-reader contract; a caller can share its acquisition
+// deadline, while standalone provenance reads receive their own ten-second cap.
+export async function boundedProviderBytes(response,maxBytes,sharedDeadline) {
+  if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>64*1024*1024)
+    throw Error('CRF_SOURCE_RESPONSE_LIMIT');
+  const deadline=sharedDeadline??acquisitionDeadline(10000);
+  try {
+    return await readProviderBytes(response,maxBytes,deadline);
+  } finally {
+    if(!sharedDeadline) deadline.close();
+  }
+}
+
+async function readProviderBytes(response,maxBytes,deadline) {
   // Never buffer an unbounded provider body via Response.text(). The limit
   // applies to decoded HTTP body bytes, including chunked/compressed responses.
   if(typeof response.body?.getReader!=='function')
@@ -103,7 +187,7 @@ export async function boundedProviderBytes(response,maxBytes) {
   let total=0,complete=false;
   try {
     while(true) {
-      const {done,value}=await reader.read();
+      const {done,value}=await deadline.wait(()=>reader.read());
       if(done) {complete=true;break;}
       if(!(value instanceof Uint8Array)) throw Error('CRF_SOURCE_RESPONSE_INVALID');
       if(value.byteLength>maxBytes-total) throw Error('CRF_SOURCE_RESPONSE_LIMIT');
@@ -118,20 +202,31 @@ export async function boundedProviderBytes(response,maxBytes) {
   }
 }
 
-async function boundedJson(response,maxBytes=1024*1024) {
-  const bytes=await boundedProviderBytes(response,maxBytes);
+async function boundedJson(response,deadline,maxBytes=1024*1024) {
+  const bytes=await boundedProviderBytes(response,maxBytes,deadline);
   try {
     return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   } catch {throw Error('CRF_SOURCE_RESPONSE_INVALID');}
 }
 
-export async function getProviderJson(fetchImpl,url,token,provider) {
+// Retain TW4's public JSON helper and per-request 10s bound, including the body.
+// An acquisition also retains its total monotonic budget.
+export async function getProviderJson(fetchImpl,url,token,provider,sharedDeadline) {
+  const deadline=sharedDeadline??acquisitionDeadline(10000);
+  try {
+    return await deadline.limit(()=>getJson(providerRequest(fetchImpl,deadline),url,token,provider,deadline));
+  } finally {
+    if(!sharedDeadline) deadline.close();
+  }
+}
+
+async function getJson(request,url,token,provider,deadline) {
   const expected=provider==='github'?'https://api.github.com':'https://gitlab.com';
   const parsed=new URL(url);
   if(parsed.origin!==expected || parsed.username || parsed.password || parsed.hash)
     throw Error('CRF_SOURCE_ENDPOINT_DENIED');
-  const response=await fetchImpl(url,{
-    method:'GET',redirect:'error',signal:AbortSignal.timeout(10000),
+  const response=await request(url,{
+    method:'GET',redirect:'error',
     headers:{
       Authorization:'Bearer '+token,
       Accept:provider==='github'?'application/vnd.github+json':'application/json',
@@ -142,7 +237,7 @@ export async function getProviderJson(fetchImpl,url,token,provider) {
      !response.headers?.get) throw Error('CRF_SOURCE_PROVIDER_HTTP');
   const type=response.headers.get('content-type') ?? '';
   if(!type.toLowerCase().includes('json')) throw Error('CRF_SOURCE_PROVIDER_CONTENT_TYPE');
-  return boundedJson(response);
+  return boundedJson(response,deadline);
 }
 
 function artifactResult(identity,files,totalBytes) {
@@ -175,16 +270,20 @@ function artifactResult(identity,files,totalBytes) {
  */
 export async function acquireCrfRepositorySourceV2({
   verifiedIdentity,credentialProvider,fetchImpl=globalThis.fetch,
-  maxFiles=512,maxBytes=16*1024*1024
+  maxFiles=512,maxBytes=16*1024*1024,timeoutMs=30000
 }={}) {
+  let deadline;
   try {
     const identity=validateIdentity(verifiedIdentity);
     if(!identity || typeof fetchImpl!=='function' ||
        !Number.isSafeInteger(maxFiles)||maxFiles<1||maxFiles>2048 ||
-       !Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>64*1024*1024)
+       !Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>64*1024*1024 ||
+       !Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>120000)
       return denied('CRF_SOURCE_ACQUISITION_CONFIG');
 
-    const token=await credentialFor(identity.provider,identity,credentialProvider);
+    deadline=acquisitionDeadline(timeoutMs);
+    const request=providerRequest(fetchImpl,deadline);
+    const token=await deadline.wait(()=>credentialFor(identity.provider,identity,credentialProvider));
     const pathParts=identity.repositoryPath.split('/').slice(1);
     const owner=identity.provider==='github'?pathParts[0]:null;
     const name=identity.provider==='github'?pathParts[1]:null;
@@ -192,47 +291,49 @@ export async function acquireCrfRepositorySourceV2({
     let entries=[];
     if(identity.provider==='github') {
       const repository=await getProviderJson(fetchImpl,
-        'https://api.github.com/repositories/'+identity.repositoryId,token,'github');
+        'https://api.github.com/repositories/'+identity.repositoryId,token,'github',deadline);
       if(String(repository.id)!==identity.repositoryId ||
          repository.full_name!==owner+'/'+name ||
          repository.archived===true || repository.disabled===true)
         throw Error('CRF_SOURCE_GITHUB_REPOSITORY_IDENTITY');
       const commitData=await getProviderJson(fetchImpl,
-        'https://api.github.com/repos/'+owner+'/'+name+'/commits/'+identity.commitSHA,token,'github');
+        'https://api.github.com/repos/'+owner+'/'+name+'/commits/'+identity.commitSHA,token,'github',deadline);
       if(commitData.sha!==identity.commitSHA || !SHA.test(commitData.commit?.tree?.sha ?? ''))
         throw Error('CRF_SOURCE_GITHUB_COMMIT_MISMATCH');
       const treeSha=commitData.commit.tree.sha;
       const tree=await getProviderJson(fetchImpl,
-        'https://api.github.com/repos/'+owner+'/'+name+'/git/trees/'+treeSha+'?recursive=1',token,'github');
+        'https://api.github.com/repos/'+owner+'/'+name+'/git/trees/'+treeSha+'?recursive=1',token,'github',deadline);
       if(tree.sha!==treeSha || tree.truncated===true) throw Error('CRF_SOURCE_GITHUB_TREE_INCOMPLETE');
       entries=tree.tree;
     } else {
       const project=await getProviderJson(fetchImpl,
-        'https://gitlab.com/api/v4/projects/'+identity.repositoryId,token,'gitlab');
+        'https://gitlab.com/api/v4/projects/'+identity.repositoryId,token,'gitlab',deadline);
       const expectedPath=pathParts.join('/');
       if(String(project.id)!==identity.repositoryId ||
          project.path_with_namespace!==expectedPath || project.archived===true)
         throw Error('CRF_SOURCE_GITLAB_PROJECT_IDENTITY');
       const commitData=await getProviderJson(fetchImpl,
         'https://gitlab.com/api/v4/projects/'+identity.repositoryId+'/repository/commits/'+identity.commitSHA,
-        token,'gitlab');
+        token,'gitlab',deadline);
       if(commitData.id!==identity.commitSHA) throw Error('CRF_SOURCE_GITLAB_COMMIT_MISMATCH');
       const collected=[];
       for(let page=1;page<=32;page++) {
         const treeUrl='https://gitlab.com/api/v4/projects/'+identity.repositoryId+
           '/repository/tree?ref='+identity.commitSHA+'&recursive=true&per_page=100&page='+page;
-        const response=await fetchImpl(treeUrl,{
-          method:'GET',redirect:'error',signal:AbortSignal.timeout(10000),
+        const {pageEntries,next}=await deadline.limit(async()=>{
+        const response=await request(treeUrl,{
+          method:'GET',redirect:'error',
           headers:{Authorization:'Bearer '+token,Accept:'application/json'}
         });
         if(!response || response.redirected===true || response.status<200 || response.status>=300 ||
            !response.headers?.get || !(response.headers.get('content-type')??'').toLowerCase().includes('json'))
           throw Error('CRF_SOURCE_PROVIDER_HTTP');
-        const pageEntries=await boundedJson(response,1024*1024);
+        const pageEntries=await boundedJson(response,deadline,1024*1024);
+        return {pageEntries,next:response.headers.get('x-next-page')};
+        });
         if(!Array.isArray(pageEntries)) throw Error('CRF_SOURCE_GITLAB_TREE_INVALID');
         collected.push(...pageEntries);
         if(collected.length>4096) throw Error('CRF_SOURCE_TREE_LIMIT');
-        const next=response.headers.get('x-next-page');
         if(!next) break;
         if(next!==String(page+1) || page===32)
           throw Error('CRF_SOURCE_GITLAB_PAGINATION_LIMIT');
@@ -249,11 +350,11 @@ export async function acquireCrfRepositorySourceV2({
       let bytes;
       if(identity.provider==='github') {
         const blob=await getProviderJson(fetchImpl,
-          'https://api.github.com/repos/'+owner+'/'+name+'/git/blobs/'+file.blobSha,token,'github');
+          'https://api.github.com/repos/'+owner+'/'+name+'/git/blobs/'+file.blobSha,token,'github',deadline);
         if(blob.sha!==file.blobSha || blob.encoding!=='base64')
           throw Error('CRF_SOURCE_GITHUB_BLOB_IDENTITY');
-        // GitHub wraps blob base64 in LF-delimited lines. Validate the
-        // normalized encoding, declared length and Git object ID independently.
+        // GitHub wraps base64 in LF-delimited lines; keep strict encoding and object ID checks.
+        if(typeof blob.content!=='string') throw Error('CRF_SOURCE_BLOB_ENCODING');
         bytes=parseBase64(blob.content.replaceAll('\n',''));
         if(blob.size!==bytes.length) throw Error('CRF_SOURCE_GITHUB_BLOB_SIZE');
       } else {
@@ -261,7 +362,7 @@ export async function acquireCrfRepositorySourceV2({
         const encoded=encodeURIComponent(fullPath);
         const fileData=await getProviderJson(fetchImpl,
           'https://gitlab.com/api/v4/projects/'+identity.repositoryId+
-          '/repository/files/'+encoded+'?ref='+identity.commitSHA,token,'gitlab');
+          '/repository/files/'+encoded+'?ref='+identity.commitSHA,token,'gitlab',deadline);
         if(fileData.file_path!==fullPath || fileData.commit_id!==identity.commitSHA ||
            fileData.encoding!=='base64' || fileData.blob_id!==file.blobSha)
           throw Error('CRF_SOURCE_GITLAB_BLOB_IDENTITY');
@@ -275,10 +376,15 @@ export async function acquireCrfRepositorySourceV2({
         size:bytes.length,sha256:sha256(bytes),bytes
       });
     }
-    return artifactResult(identity,output,totalBytes);
+    const result=artifactResult(identity,output,totalBytes);
+    deadline.check();
+    return result;
   } catch(error) {
+    if(deadline?.signal.aborted) return denied('CRF_SOURCE_DEADLINE_EXCEEDED');
     const code=typeof error?.message==='string' && /^CRF_SOURCE_[A-Z0-9_]+$/.test(error.message)
       ? error.message : 'CRF_SOURCE_ACQUISITION_FAILED';
     return denied(code);
+  } finally {
+    deadline?.close();
   }
 }
