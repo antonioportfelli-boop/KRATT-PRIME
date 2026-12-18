@@ -81,7 +81,9 @@ test("transport fails closed on disabled host, duplicate keys, forged grant, rem
   const server=f.make(),url=await server.listen();
   try{
     assert.equal((await f.call(url,"/omega/submit",'{"x":1,"x":2}',undefined,true)).httpStatus,400);
-    assert.equal((await f.call(url,"/omega/submit",{...f.request,providerId:"openai"})).httpStatus,403);
+    const denied=await f.call(url,"/omega/submit",{...f.request,providerId:"openai"});
+    assert.equal(denied.httpStatus,403);
+    assert.equal(denied.code,"GATEWAY_ROUTE_DENIED");
     assert.equal((await f.call(url,"/omega/submit",{...f.request,credential:{...f.request.credential,signature:"invalid"}})).httpStatus,403);
     assert.equal((await f.call(url,"/omega/other")).httpStatus,400);
     assert.equal((await new PrimeStore({path:f.journal}).readAll()).length,0);
