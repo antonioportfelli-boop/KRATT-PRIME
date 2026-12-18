@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {acquireCrfRepositorySourceV2 as acquire} from '../src/sovereign-crf-source-acquisition.mjs';
+import {acquireCrfRepositorySourceV2 as acquire,boundedProviderBytes,getProviderJson} from '../src/sovereign-crf-source-acquisition.mjs';
 
 const sha='a'.repeat(40),tree='b'.repeat(40),bytes=Buffer.from('deadline fixture');
 const blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
@@ -89,4 +89,24 @@ test('successful acquisition clears its timer and preserves all existing DENY bo
   await new Promise(resolve=>setTimeout(resolve,550));
   assert.equal(signals[0].aborted,false);
   console.log('CRF_ACQUISITION_DEADLINE_CONFIRMED');
+});
+
+test('TW4 exported helpers retain bounded byte and JSON contracts',async()=>{
+  assert.deepEqual(await boundedProviderBytes(new Response('abc'),3),Buffer.from('abc'));
+  await assert.rejects(boundedProviderBytes(new Response('abcd'),3),/CRF_SOURCE_RESPONSE_LIMIT/);
+  const result=await getProviderJson(async(_url,options)=>{
+    assert.equal(options.redirect,'error');assert.ok(options.signal instanceof AbortSignal);
+    return json({verified:true});
+  },'https://api.github.com/repositories/123','fixture-read-token','github');
+  assert.deepEqual(result,{verified:true});
+});
+test('TW4 GitHub wrapped base64 works under the shared acquisition deadline',async()=>{
+  const r=await acquire({...config(),timeoutMs:500,fetchImpl:async(url)=>{
+    if(url.includes('/repositories/'))return json({id:123,full_name:'example/kratt'});
+    if(url.includes('/commits/'))return json({sha,commit:{tree:{sha:tree}}});
+    if(url.includes('/git/trees/'))return json({sha:tree,truncated:false,tree:[{path:'x',type:'blob',mode:'100644',sha:blob}]});
+    return json({sha:blob,size:bytes.length,encoding:'base64',content:bytes.toString('base64')+'\n'});
+  }});
+  assert.equal(r.status,'PROVIDER_SOURCE_ACQUIRED',JSON.stringify(r));
+  assert.equal(r.admission,'DENY');
 });
