@@ -1,6 +1,7 @@
 import { types } from 'node:util';
 import { digest, exact, isId } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 import { planJackbotWork } from './jackbot-work-plan.mjs';
+import { compareDecisions, computeStability } from './relativity/core.mjs';
 
 export const IDEA_SCHEMA = 'kratt-five-five-idea/v1';
 const BASELINE = 'BASELINE_NO_CHANGE';
@@ -152,4 +153,43 @@ export function replayIdeaEstimate(text, expectedDigest) {
 // compatibility, accepted edges, or proof from a timing projection.
 export function projectIdeaWork(text) {
   return planJackbotWork(parse(text));
+}
+
+// Equal-weight counterfactuals over the same candidate measurements.
+// This is sensitivity of estimates, not statistical confidence or evidence.
+export function compareIdeaObjectives(text) {
+  const input = parse(text);
+  requireValue(exact(input, ['estimate', 'counterfactuals']) &&
+    Array.isArray(input.counterfactuals) && input.counterfactuals.length >= 1 &&
+    input.counterfactuals.length <= 16, 'COUNTERFACTUALS');
+  const assess = estimate => assessIdeaEstimates(JSON.stringify(estimate));
+  const base = assess(input.estimate);
+  const contexts = [], seen = new Set();
+  for (const row of input.counterfactuals) {
+    requireValue(exact(row, ['id', 'objective']) && isId(row.id) && !seen.has(row.id), 'COUNTERFACTUAL');
+    seen.add(row.id);
+    const snapshot = assess({ ...input.estimate, objective: row.objective });
+    requireValue(snapshot.objective.id === base.objective.id &&
+      snapshot.objective.version === base.objective.version, 'OBJECTIVE_SCOPE');
+    contexts.push({
+      id: row.id, receiptDigest: snapshot.receiptDigest, suggestion: snapshot.suggestion,
+      result: snapshot.suggestion === null ? 'NO_ESTIMATED_OPTION' : 'ESTIMATED_OPTION',
+    });
+  }
+  contexts.sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const comparable = contexts.filter(row => row.suggestion !== null);
+  const stability = base.suggestion === null ? null : computeStability(comparable.map(row => ({
+    weight: 1, distance: compareDecisions(base.suggestion, row.suggestion),
+  }))).stability;
+  const body = {
+    schema: 'kratt-five-five-sensitivity/v1', baselineReceipt: base.receiptDigest,
+    baselineSuggestion: base.suggestion, contexts,
+    evaluated: contexts.length, comparable: base.suggestion === null ? 0 : comparable.length,
+    noEstimatedOption: contexts.length - comparable.length, stability,
+    status: stability === null ? 'UNRESOLVED' :
+      comparable.length !== contexts.length ? 'CONSTRAINT_SENSITIVE' :
+      stability === 1 ? 'STABLE' : 'CONTEXT_SENSITIVE',
+    scoreType: 'ESTIMATED_SCORE', authority: 'NONE', dispatchAllowed: false,
+  };
+  return { ...body, receiptDigest: digest('five-five-sensitivity', body) };
 }
