@@ -18,3 +18,11 @@ reported separately, not included in the stability denominator. The report
 distinguishes weight sensitivity, infeasible constraints and an unresolved
 comparison. Its digest binds the baseline receipt and counterfactual receipts.
 It is neither statistical confidence nor policy or evidence verification.
+
+The `DISCRETE_SUGGESTION_ID_MATCH` metric compares recommendation IDs. Its
+denominator includes only named counterfactuals with a non-null outcome and a
+non-null baseline to compare against. `evaluated` still counts named
+counterfactuals only; `noEstimatedOption` counts null suggestions across the
+baseline **and** all named counterfactuals. A missing baseline or no comparable
+context makes stability unresolved. Receipt schema v2 makes this correction explicit to the
+reported count; receipt digests from prior revisions are not rewritten.
