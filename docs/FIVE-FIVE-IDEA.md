@@ -9,3 +9,12 @@ The current slice compares planning estimates inside KRATT; it neither authorize
 - `projectIdeaWork(jsonText)` delegates scheduling, cycle detection, resource capacities and critical path to the existing JACKBOT planner. Timeline/dependency estimates do not establish interface compatibility or tenant authorization.
 
 Run `node --test packages/kratt-orchestrator/test/five-five-idea.test.mjs` on Node 22. A future authoritative consumer must reuse existing tenant, evidence, and approval checks independently of this estimator.
+
+`compareIdeaObjectives(jsonText)` reuses RELATIVITY's comparison and stability
+functions. It holds baseline and candidate inputs fixed and varies the profile
+thresholds or weights in up to 16 named, equal-weight counterfactuals of the
+same objective ID/version. A context with no estimated option is counted and
+reported separately, not included in the stability denominator. The report
+distinguishes weight sensitivity, infeasible constraints and an unresolved
+comparison. Its digest binds the baseline receipt and counterfactual receipts.
+It is neither statistical confidence nor policy or evidence verification.
