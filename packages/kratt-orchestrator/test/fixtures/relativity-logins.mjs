@@ -60,8 +60,8 @@ export async function provision(pool,schema,tenant,account,cleanup){
 
 export async function verifyIsolation(urls,schema,tenant){
   const scoped=label=>new Pool({connectionString:urls[label],options:'-c search_path='+schema,max:1});
-  const pools=['other','observer','events','transport','audit'].map(scoped);
-  const [other,reader,events,transport,writer]=pools;
+  const pools=['other','observer','events','transport','audit','compute'].map(scoped);
+  const [other,reader,events,transport,writer,compute]=pools;
   try{
     assert.equal((await other.query('SELECT * FROM omega_journal_entries')).rowCount,0);
     assert.equal((await other.query('SELECT * FROM omega_journal_heads WHERE journal_id=$1',[journalFor(tenant)])).rowCount,0);
@@ -69,7 +69,7 @@ export async function verifyIsolation(urls,schema,tenant){
     assert.equal((await events.query('SELECT * FROM omega_journal_entries')).rowCount,5);
     for(const [p,sql] of [[reader,'DELETE FROM omega_journal_entries'],[reader,'SELECT wire FROM drc_inbox'],
       [events,'UPDATE omega_journal_entries SET value=NULL'],[transport,'SELECT * FROM omega_journal_entries'],
-      [transport,'UPDATE drc_delivery_ack SET proof=NULL'],[transport,'DELETE FROM drc_delivery_ack'],[reader,'SELECT * FROM drc_delivery_ack'],[transport,'UPDATE drc_inbox SET wire=NULL'],[writer,'UPDATE omega_journal_entries SET value=NULL'],
+      [transport,'UPDATE drc_grant_revocation SET statement=NULL'],[transport,'DELETE FROM drc_grant_revocation'],[compute,'DELETE FROM drc_grant_revocation'],[reader,'SELECT * FROM drc_grant_revocation'],[transport,'UPDATE drc_delivery_ack SET proof=NULL'],[transport,'DELETE FROM drc_delivery_ack'],[reader,'SELECT * FROM drc_delivery_ack'],[transport,'UPDATE drc_inbox SET wire=NULL'],[writer,'UPDATE omega_journal_entries SET value=NULL'],
       [writer,'DELETE FROM omega_journal_entries'],[writer,'TRUNCATE omega_journal_entries']])
       await assert.rejects(p.query(sql),{code:'42501'});
     console.log('RG_TENANT_ISOLATION_VERIFIED independent logins, scoped journals, read-only observer and delivery restrictions');

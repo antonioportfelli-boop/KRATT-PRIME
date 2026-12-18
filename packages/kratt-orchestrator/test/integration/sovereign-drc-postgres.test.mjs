@@ -160,7 +160,7 @@ async function exercise(t,assured){
  async function stop(role,signal='SIGTERM'){
   const {p}=configs.get(role);const done=once(p,'exit');p.kill(signal);await done;children.delete(p);
  }
- async function frame(body=input){
+ async function frame(body=input,endpoint=endpoints['goliath-os']){
   if(nativeFrame){
    const result=await new Promise((resolve,reject)=>{
     const p=spawn('python3',['-I','-B',nativeFrame],{env:{PATH:process.env.PATH},stdio:['pipe','pipe','ignore']});
@@ -178,16 +178,26 @@ async function exercise(t,assured){
       resolve(v.body);
      }catch(e){reject(e);}
     });
-    p.stdin.end(JSON.stringify({tls:tls['frame-9'],endpoint:endpoints['goliath-os'],wire:canonical('drc-wire',body).toString()}));
+    p.stdin.end(JSON.stringify({tls:tls['frame-9'],endpoint,wire:canonical('drc-wire',body).toString()}));
    });
    console.log('W03_NATIVE_FRAME_PROCESS',JSON.stringify({frameSha,status:result.status}));
    return result;
   }
-  const x=await child({mode:'frame-client',role:'frame-9',tls:tls['frame-9'],endpoint:endpoints['goliath-os'],input:body});
+  const x=await child({mode:'frame-client',role:'frame-9',tls:tls['frame-9'],endpoint,input:body});
   pids.add(x.p.pid);return x.response.result;
  }
  for(const role of serviceRoles)await startRole(role);
  assert.equal(pids.size,6);
+ if(externalGoliath){
+  await assert.rejects(child({...cfg('goliath-os'),signingKey:pem(keys.omega.privateKey,'pkcs8')}),/DRC_CHILD_EXIT/);
+  if(externalSha)await assert.rejects(child({...cfg('goliath-os'),pins:{...pins,'goliath-os':'f'.repeat(40)}}),/DRC_CHILD_EXIT/);
+  console.log('W03_GOLIATH_IDENTITY_NEGATIVE_GATE_PASS');
+ }
+ if(nativeFrame){
+  await assert.rejects(frame({op:'telemetry'},{...endpoints['goliath-os'],fingerprint:fingerprints.omega}),/DRC_CHILD_EXIT/);
+  await assert.rejects(frame({op:'telemetry'},{...endpoints['goliath-os'],workloadId:tls.omega.workloadId}),/DRC_CHILD_EXIT/);
+  console.log('W03_FRAME_NATIVE_PEER_NEGATIVE_GATE_PASS');
+ }
  // A trusted CA and matching fingerprint are insufficient if the expected
  // workload URI is wrong. Downgrade and mismatched local identity also fail.
  await assert.rejects(drcCall(tls['frame-9'],{...endpoints['goliath-os'],workloadId:tls.omega.workloadId},{op:'telemetry'}));
@@ -347,6 +357,27 @@ async function exercise(t,assured){
  }
  const tele=await drcCall(tls['frame-9'],endpoints['goliath-os'],{op:'telemetry'});
  assert.equal(tele.status,'OK');assert.ok(tele.counts.accepted>=1);
+ // Non-assured run exercises the direct OMEGA revocation gate independently
+ // of GOLIATH and key rotation. The assured run below retains its separate
+ // key-retirement test without a pre-existing grant revocation.
+ if(!assured){
+  const {wire}=(await pool.query('SELECT wire FROM drc_inbox WHERE account_id=$1',[accountId])).rows[0];
+  const direct=()=>drcCall(tls['goliath-os'],endpoints.omega,{op:'execute',wire});
+  assert.equal((await direct()).status,'REPLAYED');
+  const grantDigest=digest('grant-record',root);
+  const now=Date.now();
+  const statement=signStatement('drc-grant-revocation-v1',{version:CIA_VERSION,keyId:'key:ARHIDEKT',tenant,accountId,
+   grantDigest,issuedAt:now-1,expiresAt:now+30000},keys.ARHIDEKT.privateKey);
+  assert.equal((await frame({op:'revoke-grant',statement})).status,'REVOKED');
+  assert.equal((await direct()).status,'DENIED');
+  assert.equal((await frame()).status,'DENIED');
+  await stop('goliath-os');await stop('omega');await startRole('omega');await startRole('goliath-os');
+  assert.equal((await direct()).status,'DENIED');
+  assert.equal((await frame()).status,'DENIED');
+  assert.deepEqual(await readJournal(),before);
+  assert.deepEqual((await pool.query('SELECT * FROM drc_delivery_ack')).rows,saved);
+  console.log('W03_DIRECT_OMEGA_REVOCATION_GATE_PASS live and after restart; no static denylist');
+ }
  // Rotated snapshot on OMEGA rejects the retired GOLIATH signing key.
  // No second settlement; durable per-role revision floor blocks rollback.
  const newKey=keypair(),rotated={revision:2,keys:[...snapshot.keys.map(k=>k.component==='goliath-os'?{...k,revoked:true}:k),keyEntry('goliath-os',newKey,'key:goliath-os:2')]};
