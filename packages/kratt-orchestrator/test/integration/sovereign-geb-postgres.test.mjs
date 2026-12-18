@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { realpath,readFile,stat } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { poolFor } from './inference-fixture.mjs';
@@ -11,6 +11,7 @@ import { createPostgresOmegaLeaseManager } from '../../../kratt-core/src/postgre
 import { createPostgresOmegaJournal } from '../../../kratt-core/src/postgres-omega-journal.mjs';
 import { createJackbotEventStore } from '../../src/jackbot-event-store.mjs';
 const migrations=await Promise.all(['0005_omega_postgres_journal.sql','0006_omega_execution_lease.sql'].map(n=>readFile(new URL('../../../kratt-core/migrations/'+n,import.meta.url),'utf8')));
+const localData=process.env.W03_EPHEMERAL_PGDATA;
 const skip=process.env.KRATT_INFERENCE_TEST_DATABASE_URL?false:'disposable database not configured';
 const lifecycle=['omega2-account-v1','omega2-reserved-v1','omega2-claimed-v1','omega2-settled-v1','jackbot-event-v1'];
 async function fixture(t){
@@ -113,16 +114,28 @@ test('GEB PostgreSQL independent evidence verifier wrong key blocks returned res
  assert.equal(outcome.reason,'GEB_SETTLED_EVIDENCE_UNVERIFIED');assert.equal(outcome.bundle,undefined);
  assert.deepEqual((await f.journal().readAll()).map(x=>x.key),lifecycle);
 });
-test('GEB PostgreSQL actual database service restart preserves receipt and event', {skip:skip||(!process.env.GEB_CI_POSTGRES_CONTAINER?'CI service restart not configured':false),timeout:120000},async t=>{
+test('GEB PostgreSQL actual database service restart preserves receipt and event', {skip:skip||(!process.env.GEB_CI_POSTGRES_CONTAINER&&!localData?'CI service restart not configured':false),timeout:120000},async t=>{
  const f=await fixture(t),r=f.request(),lease=await f.acquire();
  const first=await f.bridge(r,lease).submit(r.wire());assert.equal(first.status,'COMPLETED',JSON.stringify(first));
  const before=await f.journal().readAll();
  const start=(await f.pool.query('SELECT pg_postmaster_start_time() AS started')).rows[0].started;
  assert.equal((await f.manager().release(lease)).status,'RELEASED');
- await f.close(f.pool);
  const container=process.env.GEB_CI_POSTGRES_CONTAINER;
- assert.match(container,/^[a-f0-9]{64}$/);
- execFileSync('docker',['restart',container],{timeout:60000,stdio:'pipe'});
+ if(container){
+  await f.close(f.pool);
+  assert.match(container,/^[a-f0-9]{64}$/);
+  execFileSync('docker',['restart',container],{timeout:60000,stdio:'pipe'});
+ }else{
+  // Only an explicitly marked, owned, private test cluster with the same live data directory.
+  assert.equal(await realpath(localData),localData);
+  assert.match(localData,/\/pg\.[A-Za-z0-9]{6}$/);
+  const st=await stat(localData);
+  assert.ok(st.isDirectory()&&st.uid===process.getuid()&&(st.mode&0o077)===0);
+  assert.equal((await f.pool.query('SHOW data_directory')).rows[0].data_directory,localData);
+  assert.equal(await readFile(localData+'/W03_DISPOSABLE','utf8'),'kratt_inference_test');
+  await f.close(f.pool);
+  execFileSync('pg_ctl',['restart','-D',localData,'-m','fast','-w','-l',localData+'/server.log'],{timeout:60000,stdio:'pipe'});
+ }
  const p=f.connection();let started;
  for(let i=0;i<40;i++){try{started=(await p.query('SELECT pg_postmaster_start_time() AS started')).rows[0].started;break;}catch{await sleep(500);}}
  assert.ok(started);assert.ok(started.getTime()>start.getTime());

@@ -26,9 +26,9 @@ export async function pinDrcRevision(path,snapshot,minimumRevision,revokedGrantD
   const d=await open(dirname(path),'r');try{await d.sync();}finally{await d.close();}
  }finally{await lock.close();await unlink(path+'.lock');}
 }
-export async function launchDrc(config){
+export async function launchDrc(config,adapters){
  await pinDrcRevision(config.floorPath,config.snapshot,config.minimumRevision,config.revokedGrantDigests);
- const role=createDrcRole(config);
+ const role=createDrcRole(config,adapters);
  const server=createDrcServer({identity:config.tls,peers:config.peers,handle:role.handle});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
  return {port:server.address().port,close:async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));await role.close();}};

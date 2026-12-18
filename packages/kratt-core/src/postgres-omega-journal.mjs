@@ -59,7 +59,7 @@ const same = (a,b) => a.sequence===b.sequence && a.hash===b.hash;
  * than optimistically re-authorizing against a different resource balance.
  * When COMMIT is attempted but not acknowledged, do not reuse this owner.
  */
-export function createPostgresOmegaJournal({pool,journalId,lease=null}={}) {
+export function createPostgresOmegaJournal({pool,journalId,lease=null,beforeAppendCommit=null}={}) {
   if (typeof pool?.connect!=="function" || typeof pool?.query!=="function" || !matches(JOURNAL,journalId))
     stop("OMEGA_PG_HOST_CONFIG");
   const grant=lease===null?null:pinOmegaLease(lease,journalId);
@@ -137,6 +137,12 @@ export function createPostgresOmegaJournal({pool,journalId,lease=null}={}) {
             "UPDATE omega_journal_heads SET sequence=$2,hash=$3 WHERE journal_id=$1 AND sequence=$4 AND hash=$5",
             [journalId,sequence,hash,locked.sequence,locked.hash]);
           if (moved.rowCount!==1) stop("OMEGA_PG_STALE_OWNER");
+          // A host-owned guard can only veto an append. No connection is
+          // supplied by the request and a failed recheck rolls back both rows.
+          if (beforeAppendCommit!==null) {
+            if (await beforeAppendCommit(connection)!==true) stop("OMEGA_APPEND_DENIED");
+            if (grant) await assertFence(connection);
+          }
           committing=true;
           const commit=await connection.query("COMMIT");
           if (commit.command!=="COMMIT") stop("OMEGA_PG_COMMIT_NOT_ACKNOWLEDGED");

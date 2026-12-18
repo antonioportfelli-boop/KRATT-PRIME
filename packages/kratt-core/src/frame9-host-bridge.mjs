@@ -2,6 +2,7 @@
  * Local observation only. No enrollment, remote transport or execution authority.
  */
 import http from 'node:http';
+import https from 'node:https';
 import { validateHardwareSnapshot, HARDWARE_CONTRACT_VERSION } from './hardware-capabilities.mjs';
 import { validateFabricEvent, FABRIC_EVENT_SCHEMA } from './fabric-event.mjs';
 
@@ -95,15 +96,24 @@ export async function readFrame9HostEvent(options, metadata) {
 
 /** Explicit trusted-host opt-in. Fixed loopback path; no proxy, redirect or arbitrary URL. */
 export async function readFrame9HostSnapshot({ token, port=8769, timeoutMs=3000,
-  authorize=()=>false, now=Date.now, maxAgeMs=60000 }={}) {
+  authorize=()=>false, now=Date.now, maxAgeMs=60000, secure=undefined }={}) {
   if (!Number.isSafeInteger(port)||port<1||port>65535||
       !Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>10000||
       typeof token!=='string'||token.length<32||token.length>512||!/^[A-Za-z0-9._~-]+$/.test(token))
     fail('FRAME9_CONFIG');
   if (authorize(Object.freeze({operation:'frame9.snapshot.read',host:'127.0.0.1',port}))!==true)
     fail('FRAME9_DENIED');
+  // Only legacy local callers omit secure. An attempted secure call never retries over HTTP.
+  const strict=secure!==undefined;
+  if(strict&&(!secure?.ca||!secure.key||!secure.cert||typeof secure.verify!=='function'||
+      !/^(?:[A-F0-9]{2}:){31}[A-F0-9]{2}$/.test(secure.fingerprint)||
+      !/^spiffe:\/\/sandbox\.3xtrinity\.test\/tenant\/[A-Za-z0-9._-]+\/role\/frame-9$/.test(secure.workloadId)))
+    fail('FRAME9_TLS_REQUIRED');
+  const tls=strict?{minVersion:'TLSv1.3',ca:secure.ca,cert:secure.cert,key:secure.key,rejectUnauthorized:true,
+    checkServerIdentity:(_,peer)=>peer.fingerprint256===secure.fingerprint&&peer.subjectaltname==='URI:'+secure.workloadId?
+      undefined:Error('FRAME9_PEER_IDENTITY')}:{};
   const body=await new Promise((resolve,reject)=>{
-    const req=http.request({hostname:'127.0.0.1',port,path:'/v1/snapshot',method:'GET',
+    const req=(strict?https:http).request({...tls,hostname:'127.0.0.1',port,path:'/v1/snapshot',method:'GET',
       agent:false,headers:{Authorization:'Bearer '+token,Accept:'application/json'}},res=>{
       if(res.statusCode!==200 || !/^application\/json(?:\s*;|$)/i.test(res.headers['content-type']??'')){
         reject(new Error('FRAME9_HTTP_REJECTED'));res.destroy();return;
@@ -114,7 +124,7 @@ export async function readFrame9HostSnapshot({ token, port=8769, timeoutMs=3000,
         if(size>MAX_BYTES){reject(new Error('FRAME9_RESPONSE_LIMIT'));res.destroy();}
         else chunks.push(chunk);
       });
-      res.on('end',()=>resolve(Buffer.concat(chunks).toString('utf8')));
+      res.on('end',()=>resolve(Buffer.concat(chunks)));
       res.on('error',()=>reject(new Error('FRAME9_RESPONSE_ERROR')));
       res.on('aborted',()=>reject(new Error('FRAME9_RESPONSE_ABORTED')));
     });
@@ -124,6 +134,6 @@ export async function readFrame9HostSnapshot({ token, port=8769, timeoutMs=3000,
     req.end();
   });
   let input;
-  try {input=JSON.parse(body);} catch {fail('FRAME9_JSON_INVALID');}
+  try {input=strict?secure.verify(body):JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(body));} catch {fail('FRAME9_JSON_INVALID');}
   return normalizeFrame9Snapshot(input,{now:now(),maxAgeMs});
 }
