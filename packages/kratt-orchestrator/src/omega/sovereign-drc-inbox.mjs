@@ -16,6 +16,13 @@ export function createDrcInboxOutbox({pool,accountId,verifyReadback}){
   }catch(e){uncertain=true;try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release(uncertain);}
  }
  const check=(ok)=>{if(!ok)throw Error('DRC_TRANSPORT_BINDING');};
+ // The verifier is a synchronous authority contract. Reject promises and
+ // other truthy non-booleans; consume rejected promises without authorizing.
+ function verifiedReadback(...args){
+  const verdict=verifyReadback(...args);
+  if(verdict!==true){if(verdict && typeof verdict.then==='function')void Promise.resolve(verdict).catch(()=>{});return false;}
+  return true;
+ }
  async function lock(c,p,wire){
   check(p.status==='PREPARED_ONLY'&&isId(p.task.taskId)&&typeof wire==='string'&&Buffer.byteLength(wire)<=65536);
   const h=digest('drc-inbox-wire',wire);
@@ -60,7 +67,7 @@ export function createDrcInboxOutbox({pool,accountId,verifyReadback}){
     check(o.event_digest===null||o.event_digest===h);
     check((row.state==='DELIVERED')===(o.event_digest!==null));
     const acceptedAt=Date.now();
-    check(acceptedAt<p.deadline&&verifyReadback(event,proof,challenge,acceptedAt));
+    check(acceptedAt<p.deadline&&verifiedReadback(event,proof,challenge,acceptedAt));
     let ack=(await c.query('SELECT * FROM drc_delivery_ack WHERE account_id=$1 AND task_id=$2',[accountId,p.task.taskId])).rows[0];
     if(row.state!=='DELIVERED'){
      check(!ack);
@@ -75,7 +82,7 @@ export function createDrcInboxOutbox({pool,accountId,verifyReadback}){
     const savedAt=Number(ack?.accepted_at);
     check(ack&&ack.event_id===event.eventId&&ack.event_digest===h&&ack.receipt_digest===o.receipt_digest&&
      Number.isSafeInteger(savedAt)&&savedAt<=acceptedAt&&savedAt<p.deadline&&
-     verifyReadback(event,ack.proof,ack.proof?.body?.challenge,savedAt));
+     verifiedReadback(event,ack.proof,ack.proof?.body?.challenge,savedAt));
     return {proof:ack.proof,acceptedAt:savedAt,receiptDigest:ack.receipt_digest,eventDigest:h};
    });
   }
