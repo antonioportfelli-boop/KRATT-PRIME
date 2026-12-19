@@ -27,6 +27,17 @@ schema and digest bindings return a generic 409 without echoing untrusted
 content. The response is a strict projection; extra fields, including an
 `approval`, are rejected rather than forwarded.
 
+The endpoint also validates the HTTP `Host` authority and any supplied `Origin`
+against explicit loopback hosts (`127.0.0.1`, `[::1]`, or `localhost`). This is
+required because a loopback socket check alone does not prevent DNS rebinding.
+Browser `Sec-Fetch-Site: cross-site` requests are denied. The operator
+authorization adapter receives a frozen, allowlisted header projection
+(`authorization`, `cookie`, `host`, `origin`, and Fetch Metadata) so it can
+validate the actual local operator session and origin; forwarded-IP headers
+are not trusted or passed through. GET bodies are rejected. At most four
+trusted review lookups may run concurrently; excess requests receive HTTP 429
+with a one-second retry hint.
+
 ## Read-only nonce observation
 
 Candidate review uses `createPostgresNonceLedger(host).inspectBound(statement)`.
@@ -82,11 +93,13 @@ approval remains a separate human action and is not part of this GET route.
 ## Verification and remaining gates
 
 The local suite covers disabled-by-default behavior, authorization denial,
-loopback peer checking, GET-only semantics, exact response projection,
-request-ID binding, malformed packets, and a mocked primary-only SELECT with
-no write statements. The PostgreSQL integration suite must still be run against
-a disposable PostgreSQL 17 database before this change can be treated as
-verified against a real database driver and grants.
+loopback peer/Host/Origin checking, DNS-rebinding and cross-site denial,
+GET-only semantics, bounded concurrent lookup, actual operator-header
+projection, exact response projection, request-ID binding, malformed packets,
+and a mocked primary-only SELECT with no write statements. The disposable
+PostgreSQL 17 suite also creates a proof-writer identity with SELECT-only
+privileges and confirms `inspectBound` observes both BOUND and expired rows
+without changing nonce state; a direct UPDATE by that identity is denied.
 
 This interface does not supply independently enrolled GENESIS/RÄSTIK witness
 custody, hosted OIDC archive exchange, a genuine operator approval, a
