@@ -1,3 +1,4 @@
+import { verifyCheckpoint, fenceCheckpoint } from './candidate-checkpoint.mjs';
 import { appendCandidateEvent } from '../../../kratt-core/src/postgres-omega-journal.mjs';
 import { digest, exact, isId, within } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
 import { NONCE_KIND, verifyNonce, createPostgresNonceLedger } from '../../../kratt-core/src/sovereign-nonce-ledger.mjs';
@@ -105,6 +106,8 @@ async function commitAdmission(v,n,a,inputDigest) {
   const {host:h,receipt:r} = v;
   const key = lookup(h.tenant,n,a);
   approved(v,n,a,Date.now());
+  const checkpoint=structuredClone(await h.readCheckpoint(h.tenant,v.assurance.ledgerId));
+  verifyCheckpoint(checkpoint,h,v.assurance.ledgerId,Date.now());
   let db,committing = false;
   try {
     db = await h.pool.connect();
@@ -130,6 +133,7 @@ async function commitAdmission(v,n,a,inputDigest) {
       return deny('DENIED','NONCE_ALREADY_CONSUMED');
     }
     must(locked.rows[0]?.state === 'BOUND');
+    await fenceCheckpoint(db,checkpoint,epoch,h,v.assurance.ledgerId,Date.now());
     const admittedAt = Number((await db.query('SELECT '+clock+' AS ms')).rows[0].ms);
     approved(v,n,a,admittedAt);
     const deadline = Math.min(v.deadline,a.body.expiresAt,n.body.expiresAt);
@@ -153,7 +157,9 @@ async function commitAdmission(v,n,a,inputDigest) {
       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)`,
       [key.tenant,key.nonceId,r.candidateId,r.candidateVersion,r.manifestDigest,receiptDigest,JSON.stringify(receipt)]);
     must(inserted.rowCount === 1);
-    approved(v,n,a,Number((await db.query('SELECT '+clock+' AS ms')).rows[0].ms));
+    const end=Number((await db.query('SELECT '+clock+' AS ms')).rows[0].ms);
+    approved(v,n,a,end);
+    verifyCheckpoint(checkpoint,h,ledgerId,end);
     committing = true;
     must((await db.query('COMMIT')).command === 'COMMIT');
     return Object.freeze({status:'CANDIDATE_ADMITTED',outcome:'ADMISSION_COMMITTED',

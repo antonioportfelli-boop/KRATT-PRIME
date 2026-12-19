@@ -55,6 +55,20 @@
       },
       "blocker": "No external recovery epoch or live finalizer",
       "next": "Read committed evidence through a separate verifier login and test finalization"
+    },
+    {
+      "commit": "296e535617c949165ded19d046287339b7d01222",
+      "changed": [
+        "engineering/g0-04/state.json",
+        "packages/kratt-orchestrator/src/omega/candidate-receipt.mjs",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+        "packages/kratt-orchestrator/test/integration/candidate-verifier.mjs"
+      ],
+      "tests": {
+        "receipt": 0
+      },
+      "blocker": "No enrolled independent signer",
+      "next": "Exercise interruption, backup recovery, trust rotation and contending requests"
     }
   ]
 }

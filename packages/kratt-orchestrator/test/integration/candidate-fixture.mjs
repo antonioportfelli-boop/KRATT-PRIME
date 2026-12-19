@@ -1,3 +1,4 @@
+import { CHECKPOINT } from '../../src/omega/candidate-checkpoint.mjs';
 // Ephemeral CIA and OIDC keys, real local Git objects, controlled GitHub HTTP
 // responses. No candidate code runs. Only public material crosses worker IPC.
 import { createHash, createPublicKey, generateKeyPairSync, randomBytes } from 'node:crypto';
@@ -29,7 +30,8 @@ export function hostFor(data,pool) {
   const credentialProvider = async ({permission})=>({provider:'github',repositoryId:p.ciPin.repositoryId,
     token:'test-credential',expiresAt:Date.now()+60000,
     permissions:permission==='ci:read'?{actions:'read'}:{contents:'read'}});
-  return {pool,tenant:p.tenant,rootSourceSha:p.rootSourceSha,minimumRevision:1,
+  return {pool,tenant:p.tenant,minimumEpoch:1,checkpointSourceSha:'4'.repeat(40),
+    checkpointKeyId:'ledger-test',readCheckpoint:()=>data.checkpoint,rootSourceSha:p.rootSourceSha,minimumRevision:1,
     trust:createTrustStore(snapshot,{minimumRevision:4}),registry:createFunctionRegistrySnapshot(registryJson),
     readPolicy:()=>p,readCandidateCiPolicy:()=>ciPolicy,oidcKey:{...oidc,publicKey:createPublicKey(oidc.publicKey)},credentialProvider,fetchImpl,
     readArchive:async()=>archive,readIndependentEvidence:async()=>independent,
@@ -146,10 +148,13 @@ export async function makeFixture(t,verificationRequirements=['source']) {
   }
   const human = testSigner('ARHIDEKT',p.assurance.approvalKeyId,rootSourceSha);
   const issuer = testSigner('omega','receipt-fixture',p.assurance.issuerSourceSha);
+  const checkpoint=testSigner('toepaera','ledger-test','4'.repeat(40))(CHECKPOINT,{
+    tenant,ledgerId:p.assurance.ledgerId,epoch:1,lastSequence:0,chainHead:'sha256:'+'0'.repeat(64),
+    nonceCommitment:digest('candidate-consumed-v1',[]),...nowWindow()});
   const independent = {bytes:archive,report,observation,
     job:witness(OUTPUT,'toepaera',p.assurance.observerSourceSha,jobSubject(p)),
     build:witness(REBUILD,'genesis',p.builderSourceSha),test:witness(TESTS,'rastik',p.reviewerSourceSha)};
-  const data = {crf,ciPolicy,p,registryJson,oidc:{...f.host.oidcKey,publicKey:f.host.oidcKey.publicKey.export({format:'pem',type:'spki'})},snapshot:f.snapshot,
+  const data = {checkpoint,crf,ciPolicy,p,registryJson,oidc:{...f.host.oidcKey,publicKey:f.host.oidcKey.publicKey.export({format:'pem',type:'spki'})},snapshot:f.snapshot,
     archive:{token,artifact:archive},independent,responses:[...f.responses]};
   function grant(binding,changes={}) {
     const random = randomBytes(32).toString('hex');

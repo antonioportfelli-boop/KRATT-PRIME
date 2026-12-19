@@ -91,13 +91,13 @@ async function setup(t) {
     if (access==='verifier') {
       await admin.query('GRANT SELECT ON candidate_ledger,candidate_epoch,candidate_admission_policy,candidate_admission,sovereign_nonce,omega_journal_entries,omega_journal_heads,candidate_omega_outbox,candidate_receipt_signature TO '+role);
     } else {
-    await admin.query('GRANT SELECT, INSERT, UPDATE(state,consumed_ms,execution_digest) ON sovereign_nonce TO '+role);
-    await admin.query('GRANT SELECT, INSERT ON candidate_admission TO '+role);
-    await admin.query('GRANT SELECT, UPDATE(lock_guard) ON candidate_admission_policy TO '+role);
-    await admin.query('GRANT SELECT ON candidate_ledger TO '+role);
-    await admin.query('GRANT SELECT, UPDATE(lock_guard) ON candidate_epoch TO '+role);
-    await admin.query('GRANT SELECT, UPDATE(sequence,hash) ON omega_journal_heads TO '+role);
-    await admin.query('GRANT SELECT,INSERT ON omega_journal_entries,candidate_omega_outbox,candidate_receipt_signature TO '+role);
+      await admin.query('GRANT SELECT, INSERT, UPDATE(state,consumed_ms,execution_digest) ON sovereign_nonce TO '+role);
+      await admin.query('GRANT SELECT, INSERT ON candidate_admission TO '+role);
+      await admin.query('GRANT SELECT, UPDATE(lock_guard) ON candidate_admission_policy TO '+role);
+      await admin.query('GRANT SELECT ON candidate_ledger TO '+role);
+      await admin.query('GRANT SELECT, UPDATE(lock_guard) ON candidate_epoch TO '+role);
+      await admin.query('GRANT SELECT, UPDATE(sequence,hash) ON omega_journal_heads TO '+role);
+      await admin.query('GRANT SELECT,INSERT ON omega_journal_entries,candidate_omega_outbox,candidate_receipt_signature TO '+role);
     }
     const url = new URL(db);
     url.username = role; url.password = password;
@@ -113,7 +113,7 @@ async function setup(t) {
   await admin.query('INSERT INTO omega_journal_heads(journal_id) VALUES($1)',[p.assurance.ledgerId]);
   await admin.query('INSERT INTO candidate_ledger VALUES($1,$2)',[p.tenant,p.assurance.ledgerId]);
   await admin.query('INSERT INTO candidate_epoch(tenant,epoch,boot,checkpoint_digest) VALUES($1,1,pg_postmaster_start_time(),$2)',
-    [p.tenant,digest('synthetic-checkpoint',p.tenant)]);
+    [p.tenant,digest('candidate-ledger-checkpoint-v1',f.data.checkpoint)]);
   const {pool,url} = await writer(p.tenant);
   f.host.pool = pool;
   const api = createCandidateAdmission(f.host), ledger = createPostgresNonceLedger(f.host);
@@ -137,7 +137,7 @@ async function setup(t) {
     child.once('exit',code=>resolve({code,response}));
     child.send({mode,schema,data:f.data,candidate:f.candidate,...g});
   });
-  return {...f,admin,api,ledger,bind,status,count,admit,worker,writer,pool,schema,roles,pools};
+  return {...f,admin,api,ledger,bind,status,count,admit,worker,writer,pool,schema,roles,pools,url};
 }
 
 pg('ATC scope, policy, trust, independent grant, revocation and terminal replay fences',async t=>{
@@ -443,4 +443,63 @@ pg('G004-INV-10/11/15/16 committed signature, separate read-only process and rev
   }
   assert.equal((await f.pool.query('SELECT * FROM candidate_omega_outbox WHERE dispatch_allowed')).rowCount,0);
   console.log('G004_SYNTHETIC_SINGLETON admission=1 consumed=1 event=1 outbox=1 payload=1 finalized=1 dispatch=0');
+});
+
+pg('G004-INV-13 stale or absent external checkpoint cannot silently resume admission',async t=>{
+  const f=await setup(t), g=await f.bind();
+  const cp=f.data.checkpoint;
+  for (const tamper of [null,{...cp,signature:'x'},{...cp,body:{...cp.body,epoch:2}}]) {
+    f.host.readCheckpoint=()=>tamper;
+    await denied(f.admit(g));
+  }
+  f.host.readCheckpoint=()=>cp;
+  f.host.minimumEpoch=2;
+  await denied(f.admit(g));
+  assert.equal(await f.status(g),'BOUND');
+  f.host.minimumEpoch=1;
+  const result=await f.admit(g);
+  assert.equal(result.outcome,'ADMISSION_COMMITTED');
+  const {fenceCheckpoint}=await import('../src/omega/candidate-checkpoint.mjs');
+  await assert.rejects(fenceCheckpoint(f.pool,cp,{epoch:'1',checkpoint_digest:result.receipt.checkpointDigest},
+    f.host,f.data.p.assurance.ledgerId,Date.now()),/CHECKPOINT_UNVERIFIED/);
+});
+
+pg('G004-INV-08 primary terminates the connection before COMMIT and aborts all effects',async t=>{
+  const f=await setup(t),g=await f.bind();
+  let killed=false;
+  f.host.pool={connect:async()=>{
+    const c=await f.pool.connect();
+    c.on('error',()=>{});
+    return {release:d=>c.release(d),async query(sql,...args){
+      const result=await c.query(sql,...args);
+      if (sql.startsWith('INSERT INTO candidate_admission')) {
+        const kill=await f.admin.query('SELECT pg_terminate_backend($1,3000) AS done',[c.processID]);
+        killed=kill.rows[0].done;
+      }
+      return result;
+    }};
+  }};
+  const r=await f.admit(g);
+  assert.equal(killed,true);
+  assert.equal(r.status,'DENY');
+  assert.equal(await f.count(),0);
+  assert.equal(await f.status(g),'BOUND');
+});
+
+for (const contenders of [2,8,32]) pg('G004-INV-11 competing submissions '+contenders,async t=>{
+  const f=await setup(t),g=await f.bind();
+  const started=performance.now(), cpu=process.cpuUsage();
+  const times=[];
+  const results=await Promise.all(Array.from({length:contenders},async()=>{
+    const start=performance.now();
+    const r=await f.api.submit(f.candidate,g.nonce,g.approval);
+    times.push(performance.now()-start);
+    return r;
+  }));
+  assert.equal(results.filter(r=>r.outcome==='ADMISSION_COMMITTED').length,1);
+  assert.equal(results.filter(r=>r.outcome==='RECOVERED_HISTORY').length,contenders-1);
+  assert.equal(new Set(results.map(r=>r.receiptDigest)).size,1);
+  assert.equal(await f.count(),1);
+  console.log('G004_RACE '+JSON.stringify({contenders,poolMax:f.pool.options.max,elapsedMs:performance.now()-started,
+    cpuMicroseconds:process.cpuUsage(cpu),peakRssKiB:process.resourceUsage().maxRSS,timesMs:times}));
 });
