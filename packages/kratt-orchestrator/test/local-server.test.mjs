@@ -386,6 +386,11 @@ test("candidate review endpoint rejects DNS-rebinding hosts and cross-site brows
     assert.equal(foreignOrigin.status, 403);
     assert.equal((await foreignOrigin.json()).reason, "ORIGIN_NOT_ALLOWED");
 
+    const siblingPortOrigin = `http://127.0.0.1:${address.port === 65535 ? 65534 : address.port + 1}`;
+    const siblingPort = await fetch(url, { headers: { origin: siblingPortOrigin } });
+    assert.equal(siblingPort.status, 403);
+    assert.equal((await siblingPort.json()).reason, "ORIGIN_NOT_ALLOWED");
+
     const crossSite = await fetch(url, { headers: { "sec-fetch-site": "cross-site" } });
     assert.equal(crossSite.status, 403);
     assert.equal((await crossSite.json()).reason, "CROSS_SITE_REQUEST_DENIED");

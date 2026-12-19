@@ -28,8 +28,10 @@ content. The response is a strict projection; extra fields, including an
 `approval`, are rejected rather than forwarded.
 
 The endpoint also validates the HTTP `Host` authority and any supplied `Origin`
-against explicit loopback hosts (`127.0.0.1`, `[::1]`, or `localhost`). This is
-required because a loopback socket check alone does not prevent DNS rebinding.
+against explicit loopback hosts (`127.0.0.1`, `[::1]`, or `localhost`), and a
+supplied Origin must match the request Host authority including its port. A
+different localhost port is not treated as the same origin. This is required
+because a loopback socket check alone does not prevent DNS rebinding.
 Browser `Sec-Fetch-Site: cross-site` requests are denied. The operator
 authorization adapter receives a frozen, allowlisted header projection
 (`authorization`, `cookie`, `host`, `origin`, and Fetch Metadata) so it can
