@@ -107,14 +107,16 @@ function isLoopbackAuthority(value) {
   } catch { return false; }
 }
 
-function isLoopbackOrigin(value) {
-  if (value === undefined) return true; // Native clients may authenticate with a bearer token.
-  if (typeof value !== "string" || value === "null" || value.length > 512) return false;
+function isLoopbackOrigin(value, requestAuthority) {
+  if (value === undefined) return true; // Native clients must still pass host authorization.
+  if (typeof value !== "string" || value === "null" || value.length > 512 ||
+      typeof requestAuthority !== "string") return false;
   try {
     const parsed = new URL(value);
-    return ["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password &&
+    return parsed.protocol === "http:" && !parsed.username && !parsed.password &&
       parsed.pathname === "/" && !parsed.search && !parsed.hash &&
-      isLoopbackHostname(parsed.hostname.toLowerCase());
+      isLoopbackHostname(parsed.hostname.toLowerCase()) &&
+      parsed.host.toLowerCase() === requestAuthority.toLowerCase();
   } catch { return false; }
 }
 
@@ -275,7 +277,7 @@ export function createLocalServer({
       if (!isLoopbackAuthority(request.headers.host)) {
         return send(response, 403, { status: "DENY", reason: "LOOPBACK_HOST_REQUIRED" });
       }
-      if (!isLoopbackOrigin(request.headers.origin)) {
+      if (!isLoopbackOrigin(request.headers.origin, request.headers.host)) {
         return send(response, 403, { status: "DENY", reason: "ORIGIN_NOT_ALLOWED" });
       }
       const fetchSite = request.headers["sec-fetch-site"];
