@@ -109,6 +109,79 @@
       },
       "blocker": "Live GOLIATH native peer and external continuity absent",
       "next": "Exercise the fixed isolated ZIP and exact conformance fixture"
+    },
+    {
+      "commit": "bf9f053a6cc4627bbc1c631a0e1610b911f8de24",
+      "changed": [
+        "engineering/g0-04/state.json",
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-receipt.mjs",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+        "packages/kratt-orchestrator/test/integration/candidate-fixture.mjs",
+        "packages/kratt-orchestrator/test/integration/candidate-workers.mjs"
+      ],
+      "tests": {
+        "admission": 0,
+        "workers": 0
+      },
+      "blocker": "No independent operator enrollment",
+      "next": "Kill isolated mutations and establish exact hosted CI"
+    },
+    {
+      "commit": "f2582796587232da7028cdec1cdbeeb708ff7fb9",
+      "changed": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+        "packages/kratt-orchestrator/test/candidate-assurance.test.mjs"
+      ],
+      "tests": {
+        "final-admission": 0,
+        "mutations": 0,
+        "cold": 0,
+        "bench": 0
+      },
+      "blocker": "Independent reviewer and live authority absent",
+      "next": "Verify final commit identity before attaching a new draft"
     }
-  ]
+  ],
+  "mapping": [
+    {
+      "local": "0e7d480183042544829a4f7402d3c6065e711268",
+      "provider": "fc3aed20f52e629d7c011717938537e2929a2105",
+      "tree": "89c4205289dc7bab2a969f7a4f8b777b75474477"
+    },
+    {
+      "local": "f0d392c64f053cf08fe33f4ab3b5cd636e0a3d66",
+      "provider": "95f11e94a4b4aac03bb0be7271ba5ce35fa807c0",
+      "tree": "4957a270f0e691446b0262229c8418535eba58d4"
+    },
+    {
+      "local": "47342e78fa4c0be456da9bbee2031ca6736bca8c",
+      "provider": "7217276ebc782f7e31f21c81fb3d40059bca41c7",
+      "tree": "2e0bff9b050eee0aa32fc686596174ba68b39bcc"
+    },
+    {
+      "local": "296e535617c949165ded19d046287339b7d01222",
+      "provider": "ab69675f29f0dcf0f7caea920995277d76c0ccb0",
+      "tree": "f2d263ee54e9a3f8573c0f5fa7e80cf0b458ea9e"
+    },
+    {
+      "local": "b54f63a153573b23d5b8f414b6818e1487bfdc65",
+      "provider": "8d32cc34846bdb5b91fb8d87e9de2323bb66592a",
+      "tree": "405d1b4545c4fc273f5579f6e9944d9074859ebe"
+    },
+    {
+      "local": "bf9f053a6cc4627bbc1c631a0e1610b911f8de24",
+      "provider": "fb1f589b706112e1c58dbd348673935a1a99d4fe",
+      "tree": "438c077a9aee4e6ef85ea6aad3faa9a23c8d3ffa"
+    },
+    {
+      "local": "f2582796587232da7028cdec1cdbeeb708ff7fb9",
+      "provider": "fff933ee8bd623be765c1594d316b410d6c6197d",
+      "tree": "ca63d3112f4580eded8d9e882179fee0f7ffc82e"
+    }
+  ],
+  "publication": "Verify final provider SHA and provider CI separately from local commits",
+  "realAdmission": "DENY",
+  "independentReview": "BLOCKED"
 }

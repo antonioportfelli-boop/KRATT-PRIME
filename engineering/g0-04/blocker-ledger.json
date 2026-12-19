@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "blocker": "Original adc34a0 unavailable. Separate historical track.",
+    "status": "OPEN_AT_SOURCE_CUT"
+  },
+  {
+    "id": 2,
+    "blocker": "No eligible live registry selection or candidate-specific CRF read grant",
+    "status": "OPEN_AT_SOURCE_CUT"
+  },
+  {
+    "id": 3,
+    "blocker": "No enrolled independent builder, reviewer, job observer or live OIDC exchange",
+    "status": "OPEN_AT_SOURCE_CUT"
+  },
+  {
+    "id": 4,
+    "blocker": "No enrolled human authorization for an actual tuple",
+    "status": "OPEN_AT_SOURCE_CUT"
+  },
+  {
+    "id": 5,
+    "blocker": "No external latest checkpoint or authorized recovery epoch",
+    "status": "OPEN_AT_SOURCE_CUT"
+  },
+  {
+    "id": 6,
+    "blocker": "No independent security reviewer",
+    "status": "OPEN_AT_SOURCE_CUT"
+  },
+  {
+    "id": 7,
+    "blocker": "GOLIATH main lacks scripts/w03-durable-ack-process.mjs and src/integrations/w03-lifecycle.js. FRAME.9 main lacks tools/host-probe/frame9_secure_probe.py. Native pins differ.",
+    "status": "OPEN_AT_SOURCE_CUT"
+  },
+  {
+    "id": 8,
+    "blocker": "Exact hosted CI and bundle validation must be recorded after publication",
+    "status": "OPEN_AT_SOURCE_CUT"
+  }
+]

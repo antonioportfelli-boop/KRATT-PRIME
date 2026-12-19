@@ -1,0 +1,312 @@
+{
+  "scope": "Baseline relative to #185 and the candidate.admit path only. Tests use synthetic authority. No live acceptance.",
+  "capabilities": [
+    {
+      "capability": "sourceAuthority",
+      "baseline": "EXISTING_VERIFIED",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/sovereign-crf-checkout.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/sovereign-nfc-checkout.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "nfc.log"
+    },
+    {
+      "capability": "sourceMaterialVerification",
+      "baseline": "EXISTING_VERIFIED",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/source-attestation.mjs",
+        "packages/kratt-orchestrator/src/omega/sovereign-crf-checkout.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/sovereign-nfc-checkout.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "nfc.log"
+    },
+    {
+      "capability": "providerIdentity",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/sovereign-crf-checkout.mjs",
+        "packages/kratt-core/src/sovereign-ci-provenance.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+        "packages/kratt-orchestrator/test/sovereign-nfc-checkout.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "typedFunctionGraph",
+      "baseline": "EXISTING_VERIFIED",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/function-graph.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "candidateManifest",
+      "baseline": "EXISTING_VERIFIED",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/verified-candidate-admission.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "ciProvenance",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-core/src/sovereign-ci-provenance.mjs",
+        "packages/kratt-core/src/sovereign-candidate-ci-evidence.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "artifactVerification",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-core/src/sovereign-candidate-ci-evidence.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-observation.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "independentBuildWitness",
+      "baseline": "BLOCKED_EXTERNAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-observation.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "BLOCKED_EXTERNAL",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "independentTestWitness",
+      "baseline": "BLOCKED_EXTERNAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-observation.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "BLOCKED_EXTERNAL",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "exportVerification",
+      "baseline": "MISSING",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-observation.mjs",
+        "packages/kratt-orchestrator/src/omega/source-attestation.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-assurance.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "candidateTrustTuple",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-assurance.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "humanApproval",
+      "baseline": "BLOCKED_EXTERNAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "BLOCKED_EXTERNAL",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "nonceIssuance",
+      "baseline": "EXISTING_VERIFIED",
+      "source": [
+        "packages/kratt-core/src/sovereign-nonce-ledger.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "nonceConsumption",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-core/src/sovereign-nonce-ledger.mjs",
+        "packages/kratt-core/migrations/0023_candidate_omega.sql"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "atomicAdmission",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+        "packages/kratt-core/migrations/0022_candidate_admission.sql",
+        "packages/kratt-core/migrations/0023_candidate_omega.sql"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "eventJournal",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-core/src/postgres-omega-journal.mjs",
+        "packages/kratt-core/migrations/0023_candidate_omega.sql"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "transactionalOutbox",
+      "baseline": "MISSING",
+      "source": [
+        "packages/kratt-core/migrations/0023_candidate_omega.sql"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "signedReceipt",
+      "baseline": "MISSING",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-receipt.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "receiptVerification",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-receipt.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "idempotency",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "lostCommitRecovery",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "revocation",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+        "packages/kratt-core/migrations/0022_candidate_admission.sql"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "restoreProtection",
+      "baseline": "MISSING",
+      "source": [
+        "packages/kratt-orchestrator/src/omega/candidate-checkpoint.mjs",
+        "packages/kratt-core/migrations/0023_candidate_omega.sql"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    },
+    {
+      "capability": "tenantIsolation",
+      "baseline": "EXISTING_PARTIAL",
+      "source": [
+        "packages/kratt-core/migrations/0022_candidate_admission.sql",
+        "packages/kratt-core/migrations/0023_candidate_omega.sql"
+      ],
+      "tests": [
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "g004": "SANDBOX_COVERAGE",
+      "evidence": "final-admission.log"
+    }
+  ]
+}
