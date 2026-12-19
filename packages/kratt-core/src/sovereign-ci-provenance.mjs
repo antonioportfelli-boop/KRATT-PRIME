@@ -44,7 +44,7 @@ function decode(segment) {
   return bytes;
 }
 const parse = segment => JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(decode(segment)));
-function identity(token,p,key,now) {
+function identity(token,p,key,now,requiredRunner) {
   requireMatch(typeof token === 'string' && token.length <= 16384 && isTime(now));
   const parts = token.split('.');
   requireMatch(parts.length === 3);
@@ -61,6 +61,12 @@ function identity(token,p,key,now) {
     [c.iat,c.exp,c.nbf].every(isTime) && c.nbf <= c.iat && c.iat*1000 <= now && now < c.exp*1000 &&
     c.exp-c.iat <= 600 && c.sha === p.commitSHA);
   if (p.provider === 'github') {
+    if (requiredRunner !== undefined) {
+      // This profile supports a direct workflow only. A reusable job needs
+      // independently pinned job_workflow_ref and job_workflow_sha.
+      requireMatch(requiredRunner === 'github-hosted' && c.runner_environment === requiredRunner &&
+        !Object.hasOwn(c,'job_workflow_ref') && !Object.hasOwn(c,'job_workflow_sha'));
+    }
     requireMatch(c.repository === p.repositoryPath && c.repository_id === p.repositoryId &&
       c.workflow_sha === p.workflowRevision && c.workflow_ref === p.workflowRef &&
       c.run_id === p.executionRunId && c.run_attempt === p.executionAttempt && c.event_name === p.event);
@@ -158,7 +164,7 @@ export async function verifyCiProvenance(input,host) {
   try {
     const {artifact,token} = input;
     const p = structuredClone(host.ciPin);
-    const key = {...host.oidcKey};
+    const key = {...host.oidcKey}, requiredRunner = host.requiredRunner;
     const sourceTree = host.sourceTree;
     requireMatch(validCiPin(p) && (sourceTree === undefined || p.provider === 'github' && isSha(sourceTree)) && artifact instanceof Uint8Array && artifact.byteLength > 0 &&
       artifact.byteLength <= limit && !(artifact.buffer instanceof SharedArrayBuffer));
@@ -166,7 +172,7 @@ export async function verifyCiProvenance(input,host) {
     const api = await reader(p,host);
     const job = await (p.provider === 'github' ? githubRun : gitlabRun)(p,api,sourceTree);
     flags.apiObserved = true;
-    const times = identity(token,p,key,Date.now());
+    const times = identity(token,p,key,Date.now(),requiredRunner);
     requireMatch(job.start <= times.issuedAt+999 && times.issuedAt <= job.end && job.start <= job.end && job.end <= Date.now()+1000);
     flags.executionIdentityVerified = true;
     await checkArtifact(p,api,local,job);

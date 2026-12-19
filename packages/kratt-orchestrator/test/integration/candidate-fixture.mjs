@@ -13,6 +13,7 @@ import { createFunctionRegistrySnapshot, validateFunctionGraph } from '../../src
 import { assessIdeaEstimates, IDEA_SCHEMA } from '../../src/omega/five-five-idea.mjs';
 import { CANDIDATE_MANIFEST_SCHEMA, validateCandidateManifest } from '../../src/omega/verified-candidate-admission.mjs';
 import { POLICY, REBUILD, TESTS, witnessSubject } from '../../src/omega/candidate-evidence.mjs';
+import { observeCandidate, measure, jobSubject, OUTPUT, singleModuleArchive } from '../../src/omega/candidate-observation.mjs';
 import { APPROVAL } from '../../src/omega/candidate-admission.mjs';
 
 const hash = b => 'sha256:'+createHash('sha256').update(b).digest('hex');
@@ -53,7 +54,11 @@ export async function makeFixture(t,verificationRequirements=['source']) {
   ciPin.commitSHA = ciPin.workflowRevision = commit;
   f.meta.fork = false;
   f.run.head_sha = f.job.head_sha = f.archive.workflow_run.head_sha = commit;
-  const token = f.jwt({sha:commit,workflow_sha:commit});
+  const token = f.jwt({sha:commit,workflow_sha:commit,runner_environment:'github-hosted'});
+  const output = Buffer.from(files['source.mjs']);
+  const archive = singleModuleArchive('source.mjs',output);
+  f.archive.size_in_bytes = archive.length;
+  ciPin.artifactDigest = f.archive.digest = measure(archive);
   f.responses.set(f.base+'/commits/'+commit,{sha:commit,commit:{tree:{sha:tree}}});
   const entries = [];
   for (const [path,content] of Object.entries(files)) {
@@ -93,8 +98,26 @@ export async function makeFixture(t,verificationRequirements=['source']) {
     rootSourceSha,builderSourceSha:'d'.repeat(40),reviewerSourceSha:'f'.repeat(40),releaseDigest,isFork:false,
     lockDigest:hash(files['package-lock.json']),sourceTree:tree,ciPin,recipeDigest:hash('fixture build'),
     suites:[{id:'integration',count:3}]};
+  const requiredTestIdentifiers = ['source-lock','export-value','no-dispatch'];
+  const observation = {suite:Buffer.from('fixture suite'),harness:Buffer.from('fixture harness'),
+    testCommand:Buffer.from('node --test'),environment:Buffer.from('fixture linux'),
+    resolvedDependencies:Buffer.from('[]'),toolchain:Buffer.from(process.version),
+    buildLog:Buffer.from('fixture build log'),testLog:Buffer.from('fixture test log'),recipe:Buffer.from('fixture build'),
+    lock:Buffer.from(files['package-lock.json']),output,suiteRevision:'1'.repeat(40),runner:'github-hosted',
+    buildExit:0,testExit:0,buildIsolation:'isolated',testIsolation:'isolated',testArtifact:archive,
+    result:Buffer.from(JSON.stringify({artifactDigest:ciPin.artifactDigest,
+      cases:requiredTestIdentifiers.map(id=>({id,outcome:'PASS'}))}))};
+  p.assurance = {suiteDigest:measure(observation.suite),trustedHarnessDigest:measure(observation.harness),
+    testCommandDigest:measure(observation.testCommand),environmentDigest:measure(observation.environment),
+    resolvedDependenciesDigest:measure(observation.resolvedDependencies),toolchainDigest:measure(observation.toolchain),
+    suiteRevision:observation.suiteRevision,runner:'github-hosted',requiredTestIdentifiers,
+    registryId:'test-registry',audience:'test-admission',ledgerId:'test-journal',
+    observerSourceSha:'2'.repeat(40),issuerSourceSha:'3'.repeat(40),approvalKeyId:'human-fixture',nonceKeyId:'root',
+    contract:{format:'esm-const-safe-int',path:'source.mjs',name:'value',version:1,resolution:'direct-file',
+      interfaceDigest:descriptor.contractDigest,caseId:'export-value'}};
+  const observed = observeCandidate(p,{...entry,entryDigest,contractDigest:descriptor.contractDigest},archive,observation);
   const policyDigest = digest(POLICY,p);
-  const report = {runId:ciPin.executionRunId,attempt:ciPin.executionAttempt,jobId:ciPin.jobId,sourceCommit:commit,
+  const report = {observed,runId:ciPin.executionRunId,attempt:ciPin.executionAttempt,jobId:ciPin.jobId,sourceCommit:commit,
     artifactDigest:ciPin.artifactDigest,suites:[{id:'integration',passed:3,failed:0,skipped:0,cancelled:0}]};
   const reportDigest = digest('candidate-test-report-v1',report);
   const manifestJson = JSON.stringify({schema:CANDIDATE_MANIFEST_SCHEMA,candidateId:'faster',candidateVersion:1,
@@ -109,24 +132,33 @@ export async function makeFixture(t,verificationRequirements=['source']) {
   const ciPolicy = {schema:CANDIDATE_CI_POLICY,tenantIdentity:tenant,revision:p.revision,candidateManifestDigest,
     sourceTree:tree,expiresAt:Date.now()+90000,ciPin:structuredClone(ciPin)};
   const subjectDigest = witnessSubject(candidateManifestDigest,policyDigest,reportDigest);
-  function witness(kind,component,sourceSha) {
+  function witness(kind,component,sourceSha,subjectDigestOverride=subjectDigest) {
     const pair = generateKeyPairSync('ed25519'), keyId = component+'-witness';
     f.snapshot.keys.push({keyId,component,sourceSha,tenant,revoked:false,notBefore:Date.now()-60000,
       notAfter:Date.now()+180000,publicKeyPem:pair.publicKey.export({type:'spki',format:'pem'})});
-    return signStatement(kind,{keyId,tenant,subjectDigest,...nowWindow()},pair.privateKey);
+    return signStatement(kind,{keyId,tenant,subjectDigest:subjectDigestOverride,...nowWindow()},pair.privateKey);
   }
-  const independent = {bytes:Buffer.from('controlled test archive'),report,
+  function testSigner(component,keyId,sourceSha) {
+    const pair = generateKeyPairSync('ed25519');
+    f.snapshot.keys.push({keyId,component,sourceSha,tenant,revoked:false,notBefore:Date.now()-60000,
+      notAfter:Date.now()+180000,publicKeyPem:pair.publicKey.export({type:'spki',format:'pem'})});
+    return (kind,body)=>signStatement(kind,{...body,keyId},pair.privateKey);
+  }
+  const human = testSigner('ARHIDEKT',p.assurance.approvalKeyId,rootSourceSha);
+  const issuer = testSigner('omega','receipt-fixture',p.assurance.issuerSourceSha);
+  const independent = {bytes:archive,report,observation,
+    job:witness(OUTPUT,'toepaera',p.assurance.observerSourceSha,jobSubject(p)),
     build:witness(REBUILD,'genesis',p.builderSourceSha),test:witness(TESTS,'rastik',p.reviewerSourceSha)};
   const data = {crf,ciPolicy,p,registryJson,oidc:{...f.host.oidcKey,publicKey:f.host.oidcKey.publicKey.export({format:'pem',type:'spki'})},snapshot:f.snapshot,
-    archive:{token,artifact:f.request.ci.artifact},independent,responses:[...f.responses]};
+    archive:{token,artifact:archive},independent,responses:[...f.responses]};
   function grant(binding,changes={}) {
     const random = randomBytes(32).toString('hex');
     const nonce = f.root(NONCE_KIND,{version:NONCE_KIND,...binding,requestId:'req-'+random,
       nonceId:'n-'+random,challenge:random,...nowWindow(),...changes});
     const {issuedAt,expiresAt} = nonce.body;
-    const approval = f.root(APPROVAL,{tenant,nonceDigest:digest(NONCE_KIND,nonce.body),
+    const approval = human(APPROVAL,{tenant,nonceDigest:digest(NONCE_KIND,nonce.body),
       decision:'APPROVE_CANDIDATE_ADMISSION',issuedAt,expiresAt});
     return {nonce,approval};
   }
-  return {data,candidate,grant,root:f.root,executor:f.executor,host:hostFor(data)};
+  return {data,candidate,grant,human,issuer,root:f.root,executor:f.executor,host:hostFor(data)};
 }

@@ -1,5 +1,5 @@
 import { digest, exact, isId, within } from '../../../kratt-core/src/sovereign-cia-trust.mjs';
-import { NONCE_KIND, verifyNonce } from '../../../kratt-core/src/sovereign-nonce-ledger.mjs';
+import { NONCE_KIND, verifyNonce, createPostgresNonceLedger } from '../../../kratt-core/src/sovereign-nonce-ledger.mjs';
 import { inspectCandidate, NO_RUNTIME, OPERATION, DENIED } from './candidate-evidence.mjs';
 
 export const APPROVAL = 'candidate-admission-approval-v1';
@@ -11,10 +11,16 @@ const historical = (receipt,receiptDigest) => Object.freeze({status:'RECOVERED_H
 
 // The human signs the digest of the *entire* CIA nonce. That statement pins
 // the tenant, challenge, operation, manifest, evidence, trust and policy.
+function boundNonce(v,n,now) {
+  must(v.current() && now < v.deadline && verifyNonce(n,{...v.host,now}) &&
+    n.body.keyId === v.assurance.nonceKeyId &&
+    Object.keys(v.binding).every(k=>n.body[k] === v.binding[k]));
+}
+
 function approved(v,n,a,now) {
   const b = a.body, h = v.host;
-  must(v.current() && now < v.deadline && verifyNonce(n,{...h,now}) &&
-    Object.keys(v.binding).every(k=>n.body[k] === v.binding[k]) &&
+  boundNonce(v,n,now);
+  must(b.keyId === v.assurance.approvalKeyId && b.keyId !== n.body.keyId &&
     exact(b,['keyId','tenant','nonceDigest','decision','issuedAt','expiresAt']) &&
     b.tenant === h.tenant && b.nonceDigest === digest(NONCE_KIND,n.body) &&
     b.decision === 'APPROVE_CANDIDATE_ADMISSION' && within(b,n.body) &&
@@ -109,6 +115,23 @@ export function createCandidateAdmission(host) {
       try {
         const {binding,deadline} = await inspectCandidate(candidate,host);
         return Object.freeze({status:'CANDIDATE_VALID',evidence:'EVIDENCE_VALID',...NO_RUNTIME,binding,deadline});
+      } catch { return DENIED; }
+    },
+    // The nonce issuer has already issued and bound the signed challenge.
+    // Only the separate operator can supply the approval signature.
+    async review(candidate,nonce) {
+      try {
+        const n = structuredClone(nonce);
+        const v = await inspectCandidate(candidate,host);
+        boundNonce(v,n,Date.now());
+        must((await createPostgresNonceLedger(v.host).checkBinding(n)).status === 'BOUND');
+        boundNonce(v,n,Date.now());
+        return Object.freeze({status:'HUMAN_APPROVAL_PENDING',...NO_RUNTIME,
+          tuple:v.receipt.tuple,tupleDigest:v.receipt.tupleDigest,
+          nonce:Object.freeze(n.body),signature:n.signature,approvalDomain:APPROVAL,
+          keyId:v.assurance.approvalKeyId,decision:'APPROVE_CANDIDATE_ADMISSION',
+          nonceDigest:digest(NONCE_KIND,n.body),expiresAt:Math.min(v.deadline,n.body.expiresAt),
+          consequences:'One immutable sandbox admission. No execution, dispatch, release or production.'});
       } catch { return DENIED; }
     },
     async admit(candidate,nonce,approval) {
