@@ -5,6 +5,7 @@ on:
       - 'packages/kratt-core/**'
       - 'packages/kratt-orchestrator/**'
       - 'package*.json'
+      - 'scripts/ci-build-evidence.mjs'
       - '.github/workflows/governed-inference.yml'
 permissions:
   contents: read
@@ -50,7 +51,11 @@ jobs:
             node --check "$file"
           done
       - run: npm ci
-      - run: npm test
+      - name: Run full project tests and retain summary input
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm test | tee "$RUNNER_TEMP/kratt-full-regression.tap"
       - name: TW4 durable replay, provider provenance and signed sandbox decisions
         shell: bash
         run: |
@@ -102,3 +107,22 @@ jobs:
           grep -Fx '# skipped 0' "$RUNNER_TEMP/drc.log"
           grep -F 'DRC_MULTIPROCESS_CONFIRMED' "$RUNNER_TEMP/drc.log"
       - run: npm run build
+      - name: Package exact-head build evidence
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d dist
+          test -z "$(find dist -mindepth 1 ! -type f ! -type d -print -quit)"
+          evidence="$(mktemp -d "$RUNNER_TEMP/kratt-build-evidence.XXXXXX")"
+          LC_ALL=C tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - dist | gzip -n > "$evidence/kratt-dist.tar.gz"
+          node scripts/ci-build-evidence.mjs "$RUNNER_TEMP/kratt-full-regression.tap" "$evidence/kratt-dist.tar.gz" "$evidence/manifest.json"
+          echo "KRATT_BUILD_EVIDENCE=$evidence" >> "$GITHUB_ENV"
+      - name: Upload exact-head build evidence (not an attestation)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kratt-build-evidence-${{ github.event.pull_request.head.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ env.KRATT_BUILD_EVIDENCE }}/
+          if-no-files-found: error
+          retention-days: 14
