@@ -1,6 +1,45 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createLocalServer } from "../src/local-server.mjs";
+import { digest } from "../../kratt-core/src/sovereign-cia-trust.mjs";
+import { NONCE_KIND } from "../../kratt-core/src/sovereign-nonce-ledger.mjs";
+import { APPROVAL } from "../src/omega/candidate-admission.mjs";
+import { NO_RUNTIME } from "../src/omega/candidate-evidence.mjs";
+
+function candidateReviewPacket(requestId) {
+  const now = Date.now();
+  const nonce = {
+    version: NONCE_KIND,
+    keyId: "nonce-issuer",
+    tenant: "tenant-test",
+    nonceId: "nonce-test",
+    requestId,
+    challenge: "a".repeat(64),
+    operation: "candidate.admit",
+    manifestDigest: "sha256:" + "1".repeat(64),
+    policyDigest: "sha256:" + "2".repeat(64),
+    evidenceDigest: "sha256:" + "3".repeat(64),
+    trustRevision: 1,
+    issuedAt: now - 100,
+    expiresAt: now + 60_000,
+  };
+  const tuple = { tenant: "tenant-test", candidateId: "candidate-test", sourceCommit: "a".repeat(40) };
+  return {
+    status: "HUMAN_APPROVAL_PENDING",
+    ...NO_RUNTIME,
+    tuple,
+    tupleDigest: digest("candidate-trust-tuple-v1", tuple),
+    nonce,
+    signature: Buffer.alloc(64, 7).toString("base64url"),
+    approvalDomain: APPROVAL,
+    keyId: "human-approval-key",
+    decision: "APPROVE_CANDIDATE_ADMISSION",
+    nonceDigest: digest(NONCE_KIND, nonce),
+    expiresAt: nonce.expiresAt,
+    consequences: "One immutable sandbox admission. No execution, dispatch, release or production.",
+  };
+}
+
 
 test("local server serves UI and loopback-only health/state APIs", async () => {
   const app = createLocalServer({ port: 0, host: "127.0.0.1" });
@@ -237,4 +276,87 @@ test("repeated listen calls return the existing address without reopening or sto
     await app.close();
   }
   assert.deepEqual(calls, ["open", "stop"]);
+});
+
+
+test("candidate review endpoint is disabled unless both trusted service and host authorizer are injected", async () => {
+  let calls = 0;
+  const app = createLocalServer({ port: 0, host: "127.0.0.1", candidateReview: { async review() { calls++; } } });
+  const address = await app.listen();
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/omega/candidate-review/request-1`);
+    assert.equal(response.status, 503);
+    assert.equal(calls, 0);
+  } finally { await app.close(); }
+});
+
+test("candidate review endpoint exposes only an authorized, bound, no-runtime review packet", async () => {
+  const calls = [];
+  const requestId = "request-review-1";
+  const packet = candidateReviewPacket(requestId);
+  const app = createLocalServer({
+    port: 0,
+    host: "127.0.0.1",
+    candidateReview: { async review(id) { calls.push(["review", id]); return packet; } },
+    authorizeCandidateReview: async context => {
+      calls.push(["authorize", context.requestId, context.method]);
+      return context.requestId === requestId && context.method === "GET";
+    },
+  });
+  const address = await app.listen();
+  const origin = `http://127.0.0.1:${address.port}`;
+  try {
+    const response = await fetch(`${origin}/api/omega/candidate-review/${requestId}`);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, "HUMAN_APPROVAL_PENDING");
+    for (const [key, value] of Object.entries(NO_RUNTIME)) assert.equal(body[key], value);
+    assert.equal(body.nonce.requestId, requestId);
+    assert.equal(body.nonceDigest, digest(NONCE_KIND, body.nonce));
+    assert.equal(body.approval, undefined);
+    assert.equal(Object.hasOwn(body, "candidate"), false);
+    assert.deepEqual(calls, [["authorize", requestId, "GET"], ["review", requestId]]);
+
+    const post = await fetch(`${origin}/api/omega/candidate-review/${requestId}`, { method: "POST" });
+    assert.equal(post.status, 405);
+    assert.equal(post.headers.get("allow"), "GET");
+    assert.equal(calls.length, 2);
+  } finally { await app.close(); }
+});
+
+test("candidate review endpoint denies failed authorization, malformed IDs and overbroad packets", async () => {
+  const requestId = "request-review-2";
+  let calls = 0;
+  const app = createLocalServer({
+    port: 0,
+    host: "127.0.0.1",
+    candidateReview: { async review() { calls++; return { ...candidateReviewPacket(requestId), approval: { signature: "secret" } }; } },
+    authorizeCandidateReview: async () => false,
+  });
+  const address = await app.listen();
+  const origin = `http://127.0.0.1:${address.port}`;
+  try {
+    const unauthorized = await fetch(`${origin}/api/omega/candidate-review/${requestId}`);
+    assert.equal(unauthorized.status, 403);
+    assert.equal(calls, 0);
+
+    const malformed = await fetch(`${origin}/api/omega/candidate-review/%20bad%20`);
+    assert.equal(malformed.status, 400);
+    assert.equal(calls, 0);
+
+    const invalidPacketApp = createLocalServer({
+      port: 0,
+      host: "127.0.0.1",
+      candidateReview: { async review() { return { ...candidateReviewPacket(requestId), approval: { signature: "secret" } }; } },
+      authorizeCandidateReview: async () => true,
+    });
+    const second = await invalidPacketApp.listen();
+    try {
+      const invalid = await fetch(`http://127.0.0.1:${second.port}/api/omega/candidate-review/${requestId}`);
+      assert.equal(invalid.status, 409);
+      const textBody = await invalid.text();
+      assert.equal(textBody.includes("secret"), false);
+      assert.equal(textBody.includes("approval"), false);
+    } finally { await invalidPacketApp.close(); }
+  } finally { await app.close(); }
 });

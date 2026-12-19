@@ -4,6 +4,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PrimeStore } from "../../kratt-core/src/prime-store.mjs";
+import { digest, exact, isDigest, isId, isTime } from "../../kratt-core/src/sovereign-cia-trust.mjs";
+import { NONCE_KIND } from "../../kratt-core/src/sovereign-nonce-ledger.mjs";
+import { APPROVAL } from "./omega/candidate-admission.mjs";
+import { NO_RUNTIME } from "./omega/candidate-evidence.mjs";
 import { segmentKnowledge } from "../../kratt-core/src/knowledge-segmentation.mjs";
 import { createOrchestrator } from "./orchestrator.mjs";
 import { createJackbotLoop } from "./jackbot-loop.mjs";
@@ -25,15 +29,66 @@ const STATIC_FILES = new Map([
   ["/app.js", "app.js"],
 ]);
 
-function send(response, status, body, contentType = "application/json; charset=utf-8") {
+function send(response, status, body, contentType = "application/json; charset=utf-8", extraHeaders = {}) {
   response.writeHead(status, {
     "Content-Type": contentType,
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
+    ...extraHeaders,
     "Content-Security-Policy": "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'",
   });
   response.end(contentType.startsWith("application/json") ? JSON.stringify(body) : body);
+}
+
+
+const REVIEW_PACKET_FIELDS = ["status", ...Object.keys(NO_RUNTIME), "tuple", "tupleDigest", "nonce",
+  "signature", "approvalDomain", "keyId", "decision", "nonceDigest", "expiresAt", "consequences"];
+const REVIEW_NONCE_FIELDS = ["version", "keyId", "tenant", "nonceId", "requestId", "challenge", "operation",
+  "manifestDigest", "policyDigest", "evidenceDigest", "trustRevision", "issuedAt", "expiresAt"];
+const REVIEW_CONSEQUENCES = "One immutable sandbox admission. No execution, dispatch, release or production.";
+
+function projectCandidateReview(packet, requestId) {
+  if (!exact(packet, REVIEW_PACKET_FIELDS) || packet.status !== "HUMAN_APPROVAL_PENDING" ||
+      !Object.entries(NO_RUNTIME).every(([key, value]) => packet[key] === value) ||
+      !packet.tuple || typeof packet.tuple !== "object" || Array.isArray(packet.tuple) ||
+      !isDigest(packet.tupleDigest) || packet.tupleDigest !== digest("candidate-trust-tuple-v1", packet.tuple) ||
+      !exact(packet.nonce, REVIEW_NONCE_FIELDS) || packet.nonce.version !== NONCE_KIND ||
+      !isId(packet.nonce.keyId) || !isId(packet.nonce.tenant) || !isId(packet.nonce.nonceId) ||
+      packet.nonce.requestId !== requestId || !isId(packet.nonce.requestId) ||
+      packet.nonce.operation !== "candidate.admit" || !/^[0-9a-f]{64}$/.test(packet.nonce.challenge) ||
+      ![packet.nonce.manifestDigest, packet.nonce.policyDigest, packet.nonce.evidenceDigest].every(isDigest) ||
+      !Number.isSafeInteger(packet.nonce.trustRevision) || packet.nonce.trustRevision < 1 ||
+      !isTime(packet.nonce.issuedAt) || !isTime(packet.nonce.expiresAt) ||
+      packet.nonce.issuedAt >= packet.nonce.expiresAt ||
+      typeof packet.signature !== "string" || !/^[A-Za-z0-9_-]{86}$/.test(packet.signature) ||
+      Buffer.from(packet.signature, "base64url").length !== 64 ||
+      Buffer.from(packet.signature, "base64url").toString("base64url") !== packet.signature ||
+      packet.approvalDomain !== APPROVAL || !isId(packet.keyId) ||
+      packet.decision !== "APPROVE_CANDIDATE_ADMISSION" ||
+      !isDigest(packet.nonceDigest) || packet.nonceDigest !== digest(NONCE_KIND, packet.nonce) ||
+      !isTime(packet.expiresAt) || packet.expiresAt <= Date.now() ||
+      packet.expiresAt > packet.nonce.expiresAt || packet.consequences !== REVIEW_CONSEQUENCES) {
+    throw new TypeError("CANDIDATE_REVIEW_PACKET_INVALID");
+  }
+  return Object.freeze({
+    status: packet.status,
+    ...NO_RUNTIME,
+    tuple: packet.tuple,
+    tupleDigest: packet.tupleDigest,
+    nonce: packet.nonce,
+    signature: packet.signature,
+    approvalDomain: packet.approvalDomain,
+    keyId: packet.keyId,
+    decision: packet.decision,
+    nonceDigest: packet.nonceDigest,
+    expiresAt: packet.expiresAt,
+    consequences: packet.consequences,
+  });
+}
+
+function isLoopbackRemote(address) {
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
 }
 
 async function readJson(request, limit = 8192) {
@@ -68,6 +123,8 @@ export function createLocalServer({
   jackbotInformationApi = null,
   authorizeRuntimeControl = null,
   orchestrator: injectedOrchestrator = null,
+  candidateReview = null,
+  authorizeCandidateReview = null,
 } = {}) {
   if (jackbotRuntime !== null && jackbotProviderHost !== null) {
     throw new TypeError("LOCAL_SERVER_JACKBOT_RUNTIME_SOURCE_AMBIGUOUS");
@@ -92,6 +149,12 @@ export function createLocalServer({
   }
   if (authorizeRuntimeControl !== null && typeof authorizeRuntimeControl !== "function") {
     throw new TypeError("LOCAL_SERVER_JACKBOT_RUNTIME_AUTHORIZER_CONTRACT_INVALID");
+  }
+  if (candidateReview !== null && typeof candidateReview.review !== "function") {
+    throw new TypeError("LOCAL_SERVER_CANDIDATE_REVIEW_CONTRACT_INVALID");
+  }
+  if (authorizeCandidateReview !== null && typeof authorizeCandidateReview !== "function") {
+    throw new TypeError("LOCAL_SERVER_CANDIDATE_REVIEW_AUTHORIZER_CONTRACT_INVALID");
   }
   if (host !== "127.0.0.1" && host !== "::1" && host !== "localhost") {
     throw new TypeError("LOCAL_SERVER_MUST_BIND_LOOPBACK");
@@ -153,6 +216,32 @@ export function createLocalServer({
   let runtimeOpenAttempted = false;
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    const candidateReviewMatch = /^\/api\/omega\/candidate-review\/([^/]+)$/.exec(url.pathname);
+    if (candidateReviewMatch) {
+      if (request.method !== "GET") {
+        return send(response, 405, { status: "DENY", reason: "METHOD_NOT_ALLOWED" }, undefined, { Allow: "GET" });
+      }
+      if (!candidateReview || typeof authorizeCandidateReview !== "function") {
+        return send(response, 503, { status: "UNAVAILABLE", reason: "CANDIDATE_REVIEW_NOT_CONFIGURED" });
+      }
+      let requestId;
+      try { requestId = decodeURIComponent(candidateReviewMatch[1]); }
+      catch { return send(response, 400, { status: "DENY", reason: "REQUEST_ID_INVALID" }); }
+      if (!isId(requestId)) return send(response, 400, { status: "DENY", reason: "REQUEST_ID_INVALID" });
+      const remoteAddress = request.socket.remoteAddress ?? "";
+      if (!isLoopbackRemote(remoteAddress)) return send(response, 403, { status: "DENY", reason: "LOOPBACK_REQUIRED" });
+      let authorized = false;
+      try {
+        authorized = await authorizeCandidateReview(Object.freeze({ requestId, method: "GET", remoteAddress })) === true;
+      } catch { /* Authorization failures are deliberately indistinguishable. */ }
+      if (!authorized) return send(response, 403, { status: "DENY", reason: "CANDIDATE_REVIEW_UNAUTHORIZED" });
+      try {
+        const packet = await candidateReview.review(requestId);
+        return send(response, 200, projectCandidateReview(packet, requestId));
+      } catch {
+        return send(response, 409, { status: "DENY", reason: "CANDIDATE_REVIEW_NOT_READY", ...NO_RUNTIME });
+      }
+    }
     const informationRoute = /^\/api\/jackbot\/(?:health|status|sources|events|changes|reports(?:\/[^/]+)?|analysis\/latest|findings|blockers|metrics|security\/findings)$/.test(url.pathname);
     if (informationRoute) {
       if (!jackbotInformationApi) return send(response, 503, { error: "JACKBOT_INFORMATION_API_NOT_CONFIGURED" });
@@ -307,6 +396,7 @@ export function createLocalServer({
     jackbotRuntime: activeJackbotRuntime,
     jackbotProviderHost,
     jackbotInformationApi,
+    candidateReview,
     async listen() {
       if (server.listening) return server.address();
       try {
