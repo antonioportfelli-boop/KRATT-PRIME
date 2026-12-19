@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { validateCanonicalSourceAuthority } from '../src/canonical-source-authority.mjs';
 
-const source = new URL('../../../../engineering/g0-05/canonical-source-authority.json', import.meta.url);
+const source = new URL('../../../engineering/g0-05/canonical-source-authority.json', import.meta.url);
 const read = async () => JSON.parse(await readFile(source, 'utf8'));
 
 test('owner-declared personal KRATT main is selected only for development-source scope', async () => {
