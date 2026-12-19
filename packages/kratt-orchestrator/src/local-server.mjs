@@ -91,6 +91,46 @@ function isLoopbackRemote(address) {
   return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
 }
 
+
+function isLoopbackHostname(hostname) {
+  return hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "localhost";
+}
+
+// A loopback socket alone does not stop DNS rebinding: a hostile hostname can
+// resolve to 127.0.0.1. Validate both the HTTP authority and any browser Origin.
+function isLoopbackAuthority(value) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 255) return false;
+  try {
+    const parsed = new URL(`http://${value}`);
+    return !parsed.username && !parsed.password && parsed.pathname === "/" &&
+      !parsed.search && !parsed.hash && isLoopbackHostname(parsed.hostname.toLowerCase());
+  } catch { return false; }
+}
+
+function isLoopbackOrigin(value) {
+  if (value === undefined) return true; // Native clients may authenticate with a bearer token.
+  if (typeof value !== "string" || value === "null" || value.length > 512) return false;
+  try {
+    const parsed = new URL(value);
+    return ["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password &&
+      parsed.pathname === "/" && !parsed.search && !parsed.hash &&
+      isLoopbackHostname(parsed.hostname.toLowerCase());
+  } catch { return false; }
+}
+
+function candidateReviewAuthHeaders(headers) {
+  return Object.freeze({
+    authorization: headers.authorization ?? null,
+    cookie: headers.cookie ?? null,
+    host: headers.host ?? null,
+    origin: headers.origin ?? null,
+    "sec-fetch-site": headers["sec-fetch-site"] ?? null,
+    "sec-fetch-mode": headers["sec-fetch-mode"] ?? null,
+    "sec-fetch-dest": headers["sec-fetch-dest"] ?? null,
+  });
+}
+
+
 async function readJson(request, limit = 8192) {
   const chunks = [];
   let size = 0;
@@ -214,6 +254,8 @@ export function createLocalServer({
   }
 
   let runtimeOpenAttempted = false;
+  let candidateReviewInFlight = 0;
+  const candidateReviewMaxInFlight = 4;
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     const candidateReviewMatch = /^\/api\/omega\/candidate-review\/([^/]+)$/.exec(url.pathname);
@@ -230,16 +272,41 @@ export function createLocalServer({
       if (!isId(requestId)) return send(response, 400, { status: "DENY", reason: "REQUEST_ID_INVALID" });
       const remoteAddress = request.socket.remoteAddress ?? "";
       if (!isLoopbackRemote(remoteAddress)) return send(response, 403, { status: "DENY", reason: "LOOPBACK_REQUIRED" });
+      if (!isLoopbackAuthority(request.headers.host)) {
+        return send(response, 403, { status: "DENY", reason: "LOOPBACK_HOST_REQUIRED" });
+      }
+      if (!isLoopbackOrigin(request.headers.origin)) {
+        return send(response, 403, { status: "DENY", reason: "ORIGIN_NOT_ALLOWED" });
+      }
+      const fetchSite = request.headers["sec-fetch-site"];
+      if (fetchSite !== undefined && !["same-origin", "same-site", "none"].includes(fetchSite)) {
+        return send(response, 403, { status: "DENY", reason: "CROSS_SITE_REQUEST_DENIED" });
+      }
+      if ((request.headers["content-length"] !== undefined && request.headers["content-length"] !== "0") ||
+          request.headers["transfer-encoding"] !== undefined) {
+        return send(response, 400, { status: "DENY", reason: "GET_BODY_NOT_ALLOWED" });
+      }
       let authorized = false;
       try {
-        authorized = await authorizeCandidateReview(Object.freeze({ requestId, method: "GET", remoteAddress })) === true;
+        authorized = await authorizeCandidateReview(Object.freeze({
+          requestId,
+          method: "GET",
+          remoteAddress,
+          headers: candidateReviewAuthHeaders(request.headers),
+        })) === true;
       } catch { /* Authorization failures are deliberately indistinguishable. */ }
       if (!authorized) return send(response, 403, { status: "DENY", reason: "CANDIDATE_REVIEW_UNAUTHORIZED" });
+      if (candidateReviewInFlight >= candidateReviewMaxInFlight) {
+        return send(response, 429, { status: "DENY", reason: "CANDIDATE_REVIEW_BUSY" }, undefined, { "Retry-After": "1" });
+      }
+      candidateReviewInFlight++;
       try {
         const packet = await candidateReview.review(requestId);
         return send(response, 200, projectCandidateReview(packet, requestId));
       } catch {
         return send(response, 409, { status: "DENY", reason: "CANDIDATE_REVIEW_NOT_READY", ...NO_RUNTIME });
+      } finally {
+        candidateReviewInFlight--;
       }
     }
     const informationRoute = /^\/api\/jackbot\/(?:health|status|sources|events|changes|reports(?:\/[^/]+)?|analysis\/latest|findings|blockers|metrics|security\/findings)$/.test(url.pathname);
