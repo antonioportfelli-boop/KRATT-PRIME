@@ -1,0 +1,60 @@
+{
+  "schema_version": "3xtrinity.canonical-source-authority.v1",
+  "program_id": "3XTRINITY-OMEGA-INFINITY-2026-12-19",
+  "scope": "KRATT_PRIME_DEVELOPMENT_SOURCE",
+  "decision": {
+    "status": "OWNER_DECLARED",
+    "canonical_repository": {
+      "provider": "GitHub",
+      "repository_id": 1440426380,
+      "full_name": "antonioportfelli-boop/KRATT-PRIME",
+      "default_branch": "main",
+      "role": "CANONICAL_DEVELOPMENT_SOURCE"
+    },
+    "selected_by": "ARHIDEKT",
+    "selection_basis": "EXPLICIT_OWNER_INSTRUCTION_IN_CHAT",
+    "decision_text": "Isiklik antonio kratt prime on main",
+    "decided_at": "2026-12-19",
+    "cryptographic_attestation": "NOT_PROVIDED",
+    "requires_future_reconfirmation_on_identity_or_scope_change": true
+  },
+  "baseline": {
+    "main_commit": "2572189fe9e2884f91f8c7d857948383f9af05a1",
+    "main_tree": "a3cdd555213b1914c651570ec7bb15b48b19c487",
+    "observed_after_merge_of_pr": 186
+  },
+  "separate_repositories": [
+    {
+      "provider": "GitHub",
+      "repository_id": 1440326022,
+      "full_name": "3XTRINITY-CORPORATION-AND-SOFTWARE/KRATT-PRIME",
+      "default_branch": "main",
+      "observed_main": "e0f1510e4aec2c2437404b7c88030a189fb5a340",
+      "classification": "SEPARATE_DIVERGENT_REPOSITORY",
+      "mutation_policy": "NO_AUTOMATIC_SYNC_OR_WRITE",
+      "note": "Retain its independent identity and history; not the canonical development main for this KRATT PRIME workstream."
+    }
+  ],
+  "historical_tree_comparison": {
+    "observed_at": "2026-12-19",
+    "shared_paths": 187,
+    "identical_blobs": 122,
+    "divergent_blobs_at_shared_paths": 65,
+    "personal_only_paths": 518,
+    "organization_only_paths": 155,
+    "interpretation": "Historical path/blob comparison only; not behavioral equivalence or a merge plan."
+  },
+  "authority_limits": {
+    "main_mutation_allowed": false,
+    "force_push_allowed": false,
+    "auto_merge_allowed": false,
+    "production_admission": "DENY",
+    "runtime_admission": "DENY",
+    "dispatch_allowed": false,
+    "deployment_allowed": false,
+    "live_finance_allowed": false,
+    "vercel": "EXCLUDED",
+    "v16_admission": "DENY",
+    "human_authority": "SUPREME"
+  }
+}
