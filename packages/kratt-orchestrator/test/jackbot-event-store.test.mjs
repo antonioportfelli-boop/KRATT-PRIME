@@ -351,17 +351,17 @@ test('W03 event store restores atomically and rejects inconsistent journal metad
   await store.put({ idempotencyKey: 'one', key: 'jackbot-event-v1', value: event });
   await store.put({ idempotencyKey: 'two', key: 'jackbot-event-v1', value: { ...event, classification: 'PRIVATE_METADATA' } });
   const events = createJackbotEventStore({ store });
-  await assert.rejects(events.open(), /JACKBOT_EVENT_STORE_COLLISION/);
+  await assert.rejects(events.open(), /JACKBOT_EVENT_STORE_ID_MISMATCH/);
   assert.equal(events.snapshot().status, 'CLOSED');
   assert.equal(events.snapshot().eventCount, 0);
-  await assert.rejects(events.list(), /JACKBOT_EVENT_STORE_COLLISION/);
+  await assert.rejects(events.list(), /JACKBOT_EVENT_STORE_ID_MISMATCH/);
 });
 
 test('W03 event store requires actual persisted record for backend duplicate acknowledgment', async () => {
   const store = memoryStore();
   store.put = async () => ({ ok: true, duplicate: true });
   const events = createJackbotEventStore({ store });
-  await assert.rejects(events.append(event), /JACKBOT_EVENT_DUPLICATE_UNCONFIRMED/);
+  await assert.rejects(events.append(event), /JACKBOT_EVENT_STORAGE_DUPLICATE_UNVERIFIED/);
   assert.equal(events.snapshot().status, 'CLOSED');
   assert.equal((await events.list()).total, 0);
 });
@@ -374,7 +374,7 @@ test('W03 event store recovers a committed record after uncertain write response
     throw new Error('response lost after commit');
   };
   const events = createJackbotEventStore({ store });
-  await assert.rejects(events.append(event), /response lost/);
+  await assert.rejects(events.append(event), /JACKBOT_EVENT_PERSIST_UNCERTAIN/);
   assert.equal(events.snapshot().status, 'CLOSED');
   assert.equal(events.snapshot().eventCount, 0);
   const replay = await events.append({ ...event, receivedAt: '2026-12-03T15:03:00Z' });
