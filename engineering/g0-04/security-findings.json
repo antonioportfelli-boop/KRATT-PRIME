@@ -1,0 +1,94 @@
+{
+  "independentReview": "BLOCKED",
+  "review": "Author review of the implementation",
+  "findings": [
+    {
+      "severity": "HIGH",
+      "file": "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs",
+      "function": "checkResults",
+      "affectedCommit": "f2a4068bed33b86e37ab7090ac11f778bf08389e",
+      "reproduction": "Replace a required test without changing count",
+      "impact": "Incorrect test acceptance",
+      "repair": "Match ordered identities and hash results",
+      "resolution": "REPAIRED_IN_PROFILE",
+      "regression": "G004-INV-03"
+    },
+    {
+      "severity": "HIGH",
+      "file": "packages/kratt-core/migrations/0022_candidate_admission.sql",
+      "function": "candidate_consumption_required",
+      "affectedCommit": "f2a4068bed33b86e37ab7090ac11f778bf08389e",
+      "reproduction": "Consume a bound admission nonce without receipt using direct SQL",
+      "impact": "Missing audit history",
+      "repair": "Apply 0023 deferred inverse constraint",
+      "resolution": "REPAIRED_IN_PROFILE",
+      "regression": "G004-INV-07"
+    },
+    {
+      "severity": "HIGH",
+      "file": "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+      "function": "commitAdmission",
+      "affectedCommit": "fff933ee8bd623be765c1594d316b410d6c6197d",
+      "reproduction": "Restore an older database with an outstanding grant",
+      "impact": "Possible replay on ungoverned resumption",
+      "repair": "Keep quarantine until independently retained complete frontier is proven",
+      "resolution": "OPEN_EXTERNAL",
+      "regression": "G004-INV-13"
+    },
+    {
+      "severity": "HIGH",
+      "file": "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+      "function": "approved",
+      "affectedCommit": "fff933ee8bd623be765c1594d316b410d6c6197d",
+      "reproduction": "An automated client with an operator key can sign the same bytes",
+      "impact": "Human intent cannot be inferred from possession",
+      "repair": "Enforce separate operator custody and authenticated consent ceremony",
+      "resolution": "OPEN_EXTERNAL",
+      "regression": "G004-INV-06"
+    },
+    {
+      "severity": "HIGH",
+      "file": "packages/kratt-orchestrator/src/omega/candidate-observation.mjs",
+      "function": "verifyContractTestAttestation",
+      "affectedCommit": "fff933ee8bd623be765c1594d316b410d6c6197d",
+      "reproduction": "Co-locate all observer keys under a single operator",
+      "impact": "Correlated witness failure",
+      "repair": "Independently enroll and audit execution boundaries",
+      "resolution": "OPEN_EXTERNAL",
+      "regression": "G004-INV-01/02"
+    },
+    {
+      "severity": "MEDIUM",
+      "file": "packages/kratt-orchestrator/src/omega/candidate-receipt.mjs",
+      "function": "verify",
+      "affectedCommit": "fff933ee8bd623be765c1594d316b410d6c6197d",
+      "reproduction": "Remove access to historical source and provider materials",
+      "impact": "Hashes cannot reproduce missing proof",
+      "repair": "Maintain externally authenticated evidence retention",
+      "resolution": "OPEN",
+      "regression": "G004-INV-10/11/15/16"
+    },
+    {
+      "severity": "LOW",
+      "file": "packages/kratt-core/src/postgres-omega-journal.mjs",
+      "function": "appendCandidateEvent",
+      "affectedCommit": "fff933ee8bd623be765c1594d316b410d6c6197d",
+      "reproduction": "Reach the 512 entry OMEGA bound",
+      "impact": "Further writes refused",
+      "repair": "Plan governed rollover before use",
+      "resolution": "OPEN",
+      "regression": "G004-INV-12"
+    },
+    {
+      "severity": "INFORMATIONAL",
+      "file": "packages/kratt-orchestrator/src/omega/candidate-receipt.mjs",
+      "function": "finalize",
+      "affectedCommit": "fff933ee8bd623be765c1594d316b410d6c6197d",
+      "reproduction": "Two concurrent finalizers",
+      "impact": "Duplicate signer calls possible",
+      "repair": "Require signer idempotency by receipt digest",
+      "resolution": "ONE_ROW_TESTED",
+      "regression": "G004-INV-10/11/15/16"
+    }
+  ]
+}

@@ -299,7 +299,7 @@ export async function acquireCrfRepositorySourceV2({
          repository.full_name!==owner+'/'+name ||
          repository.archived===true || repository.disabled===true)
         throw Error('CRF_SOURCE_GITHUB_REPOSITORY_IDENTITY');
-      if(githubSourcePin && repository.fork!==githubSourcePin.isFork)
+      if(githubSourcePin && (repository.fork!==githubSourcePin.isFork || repository.archived!==false || repository.disabled!==false))
         throw Error('CRF_SOURCE_GITHUB_FORK_MISMATCH');
       const commitData=await getProviderJson(fetchImpl,
         'https://api.github.com/repos/'+owner+'/'+name+'/commits/'+identity.commitSHA,token,'github',deadline);
@@ -310,7 +310,7 @@ export async function acquireCrfRepositorySourceV2({
         throw Error('CRF_SOURCE_GITHUB_TREE_MISMATCH');
       const tree=await getProviderJson(fetchImpl,
         'https://api.github.com/repos/'+owner+'/'+name+'/git/trees/'+treeSha+'?recursive=1',token,'github',deadline);
-      if(tree.sha!==treeSha || tree.truncated===true) throw Error('CRF_SOURCE_GITHUB_TREE_INCOMPLETE');
+      if(tree.sha!==treeSha || tree.truncated===true || (githubSourcePin && tree.truncated!==false)) throw Error('CRF_SOURCE_GITHUB_TREE_INCOMPLETE');
       entries=tree.tree;
     } else {
       const project=await getProviderJson(fetchImpl,

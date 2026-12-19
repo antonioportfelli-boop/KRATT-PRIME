@@ -1,0 +1,452 @@
+{
+  "legacyHistoricalOnly": {
+    "schema": "kratt-v15.3-acceptance-matrix/v1",
+    "observedAt": "2026-12-19",
+    "sourceCommit": "0b60bd07055d7cec4869784b2a698598c6444fb7",
+    "gates": [
+      {
+        "gate": "GATE-00",
+        "status": "PASS",
+        "evidence": "Repository ID, owner/account and main HEAD observed.",
+        "supplementalGates": [
+          1
+        ]
+      },
+      {
+        "gate": "GATE-01",
+        "status": "PASS",
+        "evidence": "PR #182 exact V15.2 HEAD and two-commit ancestry from exact base verified.",
+        "supplementalGates": [
+          3
+        ]
+      },
+      {
+        "gate": "GATE-02",
+        "status": "PARTIAL",
+        "evidence": "Existing source contracts, migrations and tests inspected through GitHub APIs; no local checkout.",
+        "supplementalGates": [
+          3
+        ]
+      },
+      {
+        "gate": "GATE-03",
+        "status": "PASS",
+        "evidence": "V15.2 source-material tests passed on exact PR HEAD in CI.",
+        "supplementalGates": [
+          6
+        ]
+      },
+      {
+        "gate": "GATE-04",
+        "status": "PARTIAL",
+        "evidence": "Provenance code/tests exist; independent reproduced build is unverified.",
+        "supplementalGates": [
+          4
+        ]
+      },
+      {
+        "gate": "GATE-05",
+        "status": "PARTIAL",
+        "evidence": "Source/build digest checks exist; not integrated into candidate admission.",
+        "supplementalGates": [
+          7,
+          11
+        ]
+      },
+      {
+        "gate": "GATE-06",
+        "status": "PARTIAL",
+        "evidence": "Provider verification code exists; live candidate admission evidence absent.",
+        "supplementalGates": [
+          6
+        ]
+      },
+      {
+        "gate": "GATE-07",
+        "status": "PARTIAL",
+        "evidence": "Workflow verification code exists; no V15.3 trusted workflow proof.",
+        "supplementalGates": [
+          7
+        ]
+      },
+      {
+        "gate": "GATE-08",
+        "status": "PARTIAL",
+        "evidence": "Generic request-bound approval exists; not fully candidate-bound.",
+        "supplementalGates": [
+          11
+        ]
+      },
+      {
+        "gate": "GATE-09",
+        "status": "BLOCKED",
+        "evidence": "Operational human approval authority not integrated.",
+        "supplementalGates": [
+          12
+        ]
+      },
+      {
+        "gate": "GATE-10",
+        "status": "PARTIAL",
+        "evidence": "Durable nonce exists in another domain.",
+        "supplementalGates": [
+          13
+        ]
+      },
+      {
+        "gate": "GATE-11",
+        "status": "PARTIAL",
+        "evidence": "Existing nonce concurrency CI passed; no candidate admission concurrency test.",
+        "supplementalGates": [
+          14
+        ]
+      },
+      {
+        "gate": "GATE-12",
+        "status": "BLOCKED",
+        "evidence": "Transactional candidate registry admission missing.",
+        "supplementalGates": [
+          15
+        ]
+      },
+      {
+        "gate": "GATE-13",
+        "status": "BLOCKED",
+        "evidence": "Candidate admission receipt integration missing.",
+        "supplementalGates": [
+          17
+        ]
+      },
+      {
+        "gate": "GATE-14",
+        "status": "PARTIAL",
+        "evidence": "CRF uncertain-commit path denies; candidate recovery missing.",
+        "supplementalGates": [
+          18
+        ]
+      },
+      {
+        "gate": "GATE-15",
+        "status": "PARTIAL",
+        "evidence": "Restart tests exist for other domains; candidate recovery missing.",
+        "supplementalGates": [
+          19
+        ]
+      },
+      {
+        "gate": "GATE-16",
+        "status": "PARTIAL",
+        "evidence": "Nonce/CRF uniqueness does not establish candidate admission uniqueness.",
+        "supplementalGates": [
+          16
+        ]
+      },
+      {
+        "gate": "GATE-17",
+        "status": "PARTIAL",
+        "evidence": "CRF/nonce tenant controls do not prove candidate admission isolation.",
+        "supplementalGates": [
+          23
+        ]
+      },
+      {
+        "gate": "GATE-18",
+        "status": "PARTIAL",
+        "evidence": "Domain revocation rechecks exist; candidate admission race unverified.",
+        "supplementalGates": [
+          20
+        ]
+      },
+      {
+        "gate": "GATE-19",
+        "status": "PARTIAL",
+        "evidence": "CRF policy/release checks exist; candidate policy race unverified.",
+        "supplementalGates": [
+          20
+        ]
+      },
+      {
+        "gate": "GATE-20",
+        "status": "PARTIAL",
+        "evidence": "Baseline adversarial tests passed; V15.3 matrix unimplemented.",
+        "supplementalGates": [
+          24
+        ]
+      },
+      {
+        "gate": "GATE-21",
+        "status": "PARTIAL",
+        "evidence": "Baseline PostgreSQL workflows passed; candidate admission path absent.",
+        "supplementalGates": [
+          23
+        ]
+      },
+      {
+        "gate": "GATE-22",
+        "status": "PASS",
+        "evidence": "Baseline project test/build CI steps succeeded on V15.2 HEAD.",
+        "supplementalGates": [
+          26,
+          27
+        ]
+      },
+      {
+        "gate": "GATE-23",
+        "status": "NOT_RUN",
+        "evidence": "No V15.3 candidate commit.",
+        "supplementalGates": [
+          28
+        ]
+      },
+      {
+        "gate": "GATE-24",
+        "status": "NOT_RUN",
+        "evidence": "No V15.3 evidence manifest.",
+        "supplementalGates": [
+          32
+        ]
+      },
+      {
+        "gate": "GATE-25",
+        "status": "PASS",
+        "evidence": "Existing candidate/source outputs retain production/runtime DENY.",
+        "supplementalGates": [
+          33,
+          34
+        ]
+      },
+      {
+        "gate": "GATE-26",
+        "status": "NOT_RUN",
+        "evidence": "No V15.3 Draft PR.",
+        "supplementalGates": [
+          28
+        ]
+      },
+      {
+        "gate": "GATE-27",
+        "status": "BLOCKED",
+        "evidence": "No V15.3 independent review package.",
+        "supplementalGates": [
+          29
+        ]
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "G0-04-01",
+      "requirement": "Repository ID",
+      "evidence": "baseline"
+    },
+    {
+      "id": "G0-04-02",
+      "requirement": "#185 and main",
+      "evidence": "baseline"
+    },
+    {
+      "id": "G0-04-03",
+      "requirement": "Preserved stack",
+      "evidence": "baseline"
+    },
+    {
+      "id": "G0-04-04",
+      "requirement": "Live builder",
+      "evidence": "01/02"
+    },
+    {
+      "id": "G0-04-05",
+      "requirement": "Live test witness",
+      "evidence": "01/02"
+    },
+    {
+      "id": "G0-04-06",
+      "requirement": "Live candidate source",
+      "evidence": "nfc"
+    },
+    {
+      "id": "G0-04-07",
+      "requirement": "Live OIDC and artifact",
+      "evidence": "01/02"
+    },
+    {
+      "id": "G0-04-08",
+      "requirement": "Independent test IDs",
+      "evidence": "03"
+    },
+    {
+      "id": "G0-04-09",
+      "requirement": "Export surface",
+      "evidence": "04"
+    },
+    {
+      "id": "G0-04-10",
+      "requirement": "Independent behavior",
+      "evidence": "04"
+    },
+    {
+      "id": "G0-04-11",
+      "requirement": "Trust tuple",
+      "evidence": "05"
+    },
+    {
+      "id": "G0-04-12",
+      "requirement": "Human approval",
+      "evidence": "06"
+    },
+    {
+      "id": "G0-04-13",
+      "requirement": "Durable issue",
+      "evidence": "06"
+    },
+    {
+      "id": "G0-04-14",
+      "requirement": "Single use",
+      "evidence": "07"
+    },
+    {
+      "id": "G0-04-15",
+      "requirement": "Atomic effects",
+      "evidence": "12"
+    },
+    {
+      "id": "G0-04-16",
+      "requirement": "Unique outbox",
+      "evidence": "12"
+    },
+    {
+      "id": "G0-04-17",
+      "requirement": "Independent receipt",
+      "evidence": "10/11/15/16"
+    },
+    {
+      "id": "G0-04-18",
+      "requirement": "Unknown COMMIT",
+      "evidence": "08"
+    },
+    {
+      "id": "G0-04-19",
+      "requirement": "Unique recovery",
+      "evidence": "09"
+    },
+    {
+      "id": "G0-04-20",
+      "requirement": "Trust races",
+      "evidence": "14"
+    },
+    {
+      "id": "G0-04-21",
+      "requirement": "Restore quarantine",
+      "evidence": "13"
+    },
+    {
+      "id": "G0-04-22",
+      "requirement": "External continuity",
+      "evidence": "13"
+    },
+    {
+      "id": "G0-04-23",
+      "requirement": "PostgreSQL",
+      "evidence": "final-admission"
+    },
+    {
+      "id": "G0-04-24",
+      "requirement": "Adversarial set",
+      "evidence": "final-admission"
+    },
+    {
+      "id": "G0-04-25",
+      "requirement": "Mutation set",
+      "evidence": "mutations"
+    },
+    {
+      "id": "G0-04-26",
+      "requirement": "Regression",
+      "evidence": "test"
+    },
+    {
+      "id": "G0-04-27",
+      "requirement": "Typecheck/build",
+      "evidence": "typecheck/build"
+    },
+    {
+      "id": "G0-04-28",
+      "requirement": "Final hosted CI",
+      "evidence": "provider"
+    },
+    {
+      "id": "G0-04-29",
+      "requirement": "Independent review",
+      "evidence": "security-findings"
+    },
+    {
+      "id": "G0-04-30",
+      "requirement": "Real admission",
+      "evidence": "blocker-ledger"
+    },
+    {
+      "id": "G0-04-31",
+      "requirement": "Historical and current trust",
+      "evidence": "10/11/15/16"
+    },
+    {
+      "id": "G0-04-32",
+      "requirement": "Independent bundle validation",
+      "evidence": "bundle"
+    },
+    {
+      "id": "G0-04-33",
+      "requirement": "No runtime",
+      "evidence": "16"
+    },
+    {
+      "id": "G0-04-34",
+      "requirement": "No production",
+      "evidence": "16"
+    },
+    {
+      "id": "G0-04-35",
+      "requirement": "No V16",
+      "evidence": "diff"
+    }
+  ],
+  "waves": {
+    "A": "eo",
+    "B": "cip",
+    "C": "o",
+    "D": "o",
+    "E": "e",
+    "F": "an",
+    "G": "ajm",
+    "H": "a",
+    "I": "r",
+    "J": "ab",
+    "K": "km",
+    "L": "tu",
+    "M": "tu",
+    "N": "tm",
+    "O": "r",
+    "P": "baseline.json",
+    "Q": "bench.log"
+  },
+  "sourceKey": {
+    "a": "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+    "e": "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs",
+    "v": "packages/kratt-orchestrator/src/omega/verified-candidate-admission.mjs",
+    "s": "packages/kratt-orchestrator/src/omega/source-attestation.mjs",
+    "g": "packages/kratt-orchestrator/src/omega/function-graph.mjs",
+    "c": "packages/kratt-orchestrator/src/omega/sovereign-crf-checkout.mjs",
+    "o": "packages/kratt-orchestrator/src/omega/candidate-observation.mjs",
+    "r": "packages/kratt-orchestrator/src/omega/candidate-receipt.mjs",
+    "k": "packages/kratt-orchestrator/src/omega/candidate-checkpoint.mjs",
+    "n": "packages/kratt-core/src/sovereign-nonce-ledger.mjs",
+    "i": "packages/kratt-core/src/sovereign-candidate-ci-evidence.mjs",
+    "p": "packages/kratt-core/src/sovereign-ci-provenance.mjs",
+    "j": "packages/kratt-core/src/postgres-omega-journal.mjs",
+    "b": "packages/kratt-core/migrations/0022_candidate_admission.sql",
+    "m": "packages/kratt-core/migrations/0023_candidate_omega.sql",
+    "t": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "u": "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+    "f": "packages/kratt-orchestrator/test/sovereign-nfc-checkout.test.mjs"
+  }
+}

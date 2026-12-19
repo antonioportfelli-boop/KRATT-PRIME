@@ -68,7 +68,7 @@ function fixture(t,{provider='github',modulePath='src',withBuild=false,withRootL
   const entries=remoteFiles.map(f=>({path:f.path,type:'blob',mode:f.mode??'100644',sha:blob(f.bytes),id:blob(f.bytes)}));
   if(provider==='github'){
    assert.equal(u.origin,'https://api.github.com');
-   if(u.pathname==='/repositories/'+repositoryId)return response({id:Number(repositoryId),full_name:'example/native',fork:false});
+   if(u.pathname==='/repositories/'+repositoryId)return response({id:Number(repositoryId),full_name:'example/native',fork:false,archived:false,disabled:false});
    if(u.pathname==='/repos/example/native/commits/'+commitSHA)return response({sha:commitSHA,commit:{tree:{sha:treeSHA}}});
    if(u.pathname==='/repos/example/native/git/trees/'+treeSHA)return response({sha:treeSHA,truncated:false,tree:entries});
    const file=remoteFiles.find(f=>u.pathname==='/repos/example/native/git/blobs/'+blob(f.bytes));
