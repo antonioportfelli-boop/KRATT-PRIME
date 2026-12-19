@@ -99,7 +99,7 @@ async function reader(p,host) {
   };
 }
 
-async function githubRun(p,api) {
+async function githubRun(p,api,sourceTree) {
   const repo = await api.json('');
   const path = '/actions/runs/'+p.executionRunId;
   const r = await api.json(path);
@@ -109,6 +109,10 @@ async function githubRun(p,api) {
     r.head_sha === p.commitSHA && sameId(r.workflow_id,p.workflowIdentity) && r.event === p.event &&
     r.path === p.workflowRef.slice(p.repositoryPath.length+1).split('@')[0] &&
     sameId(r.run_attempt,p.executionAttempt) && r.status === 'completed' && r.conclusion === 'success');
+  if (sourceTree !== undefined) {
+    const commit = await api.json('/commits/'+p.commitSHA);
+    requireMatch(commit.sha === p.commitSHA && commit.commit?.tree?.sha === sourceTree);
+  }
   const page = await api.json(path+'/attempts/'+p.executionAttempt+'/jobs?per_page=100');
   requireMatch(Array.isArray(page.jobs) && page.jobs.length === page.total_count && page.jobs.length <= 100);
   const jobs = page.jobs.filter(j=>sameId(j.id,p.jobId));
@@ -155,11 +159,12 @@ export async function verifyCiProvenance(input,host) {
     const {artifact,token} = input;
     const p = structuredClone(host.ciPin);
     const key = {...host.oidcKey};
-    requireMatch(validCiPin(p) && artifact instanceof Uint8Array && artifact.byteLength > 0 &&
+    const sourceTree = host.sourceTree;
+    requireMatch(validCiPin(p) && (sourceTree === undefined || p.provider === 'github' && isSha(sourceTree)) && artifact instanceof Uint8Array && artifact.byteLength > 0 &&
       artifact.byteLength <= limit && !(artifact.buffer instanceof SharedArrayBuffer));
     const local = {digest:hash(artifact),size:artifact.byteLength};
     const api = await reader(p,host);
-    const job = await (p.provider === 'github' ? githubRun : gitlabRun)(p,api);
+    const job = await (p.provider === 'github' ? githubRun : gitlabRun)(p,api,sourceTree);
     flags.apiObserved = true;
     const times = identity(token,p,key,Date.now());
     requireMatch(job.start <= times.issuedAt+999 && times.issuedAt <= job.end && job.start <= job.end && job.end <= Date.now()+1000);
@@ -167,7 +172,7 @@ export async function verifyCiProvenance(input,host) {
     await checkArtifact(p,api,local,job);
     requireMatch(Date.now() < times.expiresAt && host.oidcKey.revoked === false &&
       host.oidcKey.publicKey === key.publicKey && host.oidcKey.issuer === key.issuer && host.oidcKey.kid === key.kid);
-    return Object.freeze({...flags,status:'WORKFLOW_VERIFIED',artifactProvenanceVerified:true,
+    return Object.freeze({...flags,...(sourceTree === undefined ? {} : {sourceTree}),status:'WORKFLOW_VERIFIED',artifactProvenanceVerified:true,
       workflowExecutionVerified:true,issuer:key.issuer,expiresAt:times.expiresAt});
   } catch { return Object.freeze({...flags,status:'DENY'}); }
 }
