@@ -58,10 +58,15 @@ export function createPostgresNonceLedger({pool,tenant,trust,rootSourceSha} = {}
       else {
         const binding = digest(NONCE_KIND,b);
         if (action === 'issue') {
+          // The extended private schema requires a signed purpose. Older
+          // schemas still support unrelated operations, never new admissions.
+          const extended = b.operation === 'candidate.admit' || (await db.query(
+            "SELECT 1 FROM pg_attribute WHERE attrelid='sovereign_nonce'::regclass AND attname='purpose' AND NOT attisdropped"
+          )).rowCount === 1;
           const insert = await db.query(`INSERT INTO sovereign_nonce
-            (tenant,nonce_id,request_id,challenge,binding,issued_ms,expires_ms,state)
-            SELECT $1,$2,$3,$4,$5,$6,$7,'ISSUED' WHERE ${clock} >= $6::bigint AND ${clock} < $7::bigint
-            ON CONFLICT DO NOTHING`, [...id,b.requestId,b.challenge,binding,b.issuedAt,b.expiresAt]);
+            (tenant,nonce_id,request_id,challenge,binding,issued_ms,expires_ms,state${extended?',purpose':''})
+            SELECT $1,$2,$3,$4,$5,$6,$7,'ISSUED'${extended?',$8':''} WHERE ${clock} >= $6::bigint AND ${clock} < $7::bigint
+            ON CONFLICT DO NOTHING`, [...id,b.requestId,b.challenge,binding,b.issuedAt,b.expiresAt,...(extended?[b.operation]:[])]);
           outcome = insert.rowCount === 1 ? result('ISSUED') : denied('STALE_OR_DUPLICATE');
         } else if (row.binding !== binding) outcome = denied('BINDING_MISMATCH');
         else if (action === 'check') outcome = result(row.state);

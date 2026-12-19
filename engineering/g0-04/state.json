@@ -7,6 +7,38 @@
   "runtimeAuthorized": false,
   "releaseApproved": false,
   "increments": [
-    {"commit":"f2a4068bed33b86e37ab7090ac11f778bf08389e","changed":[],"tests":{"npm ci":0,"admission 11/11":0,"npm test 1242/1242":0},"node":"22.24.0","postgres":"17.12","blocker":"No enrolled registry or witness found","next":"Extend evidence and transaction verification."}
+    {
+      "commit": "f2a4068bed33b86e37ab7090ac11f778bf08389e",
+      "changed": [],
+      "tests": {
+        "npm ci": 0,
+        "admission 11/11": 0,
+        "npm test 1242/1242": 0
+      },
+      "node": "22.24.0",
+      "postgres": "17.12",
+      "blocker": "No enrolled registry or witness found",
+      "next": "Extend evidence and transaction verification."
+    },
+    {
+      "commit": "f0d392c64f053cf08fe33f4ab3b5cd636e0a3d66",
+      "changed": [
+        "packages/kratt-core/src/sovereign-candidate-ci-evidence.mjs",
+        "packages/kratt-core/src/sovereign-ci-provenance.mjs",
+        "packages/kratt-core/src/sovereign-crf-source-acquisition.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-observation.mjs",
+        "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+        "packages/kratt-orchestrator/test/integration/candidate-fixture.mjs",
+        "packages/kratt-orchestrator/test/sovereign-nfc-checkout.test.mjs"
+      ],
+      "tests": {
+        "wave-a": 0,
+        "nfc": 0
+      },
+      "blocker": "External observer, witnesses and operator are not enrolled here",
+      "next": "Fence consumption and journal the operation on one connection"
+    }
   ]
 }

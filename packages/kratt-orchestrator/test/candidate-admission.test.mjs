@@ -79,18 +79,26 @@ async function setup(t) {
       for (const role of roles) await admin.query('DROP ROLE '+role);
     } finally { await admin.end(); }
   });
-  for (const file of ['0010_crf_proof','0011_crf_verified_evidence','0012_crf_evidence_roles',
-    '0013_sovereign_nonce','0022_candidate_admission']) {
+  for (const file of ['0005_omega_postgres_journal','0010_crf_proof','0011_crf_verified_evidence','0012_crf_evidence_roles',
+    '0013_sovereign_nonce','0022_candidate_admission','0023_candidate_omega']) {
     await admin.query(await readFile(new URL('../../kratt-core/migrations/'+file+'.sql',import.meta.url),'utf8'));
   }
-  async function writer(tenant) {
+  async function writer(tenant,access='proof_writer') {
     const role = 'atc_'+randomBytes(8).toString('hex'), password = randomBytes(22).toString('hex');
     await admin.query("CREATE ROLE "+role+" LOGIN PASSWORD '"+password+"'");
     roles.push(role);
-    await admin.query("SELECT crf_bind_evidence_login($1::regrole,$2,'proof_writer')",[role,tenant]);
+    await admin.query("SELECT crf_bind_evidence_login($1::regrole,$2,$3)",[role,tenant,access]);
+    if (access==='verifier') {
+      await admin.query('GRANT SELECT ON candidate_ledger,candidate_epoch,candidate_admission_policy,candidate_admission,sovereign_nonce,omega_journal_entries,omega_journal_heads,candidate_omega_outbox,candidate_receipt_signature TO '+role);
+    } else {
     await admin.query('GRANT SELECT, INSERT, UPDATE(state,consumed_ms,execution_digest) ON sovereign_nonce TO '+role);
     await admin.query('GRANT SELECT, INSERT ON candidate_admission TO '+role);
     await admin.query('GRANT SELECT, UPDATE(lock_guard) ON candidate_admission_policy TO '+role);
+    await admin.query('GRANT SELECT ON candidate_ledger TO '+role);
+    await admin.query('GRANT SELECT, UPDATE(lock_guard) ON candidate_epoch TO '+role);
+    await admin.query('GRANT SELECT, UPDATE(sequence,hash) ON omega_journal_heads TO '+role);
+    await admin.query('GRANT SELECT,INSERT ON omega_journal_entries,candidate_omega_outbox,candidate_receipt_signature TO '+role);
+    }
     const url = new URL(db);
     url.username = role; url.password = password;
     const {Pool} = await import('pg');
@@ -102,6 +110,10 @@ async function setup(t) {
   await admin.query(`INSERT INTO candidate_admission_policy
     (tenant,revision,policy_digest,registry_revision,registry_digest,trust_revision)
     VALUES ($1,$2,$3,$4,$5,$6)`,[p.tenant,p.revision,digest(POLICY,p),p.registryRevision,p.registryDigest,p.trustRevision]);
+  await admin.query('INSERT INTO omega_journal_heads(journal_id) VALUES($1)',[p.assurance.ledgerId]);
+  await admin.query('INSERT INTO candidate_ledger VALUES($1,$2)',[p.tenant,p.assurance.ledgerId]);
+  await admin.query('INSERT INTO candidate_epoch(tenant,epoch,boot,checkpoint_digest) VALUES($1,1,pg_postmaster_start_time(),$2)',
+    [p.tenant,digest('synthetic-checkpoint',p.tenant)]);
   const {pool,url} = await writer(p.tenant);
   f.host.pool = pool;
   const api = createCandidateAdmission(f.host), ledger = createPostgresNonceLedger(f.host);
@@ -125,7 +137,7 @@ async function setup(t) {
     child.once('exit',code=>resolve({code,response}));
     child.send({mode,schema,data:f.data,candidate:f.candidate,...g});
   });
-  return {...f,admin,api,ledger,bind,status,count,admit,worker,writer,pool};
+  return {...f,admin,api,ledger,bind,status,count,admit,worker,writer,pool,schema,roles,pools};
 }
 
 pg('ATC scope, policy, trust, independent grant, revocation and terminal replay fences',async t=>{
@@ -174,7 +186,8 @@ pg('ATC concurrent independent processes admit once, isolate tenants and preserv
   assert.equal((await other.pool.query('SELECT * FROM candidate_admission')).rowCount,0);
   assert.equal((await other.pool.query('SELECT * FROM candidate_admission_policy')).rowCount,0);
   await assert.rejects(f.pool.query('UPDATE candidate_admission_policy SET revision=9'),{code:'42501'});
-  for (const q of ['DELETE FROM candidate_admission','TRUNCATE candidate_admission',
+  await assert.rejects(f.admin.query('TRUNCATE candidate_admission'),{code:'0A000'});
+  for (const q of ['DELETE FROM candidate_admission','TRUNCATE candidate_admission CASCADE',
     "UPDATE candidate_admission SET receipt='{}'"]) await assert.rejects(f.admin.query(q),{code:'42501'});
   assert.equal(await f.count(),1);
   console.log('ATC_POSTGRES_RACE contenders=4 admitted=1 records=1');
@@ -249,6 +262,7 @@ pg('ATC deferred COMMIT failure cannot leave a receipt or consume the nonce',asy
   const result = await f.admit(g);
   assert.equal(result.status,'DENY');
   assert.equal(result.reason,'COMMIT_UNCONFIRMED');
+  assert.equal(result.outcome,'ADMISSION_ABORTED');
   assert.equal(await f.status(g),'BOUND');
   assert.equal(await f.count(),0);
   await denied(f.api.recover(g.nonce,g.approval));
@@ -267,5 +281,109 @@ pg('ATC current registry floor rotates while admission waits and rejects the pre
     await denied(pending);
   } finally { blocker.release(true); }
   assert.equal(await f.count(),0);
+  assert.equal(await f.status(g),'BOUND');
+});
+
+pg('G004-INV-06 challenge display requires a bound nonce and an independent human key',async t=>{
+  const f=await setup(t), g=await f.bind();
+  const review=await f.api.review(f.candidate,g.nonce);
+  assert.equal(review.status,'HUMAN_APPROVAL_PENDING');
+  assert.equal(review.nonceDigest,g.approval.body.nonceDigest);
+  assert.equal(review.tupleDigest,digest('candidate-trust-tuple-v1',review.tuple));
+  assert.equal(review.approval,undefined);
+  assert.equal(await f.count(),0);
+  await denied(f.admit({...g,approval:f.root(APPROVAL,g.approval.body)}));
+  await denied(f.admit({...g,approval:f.human(APPROVAL,{...g.approval.body,tenant:'other'})}));
+  await denied(f.admit({...g,approval:f.human(APPROVAL,{...g.approval.body,decision:'DISPATCH'})}));
+  assert.equal(await f.status(g),'BOUND');
+});
+
+pg('G004-INV-07 database rejects orphan consumption and preserves other operations',async t=>{
+  const f=await setup(t),g=await f.bind();
+  const hash=digest('test',1);
+  await assert.rejects(f.pool.query("UPDATE sovereign_nonce SET state='CONSUMED',consumed_ms=issued_ms,execution_digest=$1 WHERE nonce_id=$2",
+    [hash,g.nonce.body.nonceId]),{code:'23514'});
+  assert.equal(await f.status(g),'BOUND');
+  await assert.rejects(f.admin.query("UPDATE sovereign_nonce SET purpose='other'"),{code:'42501'});
+  const h=await f.bind({operation:'sandbox.verify'});
+  assert.equal((await f.ledger.consume(h.nonce,hash)).status,'CONSUMED');
+  assert.equal(await f.count(),0);
+});
+
+pg('G004-INV-08 unknown COMMIT and failed readback stay uncertain until authoritative recovery',async t=>{
+  const f=await setup(t), g=await f.bind();
+  let commits=0;
+  f.host.pool={query:async()=>{throw Error('NO_PRIMARY');},connect:async()=>{
+    const db=await f.pool.connect();
+    return {release:d=>db.release(d),async query(sql,...args){
+      const result=await db.query(sql,...args);
+      if(sql==='COMMIT'){ commits++; throw Error('FAULT_AFTER_COMMIT'); }
+      return result;
+    }};
+  }};
+  assert.equal((await f.admit(g)).outcome,'RECOVERY_REQUIRED');
+  assert.equal(commits,1);
+  f.host.pool=f.pool;
+  assert.equal((await f.api.recover(g.nonce,g.approval)).outcome,'RECOVERED_HISTORY');
+  assert.equal(await f.count(),1);
+});
+
+pg('G004-INV-09 same fingerprint retrieves history after expiry and conflicting operation is denied',async t=>{
+  const f=await setup(t),g=await f.bind({expiresAt:Date.now()+1600});
+  const submit=(c,n=g.nonce,a=g.approval)=>f.api.submit(c,n,a);
+  assert.equal((await submit(f.candidate)).outcome,'ADMISSION_COMMITTED');
+  await f.admin.query('SELECT pg_sleep(1.7)');
+  assert.equal((await submit(f.candidate)).outcome,'RECOVERED_HISTORY');
+  assert.equal((await submit({...f.candidate,estimateJson:'{}'})).reason,'IDEMPOTENCY_CONFLICT');
+  const other=f.grant((await f.api.verify(f.candidate)).binding,{nonceId:g.nonce.body.nonceId});
+  assert.equal((await submit(f.candidate,other.nonce,other.approval)).reason,'NONCE_ALREADY_CONSUMED');
+  assert.equal(await f.count(),1);
+});
+
+pg('G004-INV-12 transaction cuts roll back nonce, head, event, receipt and outbox together',async t=>{
+  const f=await setup(t),g=await f.bind();
+  for (const cut of ['INSERT INTO omega_journal_entries','UPDATE omega_journal_heads','UPDATE sovereign_nonce','INSERT INTO candidate_admission','COMMIT']) {
+    let hit=false;
+    f.host.pool={connect:async()=>{
+      const c=await f.pool.connect();
+      return {release:d=>c.release(d),async query(sql,...args){
+        if(sql==='COMMIT'){hit=true;throw Error('INJECT_BEFORE_COMMIT');}
+        const result=await c.query(sql,...args);
+        if (sql.trim().startsWith(cut)) {hit=true; throw Error('INJECT_AFTER_WRITE');}
+        return result;
+      }};
+    }};
+    const r=await f.admit(g);
+    assert.ok(hit,cut);
+    assert.equal(r.outcome,cut==='COMMIT'?'RECOVERY_REQUIRED':'ADMISSION_ABORTED',cut);
+    assert.equal(await f.status(g),'BOUND');
+    for (const table of ['candidate_admission','candidate_omega_outbox','omega_journal_entries','candidate_receipt_signature'])
+      assert.equal((await f.pool.query('SELECT * FROM '+table)).rowCount,0);
+    assert.equal((await f.pool.query('SELECT sequence FROM omega_journal_heads')).rows[0].sequence,0);
+  }
+});
+
+pg('G004-INV-13 quarantined boot and missing epoch cannot admit',async t=>{
+  const f=await setup(t),g=await f.bind();
+  await f.admin.query("UPDATE candidate_epoch SET boot=boot-interval '1 second'");
+  await denied(f.admit(g));
+  await f.admin.query('DELETE FROM candidate_epoch');
+  await denied(f.admit(g));
+  assert.equal(await f.status(g),'BOUND');
+  await assert.rejects(f.pool.query('UPDATE candidate_epoch SET boot=pg_postmaster_start_time()'),{code:'42501'});
+});
+
+pg('G004-INV-14 trust rotation ordered before a waiting admission defeats stale caches',async t=>{
+  const f=await setup(t),g=await f.bind();
+  const c=await f.admin.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('UPDATE candidate_admission_policy SET revision=revision+1,trust_revision=trust_revision+1,policy_digest=$1',
+      [digest('rotation','v2')]);
+    const request=f.admit(g);
+    await c.query('SELECT pg_sleep(0.25)');
+    await c.query('COMMIT');
+    await denied(request);
+  } finally { c.release(true); }
   assert.equal(await f.status(g),'BOUND');
 });

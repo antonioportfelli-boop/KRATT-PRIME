@@ -127,16 +127,7 @@ export function createPostgresOmegaJournal({pool,journalId,lease=null,beforeAppe
             await connection.query("ROLLBACK"); begun=false;
             return Object.freeze({ok:true,duplicate:true,sequence:null});
           }
-          if (locked.sequence>=LIMIT) stop("OMEGA_PG_JOURNAL_CAPACITY");
-          const sequence=locked.sequence+1;
-          const hash=fingerprint(journalId,sequence,id,key,copied,locked.hash);
-          await connection.query(
-            "INSERT INTO omega_journal_entries(journal_id,sequence,entry_id,kind,value,previous_hash,hash) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)",
-            [journalId,sequence,id,key,JSON.stringify(copied),locked.hash,hash]);
-          const moved=await connection.query(
-            "UPDATE omega_journal_heads SET sequence=$2,hash=$3 WHERE journal_id=$1 AND sequence=$4 AND hash=$5",
-            [journalId,sequence,hash,locked.sequence,locked.hash]);
-          if (moved.rowCount!==1) stop("OMEGA_PG_STALE_OWNER");
+          const {sequence,hash}=await appendLocked(connection,journalId,locked,id,key,copied);
           // A host-owned guard can only veto an append. No connection is
           // supplied by the request and a failed recheck rolls back both rows.
           if (beforeAppendCommit!==null) {
@@ -184,4 +175,31 @@ export function createPostgresOmegaJournalReader({pool,journalId}={}) {
     return next;
   }
   return Object.freeze({schema:"omega-journal-reader/v1",journalId,readAll});
+}
+
+async function appendLocked(connection,journalId,locked,id,key,copied) {
+  if (locked.sequence>=LIMIT) stop("OMEGA_PG_JOURNAL_CAPACITY");
+  const sequence=locked.sequence+1;
+  const hash=fingerprint(journalId,sequence,id,key,copied,locked.hash);
+  await connection.query(
+    "INSERT INTO omega_journal_entries(journal_id,sequence,entry_id,kind,value,previous_hash,hash) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7)",
+    [journalId,sequence,id,key,JSON.stringify(copied),locked.hash,hash]);
+  const moved=await connection.query(
+    "UPDATE omega_journal_heads SET sequence=$2,hash=$3 WHERE journal_id=$1 AND sequence=$4 AND hash=$5",
+    [journalId,sequence,hash,locked.sequence,locked.hash]);
+  if (moved.rowCount!==1) stop("OMEGA_PG_STALE_OWNER");
+  return {sequence,hash};
+}
+
+// Only for the dedicated admission schema in 0023. The caller owns BEGIN,
+// all fences and COMMIT. An OMEGA runtime lease cannot be bypassed here.
+export async function appendCandidateEvent(db,journalId,id,value) {
+  if (!matches(JOURNAL,journalId) || !matches(ID,id) || value.operationId!==id ||
+      value.dispatchAllowed!==false || value.executionAuthority!=='NONE') stop('INVALID_ADMISSION_EVENT');
+  const locked=head((await db.query(
+    'SELECT sequence,hash FROM omega_journal_heads JOIN candidate_ledger USING(journal_id) WHERE journal_id=$1 AND tenant=$2 FOR UPDATE OF omega_journal_heads',
+    [journalId,value.tenant])).rows[0]);
+  const snapshot=verifyRows(journalId,(await db.query(SELECT,[journalId])).rows);
+  if (!same(locked,snapshot.head)) stop('OMEGA_PG_STALE_OWNER');
+  return appendLocked(db,journalId,locked,id,'candidate-admitted-v1',normalizePayload(value));
 }
