@@ -1,3 +1,4 @@
+import { syntheticWorkers } from './candidate-workers.mjs';
 import { CHECKPOINT } from '../../src/omega/candidate-checkpoint.mjs';
 // Ephemeral CIA and OIDC keys, real local Git objects, controlled GitHub HTTP
 // responses. No candidate code runs. Only public material crosses worker IPC.
@@ -38,7 +39,7 @@ export function hostFor(data,pool) {
     readSource:()=>({...crf,fetchImpl,credentialProvider})};
 }
 
-export async function makeFixture(t,verificationRequirements=['source']) {
+export async function makeFixture(t,verificationRequirements=['source'],runWorkers=false) {
   const f = await fixture();
   const {tenant,rootSourceSha} = f.host, componentId = 'kratt-prime';
   const {releaseManifest:manifest,approval,identities} = f.request.engineering;
@@ -101,7 +102,7 @@ export async function makeFixture(t,verificationRequirements=['source']) {
     lockDigest:hash(files['package-lock.json']),sourceTree:tree,ciPin,recipeDigest:hash('fixture build'),
     suites:[{id:'integration',count:3}]};
   const requiredTestIdentifiers = ['source-lock','export-value','no-dispatch'];
-  const observation = {suite:Buffer.from('fixture suite'),harness:Buffer.from('fixture harness'),
+  let observation = {suite:Buffer.from('fixture suite'),harness:Buffer.from('fixture harness'),
     testCommand:Buffer.from('node --test'),environment:Buffer.from('fixture linux'),
     resolvedDependencies:Buffer.from('[]'),toolchain:Buffer.from(process.version),
     buildLog:Buffer.from('fixture build log'),testLog:Buffer.from('fixture test log'),recipe:Buffer.from('fixture build'),
@@ -109,6 +110,10 @@ export async function makeFixture(t,verificationRequirements=['source']) {
     buildExit:0,testExit:0,buildIsolation:'isolated',testIsolation:'isolated',testArtifact:archive,
     result:Buffer.from(JSON.stringify({artifactDigest:ciPin.artifactDigest,
       cases:requiredTestIdentifiers.map(id=>({id,outcome:'PASS'}))}))};
+  if (runWorkers) {
+    observation=syntheticWorkers(checkout,archive,observation);
+    p.recipeDigest=measure(observation.recipe);
+  }
   p.assurance = {suiteDigest:measure(observation.suite),trustedHarnessDigest:measure(observation.harness),
     testCommandDigest:measure(observation.testCommand),environmentDigest:measure(observation.environment),
     resolvedDependenciesDigest:measure(observation.resolvedDependencies),toolchainDigest:measure(observation.toolchain),

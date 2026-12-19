@@ -4,7 +4,7 @@ import { fork } from 'node:child_process';
 import { readFile, appendFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { createPostgresNonceLedger } from '../../kratt-core/src/sovereign-nonce-ledger.mjs';
-import { digest } from '../../kratt-core/src/sovereign-cia-trust.mjs';
+import { digest, createTrustStore } from '../../kratt-core/src/sovereign-cia-trust.mjs';
 import { makeFixture } from './integration/candidate-fixture.mjs';
 import { createCandidateAdmission, APPROVAL } from '../src/omega/candidate-admission.mjs';
 import { POLICY, NO_RUNTIME, TESTS } from '../src/omega/candidate-evidence.mjs';
@@ -65,9 +65,9 @@ test('rechecks authority after asynchronous evidence retrieval',async t=>{
   await denied(createCandidateAdmission(f.host).verify(f.candidate));
 });
 
-async function setup(t) {
+async function setup(t,runWorkers=false) {
   const {poolFor} = await import('./integration/inference-fixture.mjs');
-  const f = await makeFixture(t);
+  const f = await makeFixture(t,undefined,runWorkers);
   const schema = 'test_'+randomBytes(16).toString('hex');
   const admin = poolFor(schema);
   const roles = [], pools = [];
@@ -399,7 +399,7 @@ async function receiptFixture(f) {
 }
 
 pg('G004-INV-10/11/15/16 committed signature, separate read-only process and revocation history',async t=>{
-  const f=await setup(t), g=await f.bind(), service=await receiptFixture(f);
+  const f=await setup(t,true), g=await f.bind(), service=await receiptFixture(f);
   const proof={...g,candidate:f.candidate};
   let calls=0;
   const unavailable=createCandidateReceiptService({...service.options,issue:()=>{ calls++; throw Error('offline'); }});
@@ -430,6 +430,16 @@ pg('G004-INV-10/11/15/16 committed signature, separate read-only process and rev
     child.send({schema:f.schema,data:f.data,hash,proof});
   });
   assert.deepEqual(independent,signed[0]);
+  const original=f.host.trust;
+  for(const keyId of ['human-fixture','genesis-witness','rastik-witness','root','receipt-fixture','toepaera-witness']) {
+    const snapshot=structuredClone(f.data.snapshot);
+    snapshot.keys.find(k=>k.keyId===keyId).revoked=true;
+    f.host.trust=createTrustStore(snapshot,{minimumRevision:4});
+    const revoked=await service.verify(hash,proof);
+    assert.equal(revoked.historicalAdmissionValidity,true,keyId);
+    assert.equal(revoked.currentTrustValidity,false,keyId);
+  }
+  f.host.trust=original;
   await f.admin.query('UPDATE candidate_admission_policy SET revision=revision+1,trust_revision=trust_revision+1,policy_digest=$1',
     [digest('rotate','revoked')]);
   const after=await service.verify(hash,proof);
@@ -502,4 +512,35 @@ for (const contenders of [2,8,32]) pg('G004-INV-11 competing submissions '+conte
   assert.equal(await f.count(),1);
   console.log('G004_RACE '+JSON.stringify({contenders,poolMax:f.pool.options.max,elapsedMs:performance.now()-started,
     cpuMicroseconds:process.cpuUsage(cpu),peakRssKiB:process.resourceUsage().maxRSS,timesMs:times}));
+});
+
+pg('G004 migration refuses outstanding legacy nonces and upgrades after explicit revocation',async t=>{
+  const {poolFor}=await import('./integration/inference-fixture.mjs');
+  const schema='test_'+randomBytes(16).toString('hex');
+  const pool=poolFor(schema);
+  const db=await pool.connect();
+  const apply=async file=>db.query(await readFile(new URL('../../kratt-core/migrations/'+file+'.sql',import.meta.url),'utf8'));
+  try {
+    await db.query('CREATE SCHEMA '+schema);
+    for(const file of ['0005_omega_postgres_journal','0010_crf_proof','0011_crf_verified_evidence',
+      '0012_crf_evidence_roles','0013_sovereign_nonce','0022_candidate_admission']) await apply(file);
+    await db.query("INSERT INTO sovereign_nonce(tenant,nonce_id,request_id,challenge,binding,issued_ms,expires_ms,state) VALUES ('legacy','n','r',repeat('a',64),$1,1,2,'ISSUED')",[digest('legacy',1)]);
+    await assert.rejects(apply('0023_candidate_omega'),/DRAIN_LEGACY_PENDING_GRANTS/);
+    await db.query('ROLLBACK');
+    await db.query("UPDATE sovereign_nonce SET state='REVOKED'");
+    await apply('0023_candidate_omega');
+    assert.equal((await db.query('SELECT state FROM sovereign_nonce')).rows[0].state,'REVOKED');
+    assert.equal((await db.query('SELECT * FROM candidate_epoch')).rowCount,0);
+  } finally {
+    db.release(true);
+    try { await pool.query('DROP SCHEMA '+schema+' CASCADE'); } finally { await pool.end(); }
+  }
+});
+
+test('G004 admission unavailable cannot be reported as a rollback',async t=>{
+  const f=await makeFixture(t);
+  f.host.pool={connect:async()=>{throw Error('offline');}};
+  const api=createCandidateAdmission(f.host);
+  const g=f.grant((await api.verify(f.candidate)).binding);
+  assert.equal((await api.submit(f.candidate,g.nonce,g.approval)).outcome,'ADMISSION_UNAVAILABLE');
 });

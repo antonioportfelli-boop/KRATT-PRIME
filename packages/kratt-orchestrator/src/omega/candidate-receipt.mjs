@@ -59,7 +59,8 @@ async function committed(reader,tenant,hash) {
 
 function checkHuman(row,proof,host) {
   const {nonce:n,approval:a}=proof, {r}=row, now=r.admittedAt;
-  must(host.tenant===r.tenant && verifyNonce(n,{...host,now}) &&
+  must(host.tenant===r.tenant && r.tuple.humanKeyId===a.body.keyId &&
+    r.tuple.nonceKeyId===n.body.keyId && r.tuple.receiptIssuerSource===r.issuerSourceSha && verifyNonce(n,{...host,now}) &&
     n.body.operation==='candidate.admit' && n.body.nonceId===r.nonceId && n.body.requestId===r.operationId &&
     n.body.evidenceDigest===r.evidenceDigest && n.body.manifestDigest===r.manifestDigest &&
     n.body.policyDigest===r.policyDigest && digest(NONCE_KIND,n.body)===r.nonceDigest &&
@@ -90,7 +91,12 @@ export function createCandidateReceiptService({reader,writer,archive,current,iss
       if (!row.statement) return {...refused,status:'COMMITTED_RECEIPT_PENDING'};
       const r=row.r;
       checkSignature(row.statement,r,hash,archive);
-      const live=await verifyCandidateTrustTuple({tuple:r.tuple,tupleDigest:r.tupleDigest},input.candidate,current);
+      let live=false;
+      try {
+        checkHuman(row,input,current);
+        checkSignature(row.statement,r,hash,{...current,issuerSourceSha:current.readPolicy().assurance.issuerSourceSha});
+        live=await verifyCandidateTrustTuple({tuple:r.tuple,tupleDigest:r.tupleDigest},input.candidate,current);
+      } catch { /* A revoked current signer cannot erase verified history. */ }
       const latest=await committed(reader,archive.tenant,hash);
       const currentTrustValidity=Boolean(live && latest.active && latest.epoch===r.epoch &&
         latest.checkpoint_digest===r.checkpointDigest && latest.policy_digest===r.policyDigest &&

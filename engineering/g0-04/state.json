@@ -69,6 +69,46 @@
       },
       "blocker": "No enrolled independent signer",
       "next": "Exercise interruption, backup recovery, trust rotation and contending requests"
+    },
+    {
+      "commit": "b54f63a153573b23d5b8f414b6818e1487bfdc65",
+      "changed": [
+        "engineering/g0-04/state.json",
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-checkpoint.mjs",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+        "packages/kratt-orchestrator/test/integration/candidate-fixture.mjs"
+      ],
+      "tests": {
+        "wave-k": 0
+      },
+      "blocker": "Boot guard cannot establish external continuity by itself",
+      "next": "Run cold snapshot restore, role and mutation checks"
+    },
+    {
+      "commit": "b54f63a153573b23d5b8f414b6818e1487bfdc65",
+      "changed": [
+        "engineering/g0-04/state.json",
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-checkpoint.mjs",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+        "packages/kratt-orchestrator/test/integration/candidate-fixture.mjs"
+      ],
+      "tests": {
+        "test": 0,
+        "ci": 0,
+        "nfc": 0,
+        "pg": 0,
+        "frame": 0,
+        "tw4": 0,
+        "typecheck": 0,
+        "build": 0,
+        "diff": 0,
+        "cold": 0,
+        "geb": 0
+      },
+      "blocker": "Live GOLIATH native peer and external continuity absent",
+      "next": "Exercise the fixed isolated ZIP and exact conformance fixture"
     }
   ]
 }

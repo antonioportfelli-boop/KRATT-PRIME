@@ -92,7 +92,8 @@ export async function inspectCandidate(input,host) {
   const key = {...h.oidcKey};
   need(key.revoked === false);
   const current = () => host.trust === h.trust && host.registry === h.registry && host.pool === h.pool &&
-    host.minimumRevision === h.minimumRevision &&
+    host.minimumRevision === h.minimumRevision && host.minimumEpoch === h.minimumEpoch &&
+    host.checkpointKeyId === h.checkpointKeyId && host.checkpointSourceSha === h.checkpointSourceSha &&
     host.tenant === p.tenant && host.rootSourceSha === p.rootSourceSha && host.oidcKey.revoked === false &&
     host.oidcKey.publicKey === key.publicKey && key.kid === host.oidcKey.kid && key.issuer === host.oidcKey.issuer &&
     digest(POLICY,host.readPolicy()) === policyDigest &&
@@ -100,10 +101,12 @@ export async function inspectCandidate(input,host) {
   let deadline = m.expiryTimestamp;
   const materials = new Map();
   let selected;
-  for (const {functionId,functionVersion,registryEntryDigest} of JSON.parse(graphJson).nodes) {
+  for (const {functionId,functionVersion,registryEntryDigest,inputPorts,outputPorts} of JSON.parse(graphJson).nodes) {
     if (materials.has(registryEntryDigest)) continue;
     const entry = describeFunctionSource(h.registry,functionId,functionVersion);
     need(!selected && entry.verificationRequirements.every(kind=>['source','build','test','export'].includes(kind)));
+    need(inputPorts.length===0 && outputPorts.length===1 && outputPorts[0].type==='int' &&
+      outputPorts[0].contractVersion===p.assurance.contract.version);
     selected = entry;
     const crf = h.readSource(functionId,functionVersion);
     need(crf.componentId === p.componentId && digest('crf-release',crf.manifest) === p.releaseDigest);
@@ -149,7 +152,8 @@ export async function inspectCandidate(input,host) {
     buildWitnessDigest:evidence.buildWitnessDigest,testWitnessDigest:evidence.testWitnessDigest,
     reportDigest,suiteDigest:p.assurance.suiteDigest,exportDigest,capabilityDigest:selected.contractDigest,
     policyDigest,trustRevision:p.trustRevision,policyRevision:p.revision,audience:p.assurance.audience,
-    ledgerId:p.assurance.ledgerId,createdAt:m.creationTimestamp,expiresAt:deadline});
+    ledgerId:p.assurance.ledgerId,receiptIssuerSource:p.assurance.issuerSourceSha,
+    humanKeyId:p.assurance.approvalKeyId,nonceKeyId:p.assurance.nonceKeyId,createdAt:m.creationTimestamp,expiresAt:deadline});
   const tupleDigest = digest(tuple.schema,tuple);
   const binding = Object.freeze({tenant:p.tenant,operation:OPERATION,manifestDigest,policyDigest,
     trustRevision:p.trustRevision,evidenceDigest:digest('candidate-evidence-v1',{...evidence,tupleDigest})});
@@ -157,7 +161,7 @@ export async function inspectCandidate(input,host) {
     policyRevision:p.revision,registryRevision:p.registryRevision,registryDigest:p.registryDigest,
     repositoryId:pin.repositoryId,sourceCommit:pin.commitSHA,sourceTree:p.sourceTree,artifactDigest:ci.artifactDigest,
     workflowIdentity:pin.workflowIdentity,workflowRevision:pin.workflowRevision,runId:ci.runId,
-    attempt:ci.attempt,jobId:ci.observedJobId,issuer:ci.issuer,dependencyDigest:p.lockDigest});
+    attempt:ci.attempt,jobId:ci.observedJobId,providerIssuer:ci.issuer,dependencyDigest:p.lockDigest});
   return {binding,receipt,current,deadline,host:h,assurance:p.assurance};
 }
 

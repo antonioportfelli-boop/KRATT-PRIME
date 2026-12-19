@@ -96,7 +96,8 @@ async function prior(pool,key,inputDigest) {
     if (r.fingerprint!==fingerprint(key) || r.inputDigest!==inputDigest)
       return deny('DENIED','IDEMPOTENCY_CONFLICT');
     return await readback(db,key);
-  } catch { return deny('RECOVERY_REQUIRED','PRIMARY_READ_UNCONFIRMED'); }
+  } catch { return db ? deny('RECOVERY_REQUIRED','PRIMARY_READ_UNCONFIRMED') :
+    deny('ADMISSION_UNAVAILABLE','CONNECTION_UNAVAILABLE'); }
   finally {
     if (db) { await db.query('ROLLBACK').catch(()=>{}); db.release(true); }
   }
