@@ -1,10 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { request as httpRequest } from "node:http";
 import { createLocalServer } from "../src/local-server.mjs";
 import { digest } from "../../kratt-core/src/sovereign-cia-trust.mjs";
 import { NONCE_KIND } from "../../kratt-core/src/sovereign-nonce-ledger.mjs";
 import { APPROVAL } from "../src/omega/candidate-admission.mjs";
 import { NO_RUNTIME } from "../src/omega/candidate-evidence.mjs";
+
+function rawGet(url, headers = {}) {
+  const target = new URL(url);
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({
+      hostname: target.hostname,
+      port: Number(target.port),
+      path: target.pathname + target.search,
+      method: "GET",
+      headers,
+    }, response => {
+      const chunks = [];
+      response.on("data", chunk => chunks.push(chunk));
+      response.on("end", () => resolve({
+        status: response.statusCode,
+        headers: response.headers,
+        body: Buffer.concat(chunks).toString("utf8"),
+      }));
+    });
+    request.on("error", reject);
+    request.end();
+  });
+}
 
 function candidateReviewPacket(requestId) {
   const now = Date.now();
@@ -299,14 +323,23 @@ test("candidate review endpoint exposes only an authorized, bound, no-runtime re
     host: "127.0.0.1",
     candidateReview: { async review(id) { calls.push(["review", id]); return packet; } },
     authorizeCandidateReview: async context => {
-      calls.push(["authorize", context.requestId, context.method]);
-      return context.requestId === requestId && context.method === "GET";
+      calls.push(["authorize", context.requestId, context.method, context.headers]);
+      return context.requestId === requestId && context.method === "GET" &&
+        context.headers.authorization === "Bearer local-operator" &&
+        context.headers.cookie === "kratt_operator=session-1";
     },
   });
   const address = await app.listen();
   const origin = `http://127.0.0.1:${address.port}`;
   try {
-    const response = await fetch(`${origin}/api/omega/candidate-review/${requestId}`);
+    const response = await fetch(`${origin}/api/omega/candidate-review/${requestId}`, {
+      headers: {
+        authorization: "Bearer local-operator",
+        cookie: "kratt_operator=session-1",
+        "sec-fetch-site": "same-origin",
+        "x-forwarded-for": "203.0.113.77",
+      },
+    });
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.status, "HUMAN_APPROVAL_PENDING");
@@ -315,13 +348,76 @@ test("candidate review endpoint exposes only an authorized, bound, no-runtime re
     assert.equal(body.nonceDigest, digest(NONCE_KIND, body.nonce));
     assert.equal(body.approval, undefined);
     assert.equal(Object.hasOwn(body, "candidate"), false);
-    assert.deepEqual(calls, [["authorize", requestId, "GET"], ["review", requestId]]);
+    assert.equal(calls[0][0], "authorize");
+    assert.equal(calls[0][1], requestId);
+    assert.equal(calls[0][2], "GET");
+    assert.equal(Object.isFrozen(calls[0][3]), true);
+    assert.equal(calls[0][3].authorization, "Bearer local-operator");
+    assert.equal(calls[0][3].cookie, "kratt_operator=session-1");
+    assert.equal(calls[0][3]["sec-fetch-site"], "same-origin");
+    assert.equal(Object.hasOwn(calls[0][3], "x-forwarded-for"), false);
+    assert.deepEqual(calls[1], ["review", requestId]);
 
     const post = await fetch(`${origin}/api/omega/candidate-review/${requestId}`, { method: "POST" });
     assert.equal(post.status, 405);
     assert.equal(post.headers.get("allow"), "GET");
     assert.equal(calls.length, 2);
   } finally { await app.close(); }
+});
+
+
+test("candidate review endpoint rejects DNS-rebinding hosts and cross-site browser origins before authorization", async () => {
+  let authorized = 0;
+  let reviewed = 0;
+  const app = createLocalServer({
+    port: 0,
+    host: "127.0.0.1",
+    candidateReview: { async review() { reviewed++; return candidateReviewPacket("request-security-1"); } },
+    authorizeCandidateReview: async () => { authorized++; return true; },
+  });
+  const address = await app.listen();
+  const url = `http://127.0.0.1:${address.port}/api/omega/candidate-review/request-security-1`;
+  try {
+    const rebinding = await rawGet(url, { host: "attacker.example" });
+    assert.equal(rebinding.status, 403);
+    assert.equal(JSON.parse(rebinding.body).reason, "LOOPBACK_HOST_REQUIRED");
+
+    const foreignOrigin = await fetch(url, { headers: { origin: "https://attacker.example" } });
+    assert.equal(foreignOrigin.status, 403);
+    assert.equal((await foreignOrigin.json()).reason, "ORIGIN_NOT_ALLOWED");
+
+    const crossSite = await fetch(url, { headers: { "sec-fetch-site": "cross-site" } });
+    assert.equal(crossSite.status, 403);
+    assert.equal((await crossSite.json()).reason, "CROSS_SITE_REQUEST_DENIED");
+    assert.equal(authorized, 0);
+    assert.equal(reviewed, 0);
+  } finally { await app.close(); }
+});
+
+test("candidate review endpoint bounds concurrent trusted review lookups", async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let calls = 0;
+  const app = createLocalServer({
+    port: 0,
+    host: "127.0.0.1",
+    candidateReview: { async review(requestId) { calls++; await gate; return candidateReviewPacket(requestId); } },
+    authorizeCandidateReview: async () => true,
+  });
+  const address = await app.listen();
+  const origin = `http://127.0.0.1:${address.port}/api/omega/candidate-review/`;
+  try {
+    const first = Array.from({ length: 4 }, (_, i) => fetch(`${origin}request-limit-${i}`));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(calls, 4);
+    const rejected = await fetch(`${origin}request-limit-5`);
+    assert.equal(rejected.status, 429);
+    assert.equal(rejected.headers.get("retry-after"), "1");
+    assert.equal(calls, 4);
+    release();
+    const responses = await Promise.all(first);
+    assert.ok(responses.every(response => response.status === 200));
+  } finally { release(); await app.close(); }
 });
 
 test("candidate review endpoint denies failed authorization, malformed IDs and overbroad packets", async () => {

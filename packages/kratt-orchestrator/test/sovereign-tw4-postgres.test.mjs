@@ -180,3 +180,68 @@ pg('TW4 runtime sandbox requires separate live approval, rejects replay and a se
   await status(secondLedger.inspect(key(second)),'BOUND');
   console.log('TW4_SANDBOX_AUTHORIZATION_CONFIRMED production=DENY');
 });
+
+
+async function readOnlyNoncePool(f) {
+  const { Pool } = await import('pg');
+  const role = 'tw4_nonce_reader_' + randomUUID().replaceAll('-', '');
+  const password = randomUUID() + randomUUID();
+  await f.pool.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+  try {
+    await f.pool.query("SELECT crf_bind_evidence_login($1::regrole,$2,'proof_writer')", [role, f.host.tenant]);
+    await f.pool.query('GRANT SELECT ON sovereign_nonce TO ' + role);
+    const url = new URL(db);
+    url.username = role;
+    url.password = password;
+    const pool = new Pool({ connectionString: url.href, options: '-c search_path=' + f.schema, max: 1 });
+    return { pool, async close() { await pool.end(); await f.pool.query('DROP ROLE IF EXISTS ' + role); } };
+  } catch (error) {
+    await f.pool.query('DROP ROLE IF EXISTS ' + role).catch(() => {});
+    throw error;
+  }
+}
+
+pg('TW4 candidate review uses a real primary PostgreSQL read-only role and does not mutate nonce state', async t => {
+  const f = await setup(t);
+  await bind(f);
+  const reader = await readOnlyNoncePool(f);
+  try {
+    const readerLedger = createPostgresNonceLedger({ ...f.host, pool: reader.pool });
+    assert.equal((await reader.pool.query('SELECT session_user')).rows[0].session_user.startsWith('tw4_nonce_reader_'), true);
+    const observed = await readerLedger.inspectBound(f.request.nonce);
+    assert.equal(observed.status, 'BOUND');
+    assert.equal(observed.admission, 'DENY');
+    const before = (await reader.pool.query(
+      'SELECT state,consumed_ms,execution_digest FROM sovereign_nonce WHERE tenant=$1 AND nonce_id=$2',
+      [f.host.tenant, f.request.nonce.body.nonceId])).rows[0];
+    assert.equal(before.state, 'BOUND');
+    assert.equal(before.consumed_ms, null);
+    assert.equal(before.execution_digest, null);
+    await assert.rejects(reader.pool.query(
+      "UPDATE sovereign_nonce SET state='REVOKED' WHERE tenant=$1 AND nonce_id=$2",
+      [f.host.tenant, f.request.nonce.body.nonceId]), { code: '42501' });
+    const after = (await reader.pool.query(
+      'SELECT state,consumed_ms,execution_digest FROM sovereign_nonce WHERE tenant=$1 AND nonce_id=$2',
+      [f.host.tenant, f.request.nonce.body.nonceId])).rows[0];
+    assert.deepEqual(after, before);
+  } finally { await reader.close(); }
+  console.log('TW4_NONCE_REVIEW_READ_ONLY_CONFIRMED role=proof_writer writes=denied state=BOUND');
+});
+
+pg('TW4 candidate review reports expiry from the database clock without persisting an EXPIRED transition', async t => {
+  const f = await setup(t);
+  const short = await fixture('kratt-prime', { ttl: 1800, requestId: 'review-expiry-request', nonceId: 'review-expiry-nonce' });
+  short.host.pool = f.pool;
+  await bind(short);
+  const reader = await readOnlyNoncePool(f);
+  try {
+    await new Promise(resolve => setTimeout(resolve, 1900));
+    const observed = await createPostgresNonceLedger({ ...short.host, pool: reader.pool }).inspectBound(short.request.nonce);
+    assert.equal(observed.status, 'EXPIRED');
+    assert.equal(observed.admission, 'DENY');
+    assert.equal((await reader.pool.query(
+      'SELECT state FROM sovereign_nonce WHERE tenant=$1 AND nonce_id=$2',
+      [short.host.tenant, short.request.nonce.body.nonceId])).rows[0].state, 'BOUND');
+  } finally { await reader.close(); }
+  console.log('TW4_NONCE_REVIEW_EXPIRY_OBSERVED_WITHOUT_WRITE_CONFIRMED');
+});
