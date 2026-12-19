@@ -1,0 +1,621 @@
+{
+  "provider": {
+    "id": "1440426380",
+    "name": "KRATT-PRIME",
+    "owner": {
+      "login": "antonioportfelli-boop",
+      "id": 301587961,
+      "type": "User",
+      "avatar_url": "https://avatars.githubusercontent.com/u/301587961?v=4",
+      "url": "https://api.github.com/users/antonioportfelli-boop"
+    },
+    "repository_full_name": "antonioportfelli-boop/KRATT-PRIME",
+    "permissions": {
+      "admin": true,
+      "maintain": true,
+      "pull": true,
+      "push": true,
+      "triage": true
+    },
+    "allow_auto_merge": false,
+    "allow_merge_commit": true,
+    "allow_rebase_merge": true,
+    "allow_squash_merge": true,
+    "allow_update_branch": false,
+    "clone_url": "https://github.com/antonioportfelli-boop/KRATT-PRIME.git",
+    "size": 5567,
+    "default_branch": "main",
+    "git_commits_url": "https://api.github.com/repos/antonioportfelli-boop/KRATT-PRIME/git/commits{/sha}",
+    "git_refs_url": "https://api.github.com/repos/antonioportfelli-boop/KRATT-PRIME/git/refs{/sha}",
+    "git_url": "git://github.com/antonioportfelli-boop/KRATT-PRIME.git",
+    "master_branch": null,
+    "visibility": "public",
+    "archived": false,
+    "is_code_search_indexed": null
+  },
+  "actor": {
+    "login": "antonioportfelli-boop",
+    "id": 301587961
+  },
+  "branchLookup": {
+    "branches": [],
+    "cursor": null
+  },
+  "originalG0": {
+    "sha": "adc34a04013d5e969f0b19535388a08d6f4dcce",
+    "status": "BLOCKED",
+    "provider": "GitHub API error 422: {\"message\":\"No commit found for SHA: adc34a04013d5e969f0b19535388a08d6f4dcce\",\"documentation_url\":\"https://docs.github.com/rest/commits/commits#get-a-commit\",\"status\":\"422\"}",
+    "workspaceObjectMatch": false
+  },
+  "bundle": {
+    "sha": "9c7afdb9fcc684bdb00475fef81e198ba6c11929",
+    "tree": "f3277eaff0a26fd127c985ae026c3d5a9f7f0746",
+    "parents": [
+      "6fb011f2084f531355e5e81bb81ff898d00bfe5d",
+      "3dc6e5f968e1a248c3970438d3f8f4eb4968d83b"
+    ]
+  },
+  "base": {
+    "sha": "f2a4068bed33b86e37ab7090ac11f778bf08389e",
+    "tree": "f3277eaff0a26fd127c985ae026c3d5a9f7f0746",
+    "parents": [
+      "6fb011f2084f531355e5e81bb81ff898d00bfe5d",
+      "3dc6e5f968e1a248c3970438d3f8f4eb4968d83b"
+    ]
+  },
+  "main": {
+    "sha": "6fb011f2084f531355e5e81bb81ff898d00bfe5d",
+    "tree": "d3450133a3f37f77cd19111dc7e4060fea608dc0",
+    "parents": [
+      "b692d169fda11871b6df5623ad69dc1367de2c01"
+    ]
+  },
+  "frame": [
+    "1408364881",
+    "a69a37756663084e822e9cba018233e25bebaffe",
+    "ccdd4cf9241909735c76f23ac37cbd9c625a1072"
+  ],
+  "goliath": [
+    86121543,
+    "goliath-os1/goliath-os",
+    "959e03afa46c2c144f7810d94df409998aa02fd1"
+  ],
+  "nativePins": [
+    "      checkout \"$work/frame9\" https://github.com/antonioportfelli-boop/FRAME.9.git 18eab40a83c72b8977ce896ce8d72a29226aeb50",
+    "      checkout \"$work/kratt\" https://github.com/antonioportfelli-boop/KRATT-PRIME.git 9d200fcefccc19406230c4ab23d7aacc8d37a4d1"
+  ],
+  "stack": [
+    {
+      "head": "work/v13/kratt/supreme-sovereign-engineering",
+      "head_sha": "ebf71f06dff0f3b19163e98698e83ca7eb8587da",
+      "base": "main",
+      "base_sha": "da1f1750c0694ee67fa912dd278529c84e4bccba",
+      "merged": false,
+      "state": "open",
+      "merge_commit_sha": "84b406209281a76c0f6b28fcd688135c7ceedc35",
+      "title": "V13: fence native intake and durable inbox admission",
+      "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/178",
+      "pr": 178,
+      "runs": [
+        {
+          "id": 50370368477,
+          "name": "Sovereign governed execution sandbox",
+          "conclusion": "success"
+        },
+        {
+          "id": 50370368456,
+          "name": "KRATT PRIME CI",
+          "conclusion": "success"
+        },
+        {
+          "id": 50370368518,
+          "name": "Governed inference durability",
+          "conclusion": "success"
+        },
+        {
+          "id": 50370368371,
+          "name": "CI",
+          "conclusion": "success"
+        },
+        {
+          "id": 50370368338,
+          "name": "KRATT hardening checks",
+          "conclusion": "success"
+        }
+      ],
+      "headObject": {
+        "sha": "ebf71f06dff0f3b19163e98698e83ca7eb8587da",
+        "tree": "936eae768dab5d73071f5c39135ac5d6c53ef89f",
+        "parents": [
+          "da1f1750c0694ee67fa912dd278529c84e4bccba"
+        ]
+      },
+      "baseObject": {
+        "sha": "da1f1750c0694ee67fa912dd278529c84e4bccba",
+        "tree": "90c42aa3bef2d246a65933dc4d9a118e9be044d4",
+        "parents": [
+          "422d13caca16b2b4ed1c50228cd03144900e21ea"
+        ]
+      },
+      "mergeBase": "da1f1750c0694ee67fa912dd278529c84e4bccba",
+      "semanticReview": "Native W03 route recheck, strict async verdict and DRC inbox fencing. Separate native path, no candidate.admit dependency. Do not import.",
+      "isAncestor": false,
+      "fileComparison": {
+        "packages/kratt-orchestrator/src/omega/sovereign-drc-inbox.mjs": "different",
+        "packages/kratt-orchestrator/src/omega/sovereign-drc-roles.mjs": "different",
+        "packages/kratt-orchestrator/src/omega/w03-intake.mjs": "different",
+        "packages/kratt-orchestrator/test/integration/sovereign-drc-postgres.test.mjs": "different",
+        "packages/kratt-orchestrator/test/w03-intake-verdict.test.mjs": "different"
+      }
+    },
+    {
+      "head": "work/v14/5-5idea-mathematical-kernel",
+      "head_sha": "913b92ec30f5778c53679a4e280f6862eb3bd8c9",
+      "base": "main",
+      "base_sha": "da1f1750c0694ee67fa912dd278529c84e4bccba",
+      "merged": false,
+      "state": "open",
+      "merge_commit_sha": "650e806349def488da6ba94212ff6a8c0391f3b6",
+      "title": "V14: add bounded offline 5_5IDEA estimation",
+      "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/179",
+      "pr": 179,
+      "runs": [
+        {
+          "id": 50371545662,
+          "name": "CI",
+          "conclusion": "success"
+        },
+        {
+          "id": 50371545162,
+          "name": "KRATT hardening checks",
+          "conclusion": "success"
+        },
+        {
+          "id": 50371545250,
+          "name": "KRATT PRIME CI",
+          "conclusion": "success"
+        },
+        {
+          "id": 50371545230,
+          "name": "Sovereign governed execution sandbox",
+          "conclusion": "success"
+        },
+        {
+          "id": 50371545146,
+          "name": "Governed inference durability",
+          "conclusion": "success"
+        }
+      ],
+      "headObject": {
+        "sha": "913b92ec30f5778c53679a4e280f6862eb3bd8c9",
+        "tree": "b65bd7058d276aff6b71104247c180b8c966f7b8",
+        "parents": [
+          "da1f1750c0694ee67fa912dd278529c84e4bccba"
+        ]
+      },
+      "baseObject": {
+        "sha": "da1f1750c0694ee67fa912dd278529c84e4bccba",
+        "tree": "90c42aa3bef2d246a65933dc4d9a118e9be044d4",
+        "parents": [
+          "422d13caca16b2b4ed1c50228cd03144900e21ea"
+        ]
+      },
+      "mergeBase": "da1f1750c0694ee67fa912dd278529c84e4bccba",
+      "semanticReview": "5_5IDEA offline estimator",
+      "isAncestor": true,
+      "fileComparison": {
+        "docs/FIVE-FIVE-IDEA.md": "different",
+        "packages/kratt-orchestrator/src/omega/five-five-idea.mjs": "different",
+        "packages/kratt-orchestrator/test/five-five-idea.test.mjs": "different"
+      }
+    },
+    {
+      "head": "work/v14/objective-relativity",
+      "head_sha": "03af5674e531fa65f66a7e91d25def3fe5328cf7",
+      "base": "work/v14/5-5idea-mathematical-kernel",
+      "base_sha": "913b92ec30f5778c53679a4e280f6862eb3bd8c9",
+      "merged": false,
+      "state": "open",
+      "merge_commit_sha": "013bf0fd344437f840da3c26b23ebbd1affb79e1",
+      "title": "V14: evaluate bounded objective counterfactuals",
+      "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/180",
+      "pr": 180,
+      "runs": [
+        {
+          "id": 50406297337,
+          "name": "Sovereign governed execution sandbox",
+          "conclusion": "success"
+        },
+        {
+          "id": 50406297366,
+          "name": "Governed inference durability",
+          "conclusion": "success"
+        }
+      ],
+      "headObject": {
+        "sha": "03af5674e531fa65f66a7e91d25def3fe5328cf7",
+        "tree": "ce5b24edcc2a9f2f4425c17948d64ef202108882",
+        "parents": [
+          "0a5de77f68a0558b6e30c18cd505d8fbc3d113f6"
+        ]
+      },
+      "baseObject": {
+        "sha": "913b92ec30f5778c53679a4e280f6862eb3bd8c9",
+        "tree": "b65bd7058d276aff6b71104247c180b8c966f7b8",
+        "parents": [
+          "da1f1750c0694ee67fa912dd278529c84e4bccba"
+        ]
+      },
+      "mergeBase": "913b92ec30f5778c53679a4e280f6862eb3bd8c9",
+      "semanticReview": "Objective changes, graph and estimation via merged #181. Its merge commit is absent, graph includes later source descriptor.",
+      "isAncestor": false,
+      "fileComparison": {
+        "docs/FIVE-FIVE-IDEA.md": "same",
+        "docs/architecture/sovereign-function-graph-v15.md": "same",
+        "packages/kratt-orchestrator/src/omega/five-five-idea.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/function-graph.mjs": "different",
+        "packages/kratt-orchestrator/src/omega/verified-candidate-admission.mjs": "same",
+        "packages/kratt-orchestrator/test/five-five-idea.test.mjs": "same",
+        "packages/kratt-orchestrator/test/function-graph.test.mjs": "same",
+        "packages/kratt-orchestrator/test/verified-candidate-admission.test.mjs": "same"
+      }
+    },
+    {
+      "head": "work/v15/verified-function-graph-admission",
+      "head_sha": "1ce8abeefbf82a44343875854d764a8387ec120f",
+      "base": "work/v14/objective-relativity",
+      "base_sha": "0a5de77f68a0558b6e30c18cd505d8fbc3d113f6",
+      "merged": true,
+      "state": "closed",
+      "merge_commit_sha": "03af5674e531fa65f66a7e91d25def3fe5328cf7",
+      "title": "V15 \u2014 Sovereign Verified Graph and Candidate Admission",
+      "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/181",
+      "pr": 181,
+      "runs": [
+        {
+          "id": 50392216202,
+          "name": "Governed inference durability",
+          "conclusion": "success"
+        },
+        {
+          "id": 50392216225,
+          "name": "Sovereign governed execution sandbox",
+          "conclusion": "success"
+        }
+      ],
+      "headObject": {
+        "sha": "1ce8abeefbf82a44343875854d764a8387ec120f",
+        "tree": "ce5b24edcc2a9f2f4425c17948d64ef202108882",
+        "parents": [
+          "0a5de77f68a0558b6e30c18cd505d8fbc3d113f6"
+        ]
+      },
+      "baseObject": {
+        "sha": "0a5de77f68a0558b6e30c18cd505d8fbc3d113f6",
+        "tree": "0c93e7b5082d1db5e8e51b9e016a3814ea44df70",
+        "parents": [
+          "913b92ec30f5778c53679a4e280f6862eb3bd8c9"
+        ]
+      },
+      "mergeBase": "0a5de77f68a0558b6e30c18cd505d8fbc3d113f6",
+      "semanticReview": "Graph, registry and candidate nomination",
+      "isAncestor": true,
+      "fileComparison": {
+        "docs/FIVE-FIVE-IDEA.md": "same",
+        "docs/architecture/sovereign-function-graph-v15.md": "same",
+        "packages/kratt-orchestrator/src/omega/five-five-idea.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/function-graph.mjs": "different",
+        "packages/kratt-orchestrator/src/omega/verified-candidate-admission.mjs": "same",
+        "packages/kratt-orchestrator/test/five-five-idea.test.mjs": "same",
+        "packages/kratt-orchestrator/test/function-graph.test.mjs": "same",
+        "packages/kratt-orchestrator/test/verified-candidate-admission.test.mjs": "same"
+      }
+    },
+    {
+      "head": "work/v15.2/source-attestation-admission",
+      "head_sha": "0b60bd07055d7cec4869784b2a698598c6444fb7",
+      "base": "work/v15/verified-function-graph-admission",
+      "base_sha": "1ce8abeefbf82a44343875854d764a8387ec120f",
+      "merged": false,
+      "state": "open",
+      "merge_commit_sha": "e2e28c94962a28b8a800ee049b31814369714b98",
+      "title": "V15.2 \u2014 Source attestation foundation",
+      "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/182",
+      "pr": 182,
+      "runs": [
+        {
+          "id": 50406973270,
+          "name": "Sovereign governed execution sandbox",
+          "conclusion": "success"
+        },
+        {
+          "id": 50406973304,
+          "name": "Governed inference durability",
+          "conclusion": "success"
+        }
+      ],
+      "headObject": {
+        "sha": "0b60bd07055d7cec4869784b2a698598c6444fb7",
+        "tree": "cc7f99320f5d2e7bea705c42007cf337071285ff",
+        "parents": [
+          "fa4363827fe4114df9d7b63c56e24c03da16e599"
+        ]
+      },
+      "baseObject": {
+        "sha": "1ce8abeefbf82a44343875854d764a8387ec120f",
+        "tree": "ce5b24edcc2a9f2f4425c17948d64ef202108882",
+        "parents": [
+          "0a5de77f68a0558b6e30c18cd505d8fbc3d113f6"
+        ]
+      },
+      "mergeBase": "1ce8abeefbf82a44343875854d764a8387ec120f",
+      "semanticReview": "CRF material and NFC inventory",
+      "isAncestor": true,
+      "fileComparison": {
+        ".github/workflows/sovereign-geb.yml": "different",
+        "docs/security/sovereign-source-attestation-v152.md": "same",
+        "packages/kratt-core/src/sovereign-crf-source-acquisition.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/function-graph.mjs": "different",
+        "packages/kratt-orchestrator/src/omega/source-attestation.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/sovereign-crf-checkout.mjs": "same",
+        "packages/kratt-orchestrator/test/sovereign-nfc-checkout.test.mjs": "same"
+      }
+    },
+    {
+      "head": "work/v15.3",
+      "head_sha": "6f963a2bc11b89b0fcfa28164d428756392d1a10",
+      "base": "work/v15.2/source-attestation-admission",
+      "base_sha": "0b60bd07055d7cec4869784b2a698598c6444fb7",
+      "merged": false,
+      "state": "open",
+      "merge_commit_sha": "799f8a53807eb55596e90dc7b0f57990e9f13a25",
+      "title": "V15.3 \u2014 OMEGA HARDENED: Independent CI Evidence Foundation",
+      "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/183",
+      "pr": 183,
+      "runs": [
+        {
+          "id": 50415667434,
+          "name": "Sovereign governed execution sandbox",
+          "conclusion": "success"
+        },
+        {
+          "id": 50415667460,
+          "name": "Governed inference durability",
+          "conclusion": "success"
+        }
+      ],
+      "headObject": {
+        "sha": "6f963a2bc11b89b0fcfa28164d428756392d1a10",
+        "tree": "fcb56247e32691e07c1c8cd8a627279467dbff90",
+        "parents": [
+          "0b60bd07055d7cec4869784b2a698598c6444fb7"
+        ]
+      },
+      "baseObject": {
+        "sha": "0b60bd07055d7cec4869784b2a698598c6444fb7",
+        "tree": "cc7f99320f5d2e7bea705c42007cf337071285ff",
+        "parents": [
+          "fa4363827fe4114df9d7b63c56e24c03da16e599"
+        ]
+      },
+      "mergeBase": "0b60bd07055d7cec4869784b2a698598c6444fb7",
+      "semanticReview": "Candidate CI archive evidence",
+      "isAncestor": true,
+      "fileComparison": {
+        "docs/security/sovereign-candidate-ci-v153.md": "same",
+        "packages/kratt-core/src/sovereign-candidate-ci-evidence.mjs": "same",
+        "packages/kratt-core/src/sovereign-ci-provenance.mjs": "same",
+        "packages/kratt-core/test/sovereign-candidate-ci-evidence.test.mjs": "same"
+      }
+    },
+    {
+      "head": "work/v15-3/transactional-candidate-admission",
+      "head_sha": "3dc6e5f968e1a248c3970438d3f8f4eb4968d83b",
+      "base": "work/v15.3",
+      "base_sha": "6f963a2bc11b89b0fcfa28164d428756392d1a10",
+      "merged": false,
+      "state": "open",
+      "merge_commit_sha": "f3c4d1bff863f027f3d117d7ad5ed7476713e582",
+      "title": "V15.3 \u2014 Bind candidate approval and journal admission atomically in PostgreSQL",
+      "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/184",
+      "pr": 184,
+      "runs": [
+        {
+          "id": 50417655056,
+          "name": "Governed inference durability",
+          "conclusion": "success"
+        },
+        {
+          "id": 50417655123,
+          "name": "Sovereign governed execution sandbox",
+          "conclusion": "success"
+        }
+      ],
+      "headObject": {
+        "sha": "3dc6e5f968e1a248c3970438d3f8f4eb4968d83b",
+        "tree": "e04900aa97dd2d05f93b855a764da769fe34146a",
+        "parents": [
+          "6f963a2bc11b89b0fcfa28164d428756392d1a10"
+        ]
+      },
+      "baseObject": {
+        "sha": "6f963a2bc11b89b0fcfa28164d428756392d1a10",
+        "tree": "fcb56247e32691e07c1c8cd8a627279467dbff90",
+        "parents": [
+          "0b60bd07055d7cec4869784b2a698598c6444fb7"
+        ]
+      },
+      "mergeBase": "6f963a2bc11b89b0fcfa28164d428756392d1a10",
+      "semanticReview": "Witnesses, approval, SQL admission and recovery",
+      "isAncestor": true,
+      "fileComparison": {
+        "docs/security/candidate-admission-v153.md": "same",
+        "packages/kratt-core/migrations/0022_candidate_admission.sql": "same",
+        "packages/kratt-core/src/sovereign-nonce-ledger.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/function-graph.mjs": "same",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs": "same",
+        "packages/kratt-orchestrator/test/integration/candidate-fixture.mjs": "same",
+        "packages/kratt-orchestrator/test/integration/candidate-worker.mjs": "same"
+      }
+    },
+    {
+      "head": "work/g0-verified-mainline-continuation",
+      "head_sha": "f2a4068bed33b86e37ab7090ac11f778bf08389e",
+      "base": "main",
+      "base_sha": "6fb011f2084f531355e5e81bb81ff898d00bfe5d",
+      "merged": false,
+      "state": "open",
+      "merge_commit_sha": "95ac8b881694c35bd74f224be581bc39cc53abb5",
+      "title": "W-G0-03 \u2014 Verified mainline successor for KRATT PRIME V15.3",
+      "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/185",
+      "pr": 185,
+      "runs": [
+        {
+          "id": 50494033195,
+          "name": "KRATT PRIME 5x Runtime v3 contract checks",
+          "conclusion": "success",
+          "jobs": [
+            {
+              "id": 155802757211,
+              "name": "5x Runtime Node 22 contracts",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 50494033126,
+          "name": "KRATT performance integration benchmark",
+          "conclusion": "success",
+          "jobs": [
+            {
+              "id": 155802757144,
+              "name": "authorized-dispatch-benchmark",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 50494033145,
+          "name": "KRATT PRIME CI",
+          "conclusion": "success",
+          "jobs": [
+            {
+              "id": 155802757409,
+              "name": "KRATT core contract tests",
+              "conclusion": "success"
+            },
+            {
+              "id": 155802757651,
+              "name": "Existing app typecheck and build",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 50494033128,
+          "name": "KRATT hardening checks",
+          "conclusion": "success",
+          "jobs": [
+            {
+              "id": 155802757092,
+              "name": "security-contracts",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 50494033172,
+          "name": "CI",
+          "conclusion": "success",
+          "jobs": [
+            {
+              "id": 155802757402,
+              "name": "typecheck + build (22.x)",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 50494033125,
+          "name": "Sovereign governed execution sandbox",
+          "conclusion": "success",
+          "jobs": [
+            {
+              "id": 155802756725,
+              "name": "sandbox",
+              "conclusion": "success"
+            }
+          ]
+        },
+        {
+          "id": 50494033137,
+          "name": "Governed inference durability",
+          "conclusion": "success",
+          "jobs": [
+            {
+              "id": 155802756844,
+              "name": "durability",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ],
+      "headObject": {
+        "sha": "f2a4068bed33b86e37ab7090ac11f778bf08389e",
+        "tree": "f3277eaff0a26fd127c985ae026c3d5a9f7f0746",
+        "parents": [
+          "6fb011f2084f531355e5e81bb81ff898d00bfe5d",
+          "3dc6e5f968e1a248c3970438d3f8f4eb4968d83b"
+        ]
+      },
+      "baseObject": {
+        "sha": "6fb011f2084f531355e5e81bb81ff898d00bfe5d",
+        "tree": "d3450133a3f37f77cd19111dc7e4060fea608dc0",
+        "parents": [
+          "b692d169fda11871b6df5623ad69dc1367de2c01"
+        ]
+      },
+      "mergeBase": "6fb011f2084f531355e5e81bb81ff898d00bfe5d",
+      "semanticReview": "Two-parent integration on main",
+      "isAncestor": true,
+      "fileComparison": {
+        ".github/workflows/sovereign-geb.yml": "same",
+        "docs/FIVE-FIVE-IDEA.md": "same",
+        "docs/architecture/sovereign-function-graph-v15.md": "same",
+        "docs/security/candidate-admission-v153.md": "same",
+        "docs/security/sovereign-candidate-ci-v153.md": "same",
+        "docs/security/sovereign-source-attestation-v152.md": "same",
+        "packages/kratt-core/migrations/0022_candidate_admission.sql": "same",
+        "packages/kratt-core/src/sovereign-candidate-ci-evidence.mjs": "same",
+        "packages/kratt-core/src/sovereign-ci-provenance.mjs": "same",
+        "packages/kratt-core/src/sovereign-crf-source-acquisition.mjs": "same",
+        "packages/kratt-core/src/sovereign-nonce-ledger.mjs": "same",
+        "packages/kratt-core/test/sovereign-candidate-ci-evidence.test.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/five-five-idea.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/function-graph.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/source-attestation.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/sovereign-crf-checkout.mjs": "same",
+        "packages/kratt-orchestrator/src/omega/verified-candidate-admission.mjs": "same",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs": "same",
+        "packages/kratt-orchestrator/test/five-five-idea.test.mjs": "same",
+        "packages/kratt-orchestrator/test/function-graph.test.mjs": "same",
+        "packages/kratt-orchestrator/test/integration/candidate-fixture.mjs": "same",
+        "packages/kratt-orchestrator/test/integration/candidate-worker.mjs": "same",
+        "packages/kratt-orchestrator/test/sovereign-nfc-checkout.test.mjs": "same",
+        "packages/kratt-orchestrator/test/verified-candidate-admission.test.mjs": "same"
+      }
+    }
+  ],
+  "mergeSimulation185": {
+    "sha": "95ac8b881694c35bd74f224be581bc39cc53abb5",
+    "tree": "f3277eaff0a26fd127c985ae026c3d5a9f7f0746",
+    "parents": [
+      "6fb011f2084f531355e5e81bb81ff898d00bfe5d",
+      "f2a4068bed33b86e37ab7090ac11f778bf08389e"
+    ]
+  }
+}

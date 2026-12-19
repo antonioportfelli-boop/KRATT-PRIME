@@ -1,0 +1,12 @@
+{
+  "version": "15.3",
+  "status": "PARTIAL",
+  "productionAdmission": "DENY",
+  "executionAuthority": "NONE",
+  "dispatchAllowed": false,
+  "runtimeAuthorized": false,
+  "releaseApproved": false,
+  "increments": [
+    {"commit":"f2a4068bed33b86e37ab7090ac11f778bf08389e","changed":[],"tests":{"npm ci":0,"admission 11/11":0,"npm test 1242/1242":0},"node":"22.24.0","postgres":"17.12","blocker":"No enrolled registry or witness found","next":"Extend evidence and transaction verification."}
+  ]
+}
