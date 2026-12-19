@@ -1,0 +1,22 @@
+{
+  "scope": "Source cut. Final IDs and checksums in the release-independent handoff.",
+  "local": "f2582796587232da7028cdec1cdbeeb708ff7fb9",
+  "provider": "fff933ee8bd623be765c1594d316b410d6c6197d",
+  "logs": {
+    "base-test": 0,
+    "base-pg": 0,
+    "wave-a": 0,
+    "wave-g": 0,
+    "wave-k": 0,
+    "receipt": 0,
+    "workers": 0,
+    "admission": 0,
+    "mutations-initial": 1,
+    "mutations": 0,
+    "final-admission": 0,
+    "cold": 0,
+    "bench": 0
+  },
+  "authority": "SYNTHETIC",
+  "crossRepo": "FRAME.9 DRC with KRATT internal orchestrator only"
+}

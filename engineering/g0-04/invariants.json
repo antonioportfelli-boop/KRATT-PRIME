@@ -1,0 +1,130 @@
+[
+  {
+    "id": "G004-INV-01",
+    "requirement": "Host trust only",
+    "test": "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+    "match": "G004-INV-01/02",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-02",
+    "requirement": "Separate job proof",
+    "test": "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+    "match": "G004-INV-01/02",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-03",
+    "requirement": "Exact case IDs",
+    "test": "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+    "match": "G004-INV-03",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-04",
+    "requirement": "Closed export",
+    "test": "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+    "match": "G004-INV-04",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-05",
+    "requirement": "Tuple binding",
+    "test": "packages/kratt-orchestrator/test/candidate-assurance.test.mjs",
+    "match": "G004-INV-05",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-06",
+    "requirement": "Operator key separation",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-06",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Key separation cannot prove human presence."
+  },
+  {
+    "id": "G004-INV-07",
+    "requirement": "Inverse constraint",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-07",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-08",
+    "requirement": "Uncertain commit",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-08",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-09",
+    "requirement": "History only",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-09",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-10",
+    "requirement": "Committed existence",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-10/11/15/16",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-11",
+    "requirement": "Unique finalization",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-10/11/15/16",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-12",
+    "requirement": "Atomic effects",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-12",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-13",
+    "requirement": "Restart quarantine",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-13",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-14",
+    "requirement": "Stale trust",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-14",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-15",
+    "requirement": "Historical validity",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-10/11/15/16",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  },
+  {
+    "id": "G004-INV-16",
+    "requirement": "No execution",
+    "test": "packages/kratt-orchestrator/test/candidate-admission.test.mjs",
+    "match": "G004-INV-10/11/15/16",
+    "result": "TESTED_SYNTHETIC",
+    "limit": "Bounded tests only."
+  }
+]

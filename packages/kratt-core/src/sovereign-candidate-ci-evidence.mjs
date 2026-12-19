@@ -37,7 +37,7 @@ export async function verifyCandidateCiEvidence(input, host) {
     const anchor = {...host.oidcKey};
     const policyDigest = digest(CANDIDATE_CI_POLICY_DOMAIN,policy);
     const ci = await verifyCiProvenance({token:input.token,artifact:Buffer.from(input.artifact)},{
-      ciPin:policy.ciPin,sourceTree:policy.sourceTree,oidcKey:anchor,
+      ciPin:policy.ciPin,sourceTree:policy.sourceTree,oidcKey:anchor,requiredRunner:host.requiredRunner,
       credentialProvider:host.credentialProvider,fetchImpl:host.fetchImpl,
     });
     const after = structuredClone(host.readCandidateCiPolicy());

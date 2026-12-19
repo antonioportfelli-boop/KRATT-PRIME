@@ -1,0 +1,222 @@
+[
+  {
+    "sourceURL": "https://slsa.dev/spec/v1.2/verifying-artifacts",
+    "version": "SLSA 1.2",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Authenticate the builder and verify the subject",
+    "existingImplementation": "CI archive and CIA role",
+    "proposedChange": "Recompute bytes, check a separate observer",
+    "securityBenefit": "Stops archive substitution",
+    "limitation": "No enrolled builder",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://slsa.dev/spec/v1.2/build-provenance",
+    "version": "SLSA provenance v1",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Bind recipe and resolved inputs",
+    "existingImplementation": "CRF lock binding",
+    "proposedChange": "Pin dependency, toolchain and log measurements",
+    "securityBenefit": "Exposes changed inputs",
+    "limitation": "Isolated runner custody remains external",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://raw.githubusercontent.com/in-toto/attestation/main/spec/v1/statement.md",
+    "version": "in-toto Statement v1",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Separate statement type from subjects",
+    "existingImplementation": "CIA signed subject",
+    "proposedChange": "Bind manifest, policy and measured report",
+    "securityBenefit": "Prevents cross-subject reuse",
+    "limitation": "No in-toto parser",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://github.com/secure-systems-lab/dsse/blob/master/envelope.proto",
+    "version": "DSSE v1",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Bind payload type and bytes",
+    "existingImplementation": "Domain-separated CIA encoding",
+    "proposedChange": "Keep exact domains and reject alternate encodings",
+    "securityBenefit": "Reduces type confusion",
+    "limitation": "No DSSE translation",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://docs.sigstore.dev/cosign/verifying/verify/",
+    "version": "Sigstore Cosign online",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Pin issuer and signing identity",
+    "existingImplementation": "Pinned public trust store",
+    "proposedChange": "Keep independent CIA identities and workflow facts",
+    "securityBenefit": "No self-selected roots",
+    "limitation": "No Fulcio or Rekor validation",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://docs.github.com/en/actions/reference/security/oidc",
+    "version": "GitHub Actions OIDC online",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Validate documented claims",
+    "existingImplementation": "RS256 issuer, key, audience, subject, expiry, workflow and run",
+    "proposedChange": "Require hosted runner on this profile",
+    "securityBenefit": "Unknown runners fail",
+    "limitation": "Live token exchange missing",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-with-reusable-workflows",
+    "version": "GitHub reusable workflows online",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Pin reusable workflow separately",
+    "existingImplementation": "Caller workflow only",
+    "proposedChange": "Deny reusable job claims in the direct profile",
+    "securityBenefit": "Avoids confusing caller and callee",
+    "limitation": "Reusable builds excluded",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://docs.github.com/en/actions/concepts/security/artifact-attestations",
+    "version": "GitHub attestations online",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Verify artifact origin separately",
+    "existingImplementation": "Run-scoped archive",
+    "proposedChange": "Require separately signed job observation",
+    "securityBenefit": "No implicit job upgrade",
+    "limitation": "Native GitHub attestation still absent",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://docs.github.com/en/rest/actions/artifacts",
+    "version": "GitHub REST Actions online",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Verify run-scoped archive identity",
+    "existingImplementation": "Attempt jobs and archive API",
+    "proposedChange": "Keep WORKFLOW_RUN_ARCHIVE plus measured ZIP",
+    "securityBenefit": "Exposes mismatched scope",
+    "limitation": "No inference from time overlap",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://www.postgresql.org/docs/17/transaction-iso.html",
+    "version": "PostgreSQL 17",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Serialize retries against committed state",
+    "existingImplementation": "Nonce row lock",
+    "proposedChange": "Use primary row lock and separate readback",
+    "securityBenefit": "Bounds retry races",
+    "limitation": "Do not retry ambiguous writes",
+    "compatibility": "Additive private 0023 migration. Drain old open grants first."
+  },
+  {
+    "sourceURL": "https://www.postgresql.org/docs/17/explicit-locking.html",
+    "version": "PostgreSQL 17",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Fence policy changes and journal append",
+    "existingImplementation": "Policy FOR SHARE",
+    "proposedChange": "Order policy, epoch, nonce and head locks",
+    "securityBenefit": "Reject stale authorizations",
+    "limitation": "All trust updates must rotate policy",
+    "compatibility": "Additive private 0023 migration. Drain old open grants first."
+  },
+  {
+    "sourceURL": "https://www.postgresql.org/docs/17/ddl-rowsecurity.html",
+    "version": "PostgreSQL 17",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Isolate writer and reader",
+    "existingImplementation": "CRF login binding",
+    "proposedChange": "Limit access to tenant journal, signature and nonce rows",
+    "securityBenefit": "Limits history exposure",
+    "limitation": "Schema owner and superusers remain trusted",
+    "compatibility": "Additive private 0023 migration. Drain old open grants first."
+  },
+  {
+    "sourceURL": "https://www.postgresql.org/docs/17/runtime-config-wal.html",
+    "version": "PostgreSQL 17",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Demand local WAL durability",
+    "existingImplementation": "Synchronous commit",
+    "proposedChange": "Keep synchronous commit on and check fsync",
+    "securityBenefit": "Reject non-durable configuration",
+    "limitation": "No distributed commit or physical timestamp",
+    "compatibility": "Additive private 0023 migration. Drain old open grants first."
+  },
+  {
+    "sourceURL": "https://www.postgresql.org/docs/17/continuous-archiving.html",
+    "version": "PostgreSQL 17",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Quarantine after history loss",
+    "existingImplementation": "Local tombstones only",
+    "proposedChange": "Check boot plus signed exact frontier",
+    "securityBenefit": "Prevents automatic post-restore writes",
+    "limitation": "External latest frontier unavailable",
+    "compatibility": "Additive private 0023 migration. Drain old open grants first."
+  },
+  {
+    "sourceURL": "https://www.postgresql.org/docs/17/app-pgdump.html",
+    "version": "PostgreSQL 17",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Retain data and role relationships",
+    "existingImplementation": "Private CRF schema",
+    "proposedChange": "Test cold physical copy of the complete cluster",
+    "securityBenefit": "Exercises retained roles and rows",
+    "limitation": "Logical imports and PITR not tested",
+    "compatibility": "Additive private 0023 migration. Drain old open grants first."
+  },
+  {
+    "sourceURL": "https://datatracker.ietf.org/doc/html/rfc8785",
+    "version": "RFC 8785 2020",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Deterministic serialization",
+    "existingImplementation": "CIA canonicalization",
+    "proposedChange": "Use existing bounded digest domains with exact keys",
+    "securityBenefit": "Avoids competing encoders",
+    "limitation": "No RFC conformance claim",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://www.w3.org/TR/webauthn-3/",
+    "version": "WebAuthn Level 3",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Separate identity verification and consent",
+    "existingImplementation": "ARHIDEKT signed nonce",
+    "proposedChange": "Render exact tuple and require distinct operator key",
+    "securityBenefit": "Reject nonce issuer self-approval",
+    "limitation": "No proof of user presence or WebAuthn ceremony",
+    "compatibility": "CIA v1 and existing nonce domains retained. Strict candidate profile requires updated host policy."
+  },
+  {
+    "sourceURL": "https://theupdateframework.github.io/specification/latest/",
+    "version": "TUF 1.0.37",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Reject stale or rolled back metadata",
+    "existingImplementation": "Monotone policy trigger",
+    "proposedChange": "Check epoch floor, expiry and exact event head",
+    "securityBenefit": "Reject lagging checkpoint",
+    "limitation": "Needs separately governed latest checkpoint",
+    "compatibility": "Additive private 0023 migration. Drain old open grants first."
+  },
+  {
+    "sourceURL": "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html",
+    "version": "AWS transactional outbox online",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Commit event alongside business row",
+    "existingImplementation": "OMEGA 0008 settlement-only trigger",
+    "proposedChange": "Enqueue non-dispatch audit reference on same connection",
+    "securityBenefit": "No split transaction",
+    "limitation": "No message delivery",
+    "compatibility": "Additive private 0023 migration. Drain old open grants first."
+  },
+  {
+    "sourceURL": "https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/",
+    "version": "AWS Builders Library online",
+    "retrievalDate": "2026-12-19",
+    "requirement": "Reject same ID with different intent",
+    "existingImplementation": "Unique tenant request ID",
+    "proposedChange": "Bind fingerprint and submission digest, return read-only history",
+    "securityBenefit": "No duplicate effect",
+    "limitation": "Successful outcomes only, no durable rejection cache",
+    "compatibility": "Additive private 0023 migration. Drain old open grants first."
+  }
+]

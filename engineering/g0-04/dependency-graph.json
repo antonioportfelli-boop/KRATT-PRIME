@@ -1,0 +1,158 @@
+{
+  "packages/kratt-core/src/postgres-omega-journal.mjs": {
+    "blob": "16f35057caac88db1a89e1ed95c640baa2fe2181",
+    "dependencies": [
+      "packages/kratt-core/src/postgres-omega-lease.mjs",
+      "packages/kratt-core/src/canonical-request.mjs"
+    ]
+  },
+  "packages/kratt-core/src/canonical-request.mjs": {
+    "blob": "f8c6c99b18253b2b37e93ca80fbd372d851ed786",
+    "dependencies": []
+  },
+  "packages/kratt-core/src/postgres-omega-lease.mjs": {
+    "blob": "46d6e47d52ec18d667f735a9438805cddf7a9abe",
+    "dependencies": []
+  },
+  "packages/kratt-core/src/sovereign-nonce-ledger.mjs": {
+    "blob": "95dbe8ede628c4f56395f31be5e00d34a665236c",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs"
+    ]
+  },
+  "packages/kratt-core/src/sovereign-cia-trust.mjs": {
+    "blob": "ffc5432af30ba7b81acd124642787f6853078db8",
+    "dependencies": [
+      "packages/kratt-core/src/evidence-integrity.mjs",
+      "packages/kratt-core/src/sovereign-release-preflight.mjs"
+    ]
+  },
+  "packages/kratt-core/src/sovereign-release-preflight.mjs": {
+    "blob": "f5ec3aa03ad16ebd3c531532b4c4d868b08b2c9b",
+    "dependencies": []
+  },
+  "packages/kratt-core/src/evidence-integrity.mjs": {
+    "blob": "66ec7207755335b2828cc91f606ff8b3a166985f",
+    "dependencies": []
+  },
+  "packages/kratt-core/src/sovereign-ci-provenance.mjs": {
+    "blob": "9e846fcc9ae83dc9581892bb6f2c8c01e795c84a",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-core/src/sovereign-crf-source-acquisition.mjs"
+    ]
+  },
+  "packages/kratt-core/src/sovereign-crf-source-acquisition.mjs": {
+    "blob": "6fe0929c9c0450650df1f49a90ce3fd71987b056",
+    "dependencies": []
+  },
+  "packages/kratt-core/src/sovereign-candidate-ci-evidence.mjs": {
+    "blob": "e80c03857cd32bdcd53faff2debb0433f8a21527",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-core/src/sovereign-ci-provenance.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/sovereign-crf-checkout.mjs": {
+    "blob": "7a42ce91af93c7c2d395d7a4526f6229ffbed5b8",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-core/src/sovereign-crf-source-identity.mjs",
+      "packages/kratt-core/src/sovereign-crf-source-acquisition.mjs",
+      "packages/kratt-core/src/sovereign-crf-build-provenance.mjs"
+    ]
+  },
+  "packages/kratt-core/src/sovereign-crf-build-provenance.mjs": {
+    "blob": "dee9a33387f98f5fb9d29957e224c305ab33da42",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs"
+    ]
+  },
+  "packages/kratt-core/src/sovereign-crf-source-identity.mjs": {
+    "blob": "cf850c9a6dc28c633768c1fc0514f3dc34005aec",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-core/src/sovereign-crf.mjs"
+    ]
+  },
+  "packages/kratt-core/src/sovereign-crf.mjs": {
+    "blob": "09aadef55e73f53e448325ca503bfb7d0d44555c",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-core/src/sovereign-release-preflight.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/function-graph.mjs": {
+    "blob": "7be7e0bfb8f8a8d097097dd9ea6123e495799cb7",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/source-attestation.mjs": {
+    "blob": "6f018f7011e3de528467e568d60c95b2995e519e",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-orchestrator/src/omega/function-graph.mjs",
+      "packages/kratt-orchestrator/src/omega/sovereign-crf-checkout.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/verified-candidate-admission.mjs": {
+    "blob": "63e629f78099f990ddc1158f0f7de2e5950be118",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-orchestrator/src/omega/five-five-idea.mjs",
+      "packages/kratt-orchestrator/src/omega/function-graph.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/five-five-idea.mjs": {
+    "blob": "070b107833f4f3d97aed796afb1e65e2c01aae58",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-orchestrator/src/omega/jackbot-work-plan.mjs",
+      "packages/kratt-orchestrator/src/omega/relativity/core.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/relativity/core.mjs": {
+    "blob": "ae4dcfeeb1f4c5fdba54556625273ea2b7c784c4",
+    "dependencies": [
+      "packages/kratt-orchestrator/src/omega/relativity/contracts.mjs",
+      "packages/kratt-orchestrator/src/omega/relativity/knowledge.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/relativity/knowledge.mjs": {
+    "blob": "7053771c6a7f593ca6d998bd72ad9f2f486c7d12",
+    "dependencies": [
+      "packages/kratt-orchestrator/src/omega/relativity/contracts.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/relativity/contracts.mjs": {
+    "blob": "238550e8f028bcbd9fe500fe9845697e365e13ae",
+    "dependencies": [
+      "packages/kratt-core/src/canonical-request.mjs",
+      "packages/kratt-core/src/sovereign-cia-trust.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/jackbot-work-plan.mjs": {
+    "blob": "bdbb1b0ece67094880b14bb3bf5305d75fc3677e",
+    "dependencies": []
+  },
+  "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs": {
+    "blob": "65825c4d4d150b9a9f849e9465a1a30322bd4ecc",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-core/src/sovereign-candidate-ci-evidence.mjs",
+      "packages/kratt-core/src/sovereign-ci-provenance.mjs",
+      "packages/kratt-orchestrator/src/omega/verified-candidate-admission.mjs",
+      "packages/kratt-orchestrator/src/omega/function-graph.mjs",
+      "packages/kratt-orchestrator/src/omega/source-attestation.mjs"
+    ]
+  },
+  "packages/kratt-orchestrator/src/omega/candidate-admission.mjs": {
+    "blob": "e2cbc017cce909fc2da9bb63cd89f18669301b63",
+    "dependencies": [
+      "packages/kratt-core/src/sovereign-cia-trust.mjs",
+      "packages/kratt-core/src/sovereign-nonce-ledger.mjs",
+      "packages/kratt-orchestrator/src/omega/candidate-evidence.mjs"
+    ]
+  }
+}
