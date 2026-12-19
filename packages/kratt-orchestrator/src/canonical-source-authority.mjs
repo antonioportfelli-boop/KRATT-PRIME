@@ -93,7 +93,7 @@ export function validateCanonicalSourceAuthority(record) {
 }
 
 export async function readCanonicalSourceAuthority(url = new URL(
-  '../../../../engineering/g0-05/canonical-source-authority.json',
+  '../../../engineering/g0-05/canonical-source-authority.json',
   import.meta.url,
 )) {
   const record = JSON.parse(await readFile(url, 'utf8'));
