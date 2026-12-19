@@ -220,7 +220,7 @@ export function createCandidateAdmission(host) {
         const n = structuredClone(nonce);
         const v = await inspectCandidate(candidate,host);
         boundNonce(v,n,Date.now());
-        must((await createPostgresNonceLedger(v.host).checkBinding(n)).status === 'BOUND');
+        must((await createPostgresNonceLedger(v.host).inspectBound(n)).status === 'BOUND');
         boundNonce(v,n,Date.now());
         return Object.freeze({status:'HUMAN_APPROVAL_PENDING',...NO_RUNTIME,
           tuple:v.receipt.tuple,tupleDigest:v.receipt.tupleDigest,
