@@ -99,6 +99,40 @@ export function createPostgresNonceLedger({pool,tenant,trust,rootSourceSha} = {}
       return denied(committing ? 'COMMIT_UNCONFIRMED' : error?.code === '23505' ? 'DUPLICATE_EXECUTION' : 'LEDGER_UNAVAILABLE');
     } finally { db?.release(discard); }
   }
+  async function inspectBound(input) {
+    // Candidate review is an observation, not a ledger transition. In contrast
+    // to transact('check'), this path never opens a transaction or expires rows.
+    // The primary-only predicate prevents a stale replica from authorizing a
+    // human review packet; final admission still rechecks under row locks.
+    try {
+      const signed = structuredClone(input);
+      const b = signed?.body;
+      if (!isId(tenant) || !exact(signed,['body','signature']) || !b ||
+          b.tenant !== tenant || !isId(b.nonceId)) return denied('INVALID_BINDING');
+      if (!pool || typeof pool.query !== 'function') return denied('LEDGER_UNAVAILABLE');
+      const {rows=[]} = await pool.query(
+        'SELECT state,binding,issued_ms::text AS issued_ms, expires_ms::text AS expires_ms,(' +
+        clock + ')::text AS now_ms FROM sovereign_nonce WHERE tenant=$1 AND nonce_id=$2 AND NOT pg_is_in_recovery()',
+        [tenant,b.nonceId]);
+      if (rows.length !== 1) return denied(rows.length ? 'LEDGER_AMBIGUOUS' : 'UNKNOWN_NONCE');
+      const row = rows[0];
+      const now = Number(row.now_ms), issued = Number(row.issued_ms), expires = Number(row.expires_ms);
+      if (![now,issued,expires].every(Number.isSafeInteger)) return denied('INVALID_LEDGER_ROW');
+      if (row.binding !== digest(NONCE_KIND,b) || issued !== b.issuedAt || expires !== b.expiresAt)
+        return denied('BINDING_MISMATCH');
+      if (now < issued) return denied('NOT_YET_VALID');
+      // An expired signed statement is checked at the final millisecond of its
+      // own validity window, while the DB clock remains authoritative for the
+      // returned EXPIRED state.
+      const verificationTime = now >= expires ? expires - 1 : now;
+      if (!verifyNonce(signed,{tenant,trust,rootSourceSha,now:verificationTime}))
+        return denied('UNTRUSTED_NONCE');
+      if (now >= expires && ['ISSUED','BOUND'].includes(row.state)) return result('EXPIRED');
+      return row.state === 'BOUND' ? result('BOUND') : denied('NOT_BOUND');
+    } catch {
+      return denied('LEDGER_UNAVAILABLE');
+    }
+  }
   return Object.freeze({
     issue: statement => transact('issue',statement),
     bind: statement => transact('bind',statement),
@@ -110,6 +144,7 @@ export function createPostgresNonceLedger({pool,tenant,trust,rootSourceSha} = {}
     },
     inspect: key => transact('inspect',key),
     checkBinding: statement => transact('check',statement),
+    inspectBound,
     revoke: key => transact('revoke',key),
     expire: key => transact('expire',key)
   });
