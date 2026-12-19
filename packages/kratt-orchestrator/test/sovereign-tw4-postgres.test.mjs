@@ -186,17 +186,33 @@ async function readOnlyNoncePool(f) {
   const { Pool } = await import('pg');
   const role = 'tw4_nonce_reader_' + randomUUID().replaceAll('-', '');
   const password = randomUUID() + randomUUID();
+  let pool = null;
+  let created = false;
+  const cleanup = async () => {
+    if (pool) { await pool.end(); pool = null; }
+    if (!created) return;
+    // The CRF binding function grants tenant-scoped object privileges. Remove
+    // the lookup row first, then every remaining database grant, before DROP ROLE.
+    await f.pool.query(
+      'DELETE FROM crf_evidence_access WHERE login_oid=(SELECT oid FROM pg_roles WHERE rolname=$1)',
+      [role],
+    );
+    await f.pool.query('DROP OWNED BY ' + role);
+    await f.pool.query('DROP ROLE IF EXISTS ' + role);
+    created = false;
+  };
   await f.pool.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+  created = true;
   try {
     await f.pool.query("SELECT crf_bind_evidence_login($1::regrole,$2,'proof_writer')", [role, f.host.tenant]);
     await f.pool.query('GRANT SELECT ON sovereign_nonce TO ' + role);
     const url = new URL(db);
     url.username = role;
     url.password = password;
-    const pool = new Pool({ connectionString: url.href, options: '-c search_path=' + f.schema, max: 1 });
-    return { pool, async close() { await pool.end(); await f.pool.query('DROP ROLE IF EXISTS ' + role); } };
+    pool = new Pool({ connectionString: url.href, options: '-c search_path=' + f.schema, max: 1 });
+    return { pool, close: cleanup };
   } catch (error) {
-    await f.pool.query('DROP ROLE IF EXISTS ' + role).catch(() => {});
+    await cleanup().catch(() => {});
     throw error;
   }
 }
