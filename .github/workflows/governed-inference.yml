@@ -6,6 +6,8 @@ on:
       - 'packages/kratt-orchestrator/**'
       - 'package*.json'
       - 'scripts/ci-build-evidence.mjs'
+      - 'scripts/verify-ci-build-artifact.py'
+      - 'scripts/test_ci_build_artifact.py'
       - '.github/workflows/governed-inference.yml'
 permissions:
   contents: read
@@ -50,6 +52,8 @@ jobs:
           for file in packages/kratt-core/src/sovereign-{nonce-ledger,ci-provenance,execution-attestation,runtime-authorization,proof-federation}.mjs; do
             node --check "$file"
           done
+      - name: Check offline artifact verification contract
+        run: python3 -B -m unittest discover -s scripts -p test_ci_build_artifact.py -v
       - run: npm ci
       - name: Run full project tests and retain summary input
         shell: bash
