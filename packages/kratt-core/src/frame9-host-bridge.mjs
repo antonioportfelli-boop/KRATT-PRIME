@@ -21,9 +21,7 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const safeId = x => typeof x === 'string' && ID.test(x);
 
 /** Accept JSON-decoded input only. Output is a minimized, non-authoritative projection. */
-export function normalizeFrame9Snapshot(input, { now = Date.now(), maxAgeMs = 60000 } = {}) {
-  if (!Number.isSafeInteger(now) || now <= 0 || !Number.isSafeInteger(maxAgeMs) ||
-      maxAgeMs < 1 || maxAgeMs > 300000) fail('FRAME9_CLOCK_CONFIG');
+export function normalizeFrame9Snapshot(input, clock) {
   if (!exact(input,['schema_version','collected_at','agent','support','os','kernel','hardware','runtime','kernel_interfaces','privacy']) ||
       input.schema_version !== 1) fail('FRAME9_SCHEMA');
   if (!exact(input.agent,['name','version','mode','root_required']) ||
@@ -36,27 +34,43 @@ export function normalizeFrame9Snapshot(input, { now = Date.now(), maxAgeMs = 60
       input.kernel.name !== 'Linux') fail('FRAME9_UNSUPPORTED');
   if (typeof input.collected_at !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(input.collected_at)) fail('FRAME9_TIME');
-  const observedAt = Date.parse(input.collected_at);
-  if (!Number.isSafeInteger(observedAt) || observedAt <= 0 || observedAt > now ||
-      now - observedAt > maxAgeMs) fail('FRAME9_STALE');
   if (!exact(input.hardware,['product_model','cpu_model','logical_cpus','memory']) ||
       !exact(input.hardware.memory,['total_mib','available_mib'])) fail('FRAME9_HARDWARE');
-  const {logical_cpus:cpus,memory}=input.hardware;
-  const {total_mib:total,available_mib:available}=memory;
+  if (!exact(input.kernel_interfaces,['procfs_accessible','sysfs_accessible'])) fail('FRAME9_INTERFACES');
+  return linuxObservation({
+    observedAt: Date.parse(input.collected_at),
+    architecture: ARCH.has(input.kernel.architecture) ? input.kernel.architecture : 'unknown',
+    logicalCpus: input.hardware.logical_cpus,
+    totalMemoryMiB: input.hardware.memory.total_mib,
+    availableMemoryMiB: input.hardware.memory.available_mib,
+    procfsAccessible: input.kernel_interfaces.procfs_accessible,
+    sysfsAccessible: input.kernel_interfaces.sysfs_accessible,
+  }, clock);
+}
+
+// Both probe formats share the W03 bounds and the same minimized projection.
+function linuxObservation(facts, { now = Date.now(), maxAgeMs = 60000 } = {}) {
+  if (!Number.isSafeInteger(now) || now <= 0 || !Number.isSafeInteger(maxAgeMs) ||
+      maxAgeMs < 1 || maxAgeMs > 300000) fail('FRAME9_CLOCK_CONFIG');
+  if (!exact(facts, ['observedAt','architecture','logicalCpus','totalMemoryMiB',
+    'availableMemoryMiB','procfsAccessible','sysfsAccessible'])) fail('FRAME9_FACTS');
+  const {observedAt, architecture, logicalCpus:cpus, totalMemoryMiB:total,
+    availableMemoryMiB:available, procfsAccessible, sysfsAccessible} = facts;
+  if (!Number.isSafeInteger(observedAt) || observedAt <= 0 || observedAt > now ||
+      now - observedAt > maxAgeMs) fail('FRAME9_STALE');
+  if (architecture !== 'unknown' && !ARCH.has(architecture)) fail('FRAME9_ARCHITECTURE');
   if (!nullableInt(cpus,65536) || cpus===0 || !nullableInt(total,MAX_MEMORY_MIB) ||
       !nullableInt(available,MAX_MEMORY_MIB) || (total!==null && available!==null && available>total)) fail('FRAME9_METRICS');
-  if (!exact(input.kernel_interfaces,['procfs_accessible','sysfs_accessible']) ||
-      Object.values(input.kernel_interfaces).some(v=>typeof v!=='boolean')) fail('FRAME9_INTERFACES');
+  if (typeof procfsAccessible !== 'boolean' || typeof sysfsAccessible !== 'boolean') fail('FRAME9_INTERFACES');
   const snapshot = validateHardwareSnapshot({
     schemaVersion:HARDWARE_CONTRACT_VERSION,platform:'linux',
-    architecture:ARCH.has(input.kernel.architecture)?input.kernel.architecture:'unknown',
+    architecture,
     observedAt,devices:cpus===null?[]:[{id:'local-cpu',kind:'CPU',state:'DETECTED',backends:[]}]
   });
   if (!snapshot.ok) fail('FRAME9_KRATT_CONTRACT');
   return Object.freeze({snapshot:snapshot.snapshot,logicalCpus:cpus,
     totalMemoryMiB:total,availableMemoryMiB:available,
-    procfsAccessible:input.kernel_interfaces.procfs_accessible,
-    sysfsAccessible:input.kernel_interfaces.sysfs_accessible,
+    procfsAccessible,sysfsAccessible,
     verification:'UNVERIFIED',authority:'NONE',executionStarted:false});
 }
 
@@ -79,6 +93,12 @@ function buildObservationEvent(observation, metadata) {
   });
   if(!event.ok) fail('FRAME9_EVENT_INVALID');
   return event.value;
+}
+
+/** For decoded Linux facts only. This never verifies a host or authorizes execution. */
+export function frame9LinuxReviewEvent(facts, metadata, clock) {
+  const ids = validateEventMetadata(metadata);
+  return buildObservationEvent(linuxObservation(facts, clock), ids);
 }
 
 /** Normalize an offline snapshot and construct its review-only event. */
