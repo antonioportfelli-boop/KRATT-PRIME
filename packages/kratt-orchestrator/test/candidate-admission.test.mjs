@@ -366,7 +366,9 @@ pg('G004-INV-12 transaction cuts roll back nonce, head, event, receipt and outbo
 pg('G004-INV-13 quarantined boot and missing epoch cannot admit',async t=>{
   const f=await setup(t),g=await f.bind();
   await f.admin.query("UPDATE candidate_epoch SET boot=boot-interval '1 second'");
-  await denied(f.admit(g));
+  const boot=await f.admit(g);
+  assert.equal(boot.status,'DENY');
+  assert.equal(boot.reason,'POLICY_OR_NONCE');
   await f.admin.query('DELETE FROM candidate_epoch');
   await denied(f.admit(g));
   assert.equal(await f.status(g),'BOUND');
@@ -412,6 +414,10 @@ pg('G004-INV-10/11/15/16 committed signature, separate read-only process and rev
   assert.equal(calls,1);
   assert.equal((await service.verify(hash,proof)).status,'COMMITTED_RECEIPT_PENDING');
   await assert.rejects(service.reader.query('UPDATE omega_journal_heads SET sequence=0'),{code:'42501'});
+  const forged=createCandidateReceiptService({...service.options,issue:body=>({
+    ...service.options.issue(body),signature:'invalid'})});
+  assert.equal((await forged.finalize(hash,proof)).status,'UNVERIFIED');
+  assert.equal((await f.pool.query('SELECT * FROM candidate_receipt_signature')).rowCount,0);
   const signed=await Promise.all([service.finalize(hash,proof),service.finalize(hash,proof)]);
   for(const result of signed) {
     assert.equal(noRights(result).status,'COMMITTED_RECEIPT_VERIFIED');
@@ -467,9 +473,13 @@ pg('G004-INV-13 stale or absent external checkpoint cannot silently resume admis
   await denied(f.admit(g));
   assert.equal(await f.status(g),'BOUND');
   f.host.minimumEpoch=1;
+  const {fenceCheckpoint}=await import('../src/omega/candidate-checkpoint.mjs');
+  const fakeHead={query:async (sql,...args)=>sql.includes('SELECT sequence,hash') ?
+    {rows:[{sequence:0,hash:'f'.repeat(64)}]} : f.pool.query(sql,...args)};
+  await assert.rejects(fenceCheckpoint(fakeHead,cp,{epoch:'1',checkpoint_digest:digest('candidate-ledger-checkpoint-v1',cp)},
+    f.host,f.data.p.assurance.ledgerId,Date.now()),/CHECKPOINT_UNVERIFIED/);
   const result=await f.admit(g);
   assert.equal(result.outcome,'ADMISSION_COMMITTED');
-  const {fenceCheckpoint}=await import('../src/omega/candidate-checkpoint.mjs');
   await assert.rejects(fenceCheckpoint(f.pool,cp,{epoch:'1',checkpoint_digest:result.receipt.checkpointDigest},
     f.host,f.data.p.assurance.ledgerId,Date.now()),/CHECKPOINT_UNVERIFIED/);
 });

@@ -66,6 +66,7 @@ test('G004-INV-05 every resolved tuple field is immutable and reverified',async 
   assert.equal(record.tuple.archiveScope,'WORKFLOW_RUN_ARCHIVE');
   for(const key of Object.keys(record.tuple)) {
     const tuple={...record.tuple,[key]:'changed'};
+    assert.equal(await verifyCandidateTrustTuple({tuple,tupleDigest:record.tupleDigest},candidate,host),false,key);
     assert.equal(await verifyCandidateTrustTuple({tuple,tupleDigest:digest('candidate-trust-tuple-v1',tuple)},candidate,host),false,key);
   }
   host.readIndependentEvidence=async()=>({});
