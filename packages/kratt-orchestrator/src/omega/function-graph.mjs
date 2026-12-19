@@ -124,7 +124,8 @@ export function describeFunctionSource(hostRegistry, functionId, functionVersion
   const {provider,repositoryId,repositoryCanonicalName,commitSha,treeHash,moduleRelativePath,
     exportName,moduleSourceDigest,contractDigest,entryDigest} = entry;
   return Object.freeze({provider,repositoryId,repositoryCanonicalName,commitSha,treeHash,moduleRelativePath,
-    exportName,moduleSourceDigest,contractDigest,entryDigest});
+    exportName,moduleSourceDigest,contractDigest,entryDigest,
+    verificationRequirements:Object.freeze([...entry.verificationRequirements])});
 }
 
 export function validateFunctionGraph(graphJson, hostRegistry) {

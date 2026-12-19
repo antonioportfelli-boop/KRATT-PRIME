@@ -29,7 +29,8 @@ export function createPostgresNonceLedger({pool,tenant,trust,rootSourceSha} = {}
       const signed = structuredClone(input);
       const lookup = ['inspect','expire','revoke'].includes(action);
       const b = lookup ? signed : signed.body;
-      if (!isId(tenant) || b.tenant !== tenant || !isId(b.nonceId) ||
+      if ((action === 'consume' && b.operation === 'candidate.admit') ||
+          !isId(tenant) || b.tenant !== tenant || !isId(b.nonceId) ||
           (lookup && !exact(b,['tenant','nonceId'])) ||
           (action === 'consume' && (!isDigest(execution) || !isTime(deadline)))) return denied('INVALID_BINDING');
       const id = [tenant,b.nonceId];
