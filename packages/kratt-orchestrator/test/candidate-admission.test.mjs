@@ -387,3 +387,60 @@ pg('G004-INV-14 trust rotation ordered before a waiting admission defeats stale 
   } finally { c.release(true); }
   assert.equal(await f.status(g),'BOUND');
 });
+
+import { createCandidateReceiptService,SIGNATURE } from '../src/omega/candidate-receipt.mjs';
+
+async function receiptFixture(f) {
+  const {pool:reader,url}=await f.writer(f.host.tenant,'verifier');
+  const archive={...f.host,issuerSourceSha:f.data.p.assurance.issuerSourceSha};
+  const options={reader,writer:f.pool,archive,current:f.host,issue:body=>
+    f.issuer(SIGNATURE,{...body,issuedAt:Date.now(),expiresAt:Date.now()+90000})};
+  return {reader,url,options,...createCandidateReceiptService(options)};
+}
+
+pg('G004-INV-10/11/15/16 committed signature, separate read-only process and revocation history',async t=>{
+  const f=await setup(t), g=await f.bind(), service=await receiptFixture(f);
+  const proof={...g,candidate:f.candidate};
+  let calls=0;
+  const unavailable=createCandidateReceiptService({...service.options,issue:()=>{ calls++; throw Error('offline'); }});
+  assert.equal((await unavailable.finalize(digest('provisional',1),proof)).status,'UNVERIFIED');
+  assert.equal(calls,0);
+  const r=await f.admit(g);
+  assert.equal(r.receiptState,'COMMITTED_RECEIPT_PENDING');
+  const hash=r.receiptDigest;
+  assert.equal((await unavailable.finalize(hash,proof)).status,'UNVERIFIED');
+  assert.equal(calls,1);
+  assert.equal((await service.verify(hash,proof)).status,'COMMITTED_RECEIPT_PENDING');
+  await assert.rejects(service.reader.query('UPDATE omega_journal_heads SET sequence=0'),{code:'42501'});
+  const signed=await Promise.all([service.finalize(hash,proof),service.finalize(hash,proof)]);
+  for(const result of signed) {
+    assert.equal(noRights(result).status,'COMMITTED_RECEIPT_VERIFIED');
+    assert.equal(result.currentTrustValidity,true);
+    assert.equal(result.currentEligibility,false);
+  }
+  assert.deepEqual(signed[0].signature,signed[1].signature);
+  assert.equal((await service.verify(hash,{...proof,approval:{...g.approval,signature:'invalid'}})).status,'UNVERIFIED');
+  const independent=await new Promise((resolve,reject)=>{
+    const child=fork(new URL('./integration/candidate-verifier.mjs',import.meta.url),[],{
+      serialization:'advanced',timeout:20000,execArgv:[],env:{PATH:process.env.PATH,KRATT_INFERENCE_TEST_DATABASE_URL:service.url}});
+    let result;
+    child.once('error',reject);
+    child.once('message',r=>{result=r;});
+    child.once('exit',code=>code===0?resolve(result):reject(Error('VERIFIER_EXIT')));
+    child.send({schema:f.schema,data:f.data,hash,proof});
+  });
+  assert.deepEqual(independent,signed[0]);
+  await f.admin.query('UPDATE candidate_admission_policy SET revision=revision+1,trust_revision=trust_revision+1,policy_digest=$1',
+    [digest('rotate','revoked')]);
+  const after=await service.verify(hash,proof);
+  assert.equal(after.historicalAdmissionValidity,true);
+  assert.equal(after.currentTrustValidity,false);
+  assert.equal(after.currentEligibility,false);
+  const other=await f.writer('different','verifier');
+  for(const table of ['candidate_admission','sovereign_nonce','omega_journal_entries','candidate_omega_outbox','candidate_receipt_signature']) {
+    assert.equal((await f.pool.query('SELECT * FROM '+table)).rowCount,1);
+    assert.equal((await other.pool.query('SELECT * FROM '+table)).rowCount,0);
+  }
+  assert.equal((await f.pool.query('SELECT * FROM candidate_omega_outbox WHERE dispatch_allowed')).rowCount,0);
+  console.log('G004_SYNTHETIC_SINGLETON admission=1 consumed=1 event=1 outbox=1 payload=1 finalized=1 dispatch=0');
+});

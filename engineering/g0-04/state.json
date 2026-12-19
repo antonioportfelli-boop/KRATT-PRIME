@@ -39,6 +39,22 @@
       },
       "blocker": "External observer, witnesses and operator are not enrolled here",
       "next": "Fence consumption and journal the operation on one connection"
+    },
+    {
+      "commit": "47342e78fa4c0be456da9bbee2031ca6736bca8c",
+      "changed": [
+        "engineering/g0-04/state.json",
+        "packages/kratt-core/migrations/0023_candidate_omega.sql",
+        "packages/kratt-core/src/postgres-omega-journal.mjs",
+        "packages/kratt-core/src/sovereign-nonce-ledger.mjs",
+        "packages/kratt-orchestrator/src/omega/candidate-admission.mjs",
+        "packages/kratt-orchestrator/test/candidate-admission.test.mjs"
+      ],
+      "tests": {
+        "wave-g": 0
+      },
+      "blocker": "No external recovery epoch or live finalizer",
+      "next": "Read committed evidence through a separate verifier login and test finalization"
     }
   ]
 }
