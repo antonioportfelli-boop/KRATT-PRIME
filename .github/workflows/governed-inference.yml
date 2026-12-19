@@ -66,7 +66,7 @@ jobs:
           set -euo pipefail
           test -n "$KRATT_INFERENCE_TEST_DATABASE_URL"
           node --test packages/kratt-core/test/sovereign-tw4.test.mjs packages/kratt-orchestrator/test/sovereign-tw4-postgres.test.mjs | tee "$RUNNER_TEMP/tw4.log"
-          grep -Fx '# tests 17' "$RUNNER_TEMP/tw4.log"
+          grep -Fx '# tests 19' "$RUNNER_TEMP/tw4.log"
           grep -Fx '# fail 0' "$RUNNER_TEMP/tw4.log"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/tw4.log"
           grep -F 'TW4_POSTGRES_CONCURRENCY_CONFIRMED contenders=24 consumed=1' "$RUNNER_TEMP/tw4.log"
