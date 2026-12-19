@@ -28,9 +28,9 @@ test('bound nonce review is a primary-only SELECT and never mutates expiry or st
   assert.equal(result.status, 'BOUND');
   assert.equal(result.admission, 'DENY');
   assert.equal(statements.length, 1);
-  assert.match(statements[0].sql.trim(), /^SELECT\\b/i);
-  assert.match(statements[0].sql, /NOT pg_is_in_recovery\\(\\)/);
-  assert.doesNotMatch(statements[0].sql, /\\b(?:INSERT|UPDATE|DELETE|MERGE|BEGIN|COMMIT|ROLLBACK|FOR\\s+UPDATE)\\b/i);
+  assert.match(statements[0].sql.trim(), /^SELECT\b/i);
+  assert.match(statements[0].sql, /NOT pg_is_in_recovery\(\)/);
+  assert.doesNotMatch(statements[0].sql, /\b(?:INSERT|UPDATE|DELETE|MERGE|BEGIN|COMMIT|ROLLBACK|FOR\s+UPDATE)\b/i);
   assert.deepEqual(statements[0].params, [f.host.tenant, nonce.body.nonceId]);
 });
 
