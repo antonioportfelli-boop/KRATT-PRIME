@@ -1,5 +1,5 @@
 import { createOmegaComputationVerifier } from './phase3-attestation.mjs';
-import { guardEffect,lockGrant } from './w03-grant-fence.mjs';
+import { guardEffect } from './w03-grant-fence.mjs';
 import { authorizeIntakeVerdict,createNativeIntake,confirmedIntake } from './w03-intake.mjs';
 import { reviewPacket } from './relativity/boundary.mjs';
 import { appendReceipt } from './relativity/ledger.mjs';
@@ -19,6 +19,7 @@ import { RATE_CAPABILITY } from './contract-rate.mjs';
 import { GEB_ACTION, prepareGebTask, createGebSandbox, reservationId } from './sovereign-geb.mjs';
 import { drcCall } from './sovereign-drc-transport.mjs';
 import { createDrcInboxOutbox } from './sovereign-drc-inbox.mjs';
+import { persistDrcRevocation, readDrcRevocation } from './sovereign-drc-revocation.mjs';
 
 const denied=()=>({status:'DENIED'});
 const blocked=()=>({status:'BLOCKED'});
@@ -89,7 +90,7 @@ export function createDrcRole(c,adapters={}){
  const revocationKind='drc-grant-revocation-v1';
  async function isRevoked(grantDigest){
   if(!isDigest(grantDigest))throw Error('DRC_GRANT_DIGEST');
-  return revoked.includes(grantDigest)||(await pool.query('SELECT 1 FROM drc_grant_revocation WHERE account_id=$1 AND grant_digest=$2',[c.accountId,grantDigest])).rowCount!==0;
+  return revoked.includes(grantDigest)||await readDrcRevocation(pool,c.accountId,grantDigest);
  }
  async function revoke(input,peer){
   try{
@@ -97,18 +98,9 @@ export function createDrcRole(c,adapters={}){
    if(peer!=='frame-9'||!exact(input,['op','statement'])||!exact(b,['version','keyId','tenant','accountId','grantDigest','issuedAt','expiresAt'])||
     b.version!==CIA_VERSION||b.tenant!==c.tenant||b.accountId!==c.accountId||!isDigest(b.grantDigest)||
     !verifyRole(revocationKind,s,'ARHIDEKT'))return denied();
-   const db=await pool.connect();let uncertain=false;
-   try{
-    await db.query('BEGIN');await db.query("SET LOCAL statement_timeout = '5s'");
-    await db.query('SET LOCAL synchronous_commit = on');
-    await lockGrant(db,c.accountId,b.grantDigest);
-    if(!verifyRole(revocationKind,s,'ARHIDEKT'))throw Error('DRC_REVOCATION_EXPIRED');
-    await db.query('INSERT INTO drc_grant_revocation(account_id,grant_digest,statement) VALUES($1,$2,$3::jsonb) ON CONFLICT DO NOTHING',
-      [c.accountId,b.grantDigest,JSON.stringify(s)]);
-    if((await db.query('COMMIT')).command!=='COMMIT')throw Error('DRC_REVOCATION_COMMIT');
-    return {status:'REVOKED',grantDigest:b.grantDigest};
-   }catch{uncertain=true;await db.query('ROLLBACK').catch(()=>{});return blocked();}
-   finally{db.release(uncertain);}
+   await persistDrcRevocation({pool,accountId:c.accountId,grantDigest:b.grantDigest,statement:s,
+    verify:()=>verifyRole(revocationKind,s,'ARHIDEKT')});
+   return {status:'REVOKED',grantDigest:b.grantDigest};
   }catch{return blocked();}
  }
  const intake=c.role==='goliath-os'&&c.native?createNativeIntake({c,trust,key,pool,adapters}):null;
