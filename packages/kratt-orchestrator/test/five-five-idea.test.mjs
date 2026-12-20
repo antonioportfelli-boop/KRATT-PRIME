@@ -45,6 +45,17 @@ test('speedup, absolute/relative savings and break-even', () => {
   for(const n of [0,-2])assert.deepEqual(objectiveMath('breakEvenRuns',q(100,'cost'),q(n,'cost/run')),q(null,'run'));
   assert.throws(() => objectiveMath('breakEvenRuns',q(1e12,'cost'),q(1e-12,'cost/run')), /RUN_COUNT_RANGE/);
 });
+test('break-even respects decimal boundaries without snapping nearby values', () => {
+  const runs = (cost, savings) => objectiveMath('breakEvenRuns', q(cost, 'cost'), q(savings, 'cost/run')).value;
+  assert.equal(runs(0.14, 0.01), 14);
+  assert.equal(runs(0.14000000000000004, 0.01), 15);
+  assert.equal(runs(7e-12, 1e-12), 7);
+  assert.equal(runs(Number.MIN_VALUE, 1e12), 1);
+  assert.equal(runs(0, 1e-12), 0);
+  assert.equal(runs(900719925474.0991, 1e-4), Number.MAX_SAFE_INTEGER);
+  assert.throws(() => runs(900719925474.0992, 1e-4), /RUN_COUNT_RANGE/);
+  assert.throws(() => runs(1, 1e-13), /NUMBER/);
+});
 test('Amdahl bound for fixed fraction and worker limit', () => {
   assert.equal(objectiveMath('amdahl',q(0,'ratio'),q(32,'worker')).value,1);
   assert.equal(objectiveMath('amdahl',q(0.5,'ratio'),q(2,'worker')).value,4/3);
