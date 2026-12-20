@@ -55,6 +55,13 @@ function readQuantity(amount, unit, min) {
   return bounded(amount.value, min, 1e12);
 }
 
+// Interpret the canonical decimal representation of the bounded Number input.
+function decimalParts(value) {
+  const [mantissa, exponent = '0'] = value.toString().split('e');
+  const [integer, fraction = ''] = mantissa.split('.');
+  return [BigInt(integer + fraction), Number(exponent) - fraction.length];
+}
+
 function calculate(operation, a, b) {
   const divisor = () => bounded(b, 1e-12, 1e12);
   switch (operation) {
@@ -68,9 +75,14 @@ function calculate(operation, a, b) {
     case 'relativeTimeSaving': return 1 - b / bounded(a, 1e-12, 1e12);
     case 'breakEvenRuns': {
       if (b <= 0) return null;
-      const runs = Math.ceil(a / divisor());
-      requireValue(Number.isSafeInteger(runs), 'RUN_COUNT_RANGE');
-      return runs;
+      const [cost, costExponent] = decimalParts(a);
+      const [saving, savingExponent] = decimalParts(divisor());
+      const shift = costExponent - savingExponent;
+      const numerator = cost * 10n ** BigInt(Math.max(shift, 0));
+      const denominator = saving * 10n ** BigInt(Math.max(-shift, 0));
+      const runs = (numerator + denominator - 1n) / denominator;
+      requireValue(runs <= BigInt(Number.MAX_SAFE_INTEGER), 'RUN_COUNT_RANGE');
+      return Number(runs);
     }
     case 'amdahl':
       return 1 / (1 - bounded(a, 0, 1) + a / bounded(Number.isInteger(b) ? b : 0, 1, 128));
