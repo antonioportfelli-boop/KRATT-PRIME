@@ -12,6 +12,9 @@ on:
       - 'packages/kratt-core/src/evidence-integrity.mjs'
       - 'packages/kratt-core/test/frame9-*.test.mjs'
       - 'scripts/check-frame9-manifest.mjs'
+      - 'scripts/check-w03-review-pair.mjs'
+      - 'packages/kratt-core/src/w03-review-evidence.mjs'
+      - 'packages/kratt-core/test/w03-review-evidence.test.mjs'
       - '.github/workflows/w03-frame9-manifest.yml'
 
 permissions:
@@ -30,18 +33,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22.24.0'
-      - name: Verify the PR head and test both reviewed FRAME.9 revisions
+      - name: Verify the PR head and test reviewed FRAME.9 revisions and pair contract
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
           GIT_TERMINAL_PROMPT: '0'
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          node --test packages/kratt-core/test/frame9-*.test.mjs
+          node --test packages/kratt-core/test/frame9-*.test.mjs packages/kratt-core/test/w03-review-evidence.test.mjs
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           git init -q "$work/frame"
-          for commit in c35af07dc2350b3f6112cbfa26929bcfd3d8b11b 69bc8d44dc236ebc5bf361a0f0d8f96866f6a543; do
+          for commit in c35af07dc2350b3f6112cbfa26929bcfd3d8b11b 69bc8d44dc236ebc5bf361a0f0d8f96866f6a543 6bc426b507a0787f50fb2b91640f62a7a37a2409; do
             git -C "$work/frame" -c http.followRedirects=false fetch --depth=1 --no-tags \
               https://github.com/antonioportfelli-boop/FRAME.9.git "$commit"
             git -C "$work/frame" checkout --detach FETCH_HEAD

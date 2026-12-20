@@ -17,6 +17,10 @@ const pins = new Map([
     tree: '9beb2375075f1d8e6230461ec637fb4c9ae7f58b',
     sha256: 'c6101d1fd43d7bed80fce0e14b1596616310e8bfda886de3a21c65e596805ff7',
   }],
+  ['6bc426b507a0787f50fb2b91640f62a7a37a2409', {
+    tree: '9beb2375075f1d8e6230461ec637fb4c9ae7f58b',
+    sha256: 'c6101d1fd43d7bed80fce0e14b1596616310e8bfda886de3a21c65e596805ff7',
+  }],
 ]);
 
 assert.equal(process.platform, 'linux');
