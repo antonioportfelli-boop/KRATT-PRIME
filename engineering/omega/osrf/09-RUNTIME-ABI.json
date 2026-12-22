@@ -1,0 +1,542 @@
+{
+  "identity": "TLS1.3 mutual CA validation, exact sandbox local tenant URI and SHA256 certificate pin. Per-session credentials.",
+  "limits": {
+    "connection_limit": 1,
+    "handshake_ms": 3000,
+    "in_flight": 1,
+    "max_frame": 65536,
+    "raw_manifest": 32768
+  },
+  "operations": {
+    "checkpoint": {
+      "authority": "NONE",
+      "cancellation": "close descriptor, terminate test after deadline",
+      "error": "session closes, local FRAME9_SESSION_DENIED / KRATT_SESSION_DENIED",
+      "idempotency": "single-use sequence, reject repeat",
+      "implementation": "frame9_runtime.py + osrf-client.mjs",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "checkpoint"
+          },
+          "seq": {
+            "const": 6
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "max_message_bytes": 65536,
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "checkpoint"
+          },
+          "result": {
+            "additionalProperties": false,
+            "properties": {
+              "sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "seq": {
+            "const": 6
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq",
+          "result"
+        ],
+        "type": "object"
+      },
+      "requires": "pinned local kratt-prime peer",
+      "timeout_ms": 2000,
+      "versions": [
+        "osrf/1"
+      ]
+    },
+    "describe": {
+      "authority": "NONE",
+      "cancellation": "close descriptor, terminate test after deadline",
+      "error": "session closes, local FRAME9_SESSION_DENIED / KRATT_SESSION_DENIED",
+      "idempotency": "single-use sequence, reject repeat",
+      "implementation": "frame9_runtime.py + osrf-client.mjs",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "describe"
+          },
+          "seq": {
+            "const": 1
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "max_message_bytes": 65536,
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "describe"
+          },
+          "result": {
+            "const": {
+              "component": "frame-9",
+              "version": "0.2.0"
+            }
+          },
+          "seq": {
+            "const": 1
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq",
+          "result"
+        ],
+        "type": "object"
+      },
+      "requires": "pinned local kratt-prime peer",
+      "timeout_ms": 2000,
+      "versions": [
+        "osrf/1"
+      ]
+    },
+    "drain": {
+      "authority": "NONE",
+      "cancellation": "close descriptor, terminate test after deadline",
+      "error": "session closes, local FRAME9_SESSION_DENIED / KRATT_SESSION_DENIED",
+      "idempotency": "single-use sequence, reject repeat",
+      "implementation": "frame9_runtime.py + osrf-client.mjs",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "drain"
+          },
+          "seq": {
+            "const": 7
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "max_message_bytes": 65536,
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "drain"
+          },
+          "result": {
+            "const": {
+              "pending": 0
+            }
+          },
+          "seq": {
+            "const": 7
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq",
+          "result"
+        ],
+        "type": "object"
+      },
+      "requires": "pinned local kratt-prime peer",
+      "timeout_ms": 2000,
+      "versions": [
+        "osrf/1"
+      ]
+    },
+    "health": {
+      "authority": "NONE",
+      "cancellation": "close descriptor, terminate test after deadline",
+      "error": "session closes, local FRAME9_SESSION_DENIED / KRATT_SESSION_DENIED",
+      "idempotency": "single-use sequence, reject repeat",
+      "implementation": "frame9_runtime.py + osrf-client.mjs",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "health"
+          },
+          "seq": {
+            "const": 4
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "max_message_bytes": 65536,
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "health"
+          },
+          "result": {
+            "const": {
+              "liveness": true,
+              "verification": "UNVERIFIED"
+            }
+          },
+          "seq": {
+            "const": 4
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq",
+          "result"
+        ],
+        "type": "object"
+      },
+      "requires": "pinned local kratt-prime peer",
+      "timeout_ms": 2000,
+      "versions": [
+        "osrf/1"
+      ]
+    },
+    "initialize": {
+      "authority": "NONE",
+      "cancellation": "close descriptor, terminate test after deadline",
+      "error": "session closes, local FRAME9_SESSION_DENIED / KRATT_SESSION_DENIED",
+      "idempotency": "single-use sequence, reject repeat",
+      "implementation": "frame9_runtime.py + osrf-client.mjs",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "initialize"
+          },
+          "seq": {
+            "const": 3
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "max_message_bytes": 65536,
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "initialize"
+          },
+          "result": {
+            "const": {
+              "initialized": true
+            }
+          },
+          "seq": {
+            "const": 3
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq",
+          "result"
+        ],
+        "type": "object"
+      },
+      "requires": "pinned local kratt-prime peer",
+      "timeout_ms": 2000,
+      "versions": [
+        "osrf/1"
+      ]
+    },
+    "negotiate": {
+      "authority": "NONE",
+      "cancellation": "close descriptor, terminate test after deadline",
+      "error": "session closes, local FRAME9_SESSION_DENIED / KRATT_SESSION_DENIED",
+      "idempotency": "single-use sequence, reject repeat",
+      "implementation": "frame9_runtime.py + osrf-client.mjs",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "negotiate"
+          },
+          "seq": {
+            "const": 2
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "max_message_bytes": 65536,
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "negotiate"
+          },
+          "result": {
+            "const": {
+              "selected": "osrf/1"
+            }
+          },
+          "seq": {
+            "const": 2
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq",
+          "result"
+        ],
+        "type": "object"
+      },
+      "requires": "pinned local kratt-prime peer",
+      "timeout_ms": 2000,
+      "versions": [
+        "osrf/1"
+      ]
+    },
+    "observe": {
+      "authority": "NONE",
+      "cancellation": "close descriptor, terminate test after deadline",
+      "error": "session closes, local FRAME9_SESSION_DENIED / KRATT_SESSION_DENIED",
+      "idempotency": "single-use sequence, reject repeat",
+      "implementation": "frame9_runtime.py + osrf-client.mjs",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "observe"
+          },
+          "seq": {
+            "const": 5
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "max_message_bytes": 65536,
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "observe"
+          },
+          "result": {
+            "additionalProperties": false,
+            "properties": {
+              "manifest": {
+                "contentEncoding": "base64",
+                "maxLength": 43692,
+                "minLength": 4,
+                "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "manifest"
+            ],
+            "type": "object"
+          },
+          "seq": {
+            "const": 5
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq",
+          "result"
+        ],
+        "type": "object"
+      },
+      "requires": "pinned local kratt-prime peer",
+      "timeout_ms": 2000,
+      "versions": [
+        "osrf/1"
+      ]
+    },
+    "process": {
+      "authority": "NONE",
+      "cancellation": "local function, between calls only",
+      "error": "deny on parser, freshness, policy or schema error",
+      "idempotency": "same instance, bytes and clock yield same event",
+      "implementation": "in-process KRATT only",
+      "input": {
+        "context": [
+          "pinned principal",
+          "local tenant",
+          "instance",
+          "expected host",
+          "now"
+        ],
+        "encoding": "canonical Python bytes with optional LF",
+        "media_type": "frame9.host-capability-manifest/v1",
+        "schema_validator": "reviewFrame9Manifest"
+      },
+      "max_message_bytes": 32768,
+      "output": {
+        "binding": "osrf-review.mjs",
+        "event_type": "frame9.host.observed",
+        "schema": "3xt-fabric-event/v1",
+        "snapshot": "0.2.0",
+        "validator": "validateFabricEvent"
+      },
+      "requires": "authenticated FRAME.9 session for native path",
+      "timeout_ms": 2000,
+      "timeout_scope": "observe round trip timer, no synchronous preemption",
+      "versions": [
+        "osrf/1"
+      ]
+    },
+    "shutdown": {
+      "authority": "NONE",
+      "cancellation": "close descriptor, terminate test after deadline",
+      "error": "session closes, local FRAME9_SESSION_DENIED / KRATT_SESSION_DENIED",
+      "idempotency": "single-use sequence, reject repeat",
+      "implementation": "frame9_runtime.py + osrf-client.mjs",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "shutdown"
+          },
+          "seq": {
+            "const": 8
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq"
+        ],
+        "type": "object"
+      },
+      "max_message_bytes": 65536,
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "abi": {
+            "const": "osrf/1"
+          },
+          "op": {
+            "const": "shutdown"
+          },
+          "result": {
+            "const": {
+              "stopping": true
+            }
+          },
+          "seq": {
+            "const": 8
+          }
+        },
+        "required": [
+          "abi",
+          "op",
+          "seq",
+          "result"
+        ],
+        "type": "object"
+      },
+      "requires": "pinned local kratt-prime peer",
+      "timeout_ms": 2000,
+      "versions": [
+        "osrf/1"
+      ]
+    }
+  },
+  "production_admission": "DENY",
+  "scope": "local engineering pair only",
+  "version": "osrf/1",
+  "wire": "4-byte big-endian length then exact sorted compact UTF-8 JSON, no BOM, duplicates or extensions"
+}

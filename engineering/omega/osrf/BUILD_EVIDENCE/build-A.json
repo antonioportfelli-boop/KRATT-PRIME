@@ -1,0 +1,40 @@
+{
+  "frame-9": {
+    "files": {
+      "LICENSE": "40be38e15e9dedf1ece5b9033db6ccf5991608c3c5de3ba830cfb54d34a3dd71",
+      "tools/host-probe/frame9_runtime.py": "ef1d1af2fa0765a5c95a21469ce82e133b4d8018decbc01501cb0e2dd8c200af",
+      "tools/host-probe/frame9_secure_probe.py": "c6101d1fd43d7bed80fce0e14b1596616310e8bfda886de3a21c65e596805ff7"
+    },
+    "artifact_sha256": "44c6ca609378cfd3c36b1f9bac741fc527c999f7f190979c89661b12f17eb648",
+    "source_commit": "dbf4574c7ac446154816590f95308a3f8c8f860f",
+    "source_tree": "8f31c2d3d4e6dbb0de17d489aa9ad5ed0bdb7c49",
+    "build_recipe_sha256": "8549742a56fc73364944d56bf35f344f92260a72e1b0f4d74c6391a939cb06f3"
+  },
+  "kratt-prime": {
+    "files": {
+      "LICENSE": "9c5b591204088205dbc5990bdc7e9ea3116484521d67cc4328146b1fd4d4cbf4",
+      "packages/kratt-core/src/contracts.mjs": "77609ec64720dbda889d9da30511cc15035ac89f5f5c7496113fbf30bb3df13b",
+      "packages/kratt-core/src/evidence-integrity.mjs": "97f8288d6236264ae98700035f89c9ae68bb84c0a653474533e156b34d336397",
+      "packages/kratt-core/src/fabric-event.mjs": "da3c55e7e44e52d94c34c3767a38aa6f781f61a8186d53a122ce097f98105d99",
+      "packages/kratt-core/src/frame9-host-bridge.mjs": "ba963c1104b83125047e84e84aeb998a3966181550ead675a76c7909b8a164f7",
+      "packages/kratt-core/src/frame9-manifest-review.mjs": "647a0d5b0e7dff3cc85ed0955167eaf49793677df5bb171627331ebc6706ba28",
+      "packages/kratt-core/src/hardware-capabilities.mjs": "c06f0e0794bb76e308e58de992a9a8c04c0690f7762dbb8e76b7a55fcef02970",
+      "packages/kratt-core/src/osrf-client.mjs": "33fc3aacf5632f564de5219ad8cb3fdd34f7c592ca639ac363262384aff339f8",
+      "packages/kratt-core/src/osrf-review.mjs": "cce50091aeaea5379de53648183c860d0ef0907d31415cbb604d27e1433174ec",
+      "packages/kratt-core/src/sovereign-cia-trust.mjs": "54fc5a7e1e16570eb2f5d70e726ed15e5bfd3d81fa0e4ea58d9447964881fd90",
+      "packages/kratt-core/src/sovereign-crf-source-identity.mjs": "97b22010135fdd7e340fc9c257acb449f12ec13a9c7e1bfc84b0ff7574dfa120",
+      "packages/kratt-core/src/sovereign-crf.mjs": "61c2e1708c5570ae6b7141b0886a8c9689e19060e986adf656e247e28ae8e0ef",
+      "packages/kratt-core/src/sovereign-release-preflight.mjs": "9074dafd5da2008b3b123ae341dcbffa8ad5be7a10fd48db42e4a7b410545f76",
+      "packages/kratt-core/src/w03-contracts.mjs": "d93c4c458c087ad03124afe233a27f3483dc94df05f4ea90554fe029941d0348",
+      "packages/kratt-core/src/w03-host.mjs": "0742383b57f8bb2ac1be4ae2be24c2e8c3d243ccd5f61e5ac806e0f90428c4a4",
+      "packages/kratt-core/src/w03-observation-proof.mjs": "1de556a8cf8b10b2f7ef1eaa89ba575da4296791ccfb9f900caa97c19762417e",
+      "packages/kratt-core/src/w03-source-authority.mjs": "981ebca0f6151064e21e7b2b7c196f745822a07248d78e76725668706edb4c58",
+      "packages/kratt-orchestrator/src/omega/function-graph.mjs": "3eab94d52e4d1c3358692bc57dbc7c87e33c26b7eaacfe3746d9af3c206221f3",
+      "packages/kratt-orchestrator/src/omega/osrf-plan.mjs": "6cae55ba86dc4e457f49bfedb188770256fd9b37620101a534792be8b6884d66"
+    },
+    "artifact_sha256": "66edf3438771453692af15857276e317db6c0654c7b2b26a07b885ed18c24516",
+    "source_commit": "aae36491e8289060e16313fd7f758d18a2f5cc84",
+    "source_tree": "0876bb352daa54257babca234a81538ca28e4a74",
+    "build_recipe_sha256": "8549742a56fc73364944d56bf35f344f92260a72e1b0f4d74c6391a939cb06f3"
+  }
+}

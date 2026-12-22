@@ -1,0 +1,75 @@
+{
+  "declared": {
+    "frame-9": {
+      "artifact_sha256": "44c6ca609378cfd3c36b1f9bac741fc527c999f7f190979c89661b12f17eb648",
+      "build_recipe_sha256": "8549742a56fc73364944d56bf35f344f92260a72e1b0f4d74c6391a939cb06f3",
+      "component_id": "frame-9",
+      "component_role": "observation",
+      "component_version": "0.2.0",
+      "contract_sha256": "668184a204ae26a049c201f7aa90b169f7900c91787f6a72eed40771fa695071",
+      "dependencies": [],
+      "health_protocol": "osrf/1.health",
+      "provided_capabilities": [
+        "host.manifest.observe"
+      ],
+      "repository_id": 1408364881,
+      "required_capabilities": [],
+      "resource_profile": {
+        "connections": 1,
+        "in_flight": 1,
+        "timeout_ms": 2000,
+        "workers": 1
+      },
+      "runtime_abi_version": "osrf/1",
+      "schema": "osrf-component/1",
+      "shutdown_policy": "drain-then-close",
+      "source_commit": "dbf4574c7ac446154816590f95308a3f8c8f860f",
+      "source_tree": "8f31c2d3d4e6dbb0de17d489aa9ad5ed0bdb7c49",
+      "supported_platforms": [
+        "linux-x86_64"
+      ]
+    },
+    "kratt-prime": {
+      "artifact_sha256": "66edf3438771453692af15857276e317db6c0654c7b2b26a07b885ed18c24516",
+      "build_recipe_sha256": "8549742a56fc73364944d56bf35f344f92260a72e1b0f4d74c6391a939cb06f3",
+      "component_id": "kratt-prime",
+      "component_role": "processing",
+      "component_version": "1.0.0",
+      "contract_sha256": "668184a204ae26a049c201f7aa90b169f7900c91787f6a72eed40771fa695071",
+      "dependencies": [
+        {
+          "id": "frame-9",
+          "optional": false,
+          "version": "0.2.0"
+        }
+      ],
+      "health_protocol": "osrf/1.health",
+      "provided_capabilities": [
+        "host.manifest.review"
+      ],
+      "repository_id": 1440426380,
+      "required_capabilities": [
+        "host.manifest.observe"
+      ],
+      "resource_profile": {
+        "connections": 1,
+        "in_flight": 1,
+        "timeout_ms": 2000,
+        "workers": 1
+      },
+      "runtime_abi_version": "osrf/1",
+      "schema": "osrf-component/1",
+      "shutdown_policy": "drain-then-close",
+      "source_commit": "aae36491e8289060e16313fd7f758d18a2f5cc84",
+      "source_tree": "0876bb352daa54257babca234a81538ca28e4a74",
+      "supported_platforms": [
+        "linux-x86_64"
+      ]
+    }
+  },
+  "granted_capabilities": [],
+  "missing": [
+    "goliath-os"
+  ],
+  "runtime_registration": "NOT_RUN"
+}
