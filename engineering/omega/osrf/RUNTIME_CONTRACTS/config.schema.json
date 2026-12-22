@@ -1,0 +1,82 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "components": {
+      "const": [
+        "frame-9",
+        "kratt-prime"
+      ]
+    },
+    "diagnostics": {
+      "const": {
+        "read_only": true
+      }
+    },
+    "identity": {
+      "const": {
+        "issuer": "test-session-only",
+        "lifetime_s": 300,
+        "tenant": "local"
+      }
+    },
+    "logging": {
+      "const": {
+        "private_keys": false,
+        "raw_errors": false
+      }
+    },
+    "policy": {
+      "const": {
+        "dispatch": false,
+        "execution": false,
+        "external_routes": []
+      }
+    },
+    "recovery": {
+      "const": {
+        "automatic": false
+      }
+    },
+    "resources": {
+      "const": {
+        "disk_budget_bytes_advisory": 1048576,
+        "memory_mib_advisory": 256,
+        "process_deadline_s": 10,
+        "queue": 1,
+        "workers_per_component": 1
+      }
+    },
+    "runtime": {
+      "const": {
+        "abi": "osrf/1",
+        "authority": "NONE",
+        "profile": "isolated-engineering"
+      }
+    },
+    "storage": {
+      "const": {
+        "mode": "no-ack"
+      }
+    },
+    "transport": {
+      "const": {
+        "max_frame": 65536,
+        "tls": "1.3",
+        "type": "inherited-socketpair"
+      }
+    }
+  },
+  "required": [
+    "runtime",
+    "components",
+    "transport",
+    "identity",
+    "policy",
+    "storage",
+    "resources",
+    "logging",
+    "diagnostics",
+    "recovery"
+  ],
+  "type": "object"
+}

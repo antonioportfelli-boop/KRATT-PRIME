@@ -1,0 +1,144 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "artifact_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "build_recipe_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "component_id": {
+      "enum": [
+        "frame-9",
+        "kratt-prime"
+      ]
+    },
+    "component_role": {
+      "enum": [
+        "observation",
+        "processing"
+      ]
+    },
+    "component_version": {
+      "pattern": "^[0-9]+[.][0-9]+[.][0-9]+$",
+      "type": "string"
+    },
+    "contract_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "dependencies": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "frame-9",
+              "kratt-prime"
+            ]
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "version": {
+            "pattern": "^[0-9]+[.][0-9]+[.][0-9]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "optional"
+        ],
+        "type": "object"
+      },
+      "maxItems": 64,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "health_protocol": {
+      "const": "osrf/1.health"
+    },
+    "provided_capabilities": {
+      "items": {
+        "enum": [
+          "host.manifest.observe",
+          "host.manifest.review"
+        ]
+      },
+      "maxItems": 64,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "repository_id": {
+      "enum": [
+        1408364881,
+        1440426380
+      ]
+    },
+    "required_capabilities": {
+      "items": {
+        "enum": [
+          "host.manifest.observe",
+          "host.manifest.review"
+        ]
+      },
+      "maxItems": 64,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "resource_profile": {
+      "const": {
+        "connections": 1,
+        "in_flight": 1,
+        "timeout_ms": 2000,
+        "workers": 1
+      }
+    },
+    "runtime_abi_version": {
+      "const": "osrf/1"
+    },
+    "schema": {
+      "const": "osrf-component/1"
+    },
+    "shutdown_policy": {
+      "const": "drain-then-close"
+    },
+    "source_commit": {
+      "pattern": "^[a-f0-9]{40}$",
+      "type": "string"
+    },
+    "source_tree": {
+      "pattern": "^[a-f0-9]{40}$",
+      "type": "string"
+    },
+    "supported_platforms": {
+      "const": [
+        "linux-x86_64"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "component_id",
+    "component_role",
+    "component_version",
+    "runtime_abi_version",
+    "repository_id",
+    "source_commit",
+    "source_tree",
+    "artifact_sha256",
+    "build_recipe_sha256",
+    "contract_sha256",
+    "supported_platforms",
+    "dependencies",
+    "required_capabilities",
+    "provided_capabilities",
+    "health_protocol",
+    "resource_profile",
+    "shutdown_policy"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,14 @@
+{
+  "components": {
+    "frame-9": {
+      "artifact_sha256": "44c6ca609378cfd3c36b1f9bac741fc527c999f7f190979c89661b12f17eb648",
+      "source_commit": "dbf4574c7ac446154816590f95308a3f8c8f860f",
+      "source_tree": "8f31c2d3d4e6dbb0de17d489aa9ad5ed0bdb7c49"
+    },
+    "kratt-prime": {
+      "artifact_sha256": "66edf3438771453692af15857276e317db6c0654c7b2b26a07b885ed18c24516",
+      "source_commit": "aae36491e8289060e16313fd7f758d18a2f5cc84",
+      "source_tree": "0876bb352daa54257babca234a81538ca28e4a74"
+    }
+  }
+}

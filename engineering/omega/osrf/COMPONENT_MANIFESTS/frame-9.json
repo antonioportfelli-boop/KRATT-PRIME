@@ -1,0 +1,29 @@
+{
+  "artifact_sha256": "44c6ca609378cfd3c36b1f9bac741fc527c999f7f190979c89661b12f17eb648",
+  "build_recipe_sha256": "8549742a56fc73364944d56bf35f344f92260a72e1b0f4d74c6391a939cb06f3",
+  "component_id": "frame-9",
+  "component_role": "observation",
+  "component_version": "0.2.0",
+  "contract_sha256": "668184a204ae26a049c201f7aa90b169f7900c91787f6a72eed40771fa695071",
+  "dependencies": [],
+  "health_protocol": "osrf/1.health",
+  "provided_capabilities": [
+    "host.manifest.observe"
+  ],
+  "repository_id": 1408364881,
+  "required_capabilities": [],
+  "resource_profile": {
+    "connections": 1,
+    "in_flight": 1,
+    "timeout_ms": 2000,
+    "workers": 1
+  },
+  "runtime_abi_version": "osrf/1",
+  "schema": "osrf-component/1",
+  "shutdown_policy": "drain-then-close",
+  "source_commit": "dbf4574c7ac446154816590f95308a3f8c8f860f",
+  "source_tree": "8f31c2d3d4e6dbb0de17d489aa9ad5ed0bdb7c49",
+  "supported_platforms": [
+    "linux-x86_64"
+  ]
+}

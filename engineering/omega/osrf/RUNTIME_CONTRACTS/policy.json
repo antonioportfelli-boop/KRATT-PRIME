@@ -1,0 +1,26 @@
+{
+  "allow": [
+    {
+      "contract": "frame9.host-capability-manifest/v1",
+      "delivery": "one session, no retry",
+      "from": "frame-9",
+      "limit": 32768,
+      "operation": "observe",
+      "tenant": "local",
+      "to": "kratt-prime"
+    }
+  ],
+  "blocked": [
+    "goliath-os",
+    "observe-native",
+    "dispatch",
+    "settle",
+    "publish"
+  ],
+  "cerberus_attestation": null,
+  "default": "DENY",
+  "external": false,
+  "granted_business_capabilities": [],
+  "revision": 1,
+  "scope": "pair engineering test only"
+}
