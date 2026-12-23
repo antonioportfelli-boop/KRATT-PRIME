@@ -94,6 +94,7 @@ export async function acquireSourceGenome({
   maxFileBytes = 25 * 1024 * 1024,
   maxTotalBytes = 512 * 1024 * 1024,
   observedAt = new Date().toISOString(),
+  includeFileBytes = false,
 } = {}) {
   if (!repository || typeof listRefs !== 'function' || typeof getCommit !== 'function' ||
       typeof getTree !== 'function' || typeof getBlob !== 'function')
@@ -191,5 +192,8 @@ export async function acquireSourceGenome({
       treeEntries: tree.entries.length, directoryEntries: directoryCount,
       blobEntries: blobs.length, uniqueBlobsFetched: blobPromises.size, totalBytes, observedAt,
     }),
+    ...(includeFileBytes ? { filesForPersistence: Object.freeze(files.map(file => Object.freeze({
+      ...file, bytes: new Uint8Array(file.bytes),
+    }))) } : {}),
   });
 }
