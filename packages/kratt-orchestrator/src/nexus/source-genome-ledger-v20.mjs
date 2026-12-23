@@ -25,6 +25,9 @@ const json = canonicalJson;
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const validRef = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,255}$/.test(value) &&
   !value.startsWith('/') && !value.endsWith('/') && !value.split('/').some(part => !part || part === '.' || part === '..');
+const validPath = value => typeof value === 'string' && value.length > 0 && value.length <= 1024 &&
+  !value.startsWith('/') && !value.endsWith('/') && !value.includes('\\') && !value.includes(':') &&
+  !value.includes('\0') && !value.split('/').some(part => !part || part === '.' || part === '..');
 
 function normalizeRepository(input) {
   const required = ['provider', 'repositoryId', 'ownerId', 'fullName', 'canonicalUrl', 'visibility', 'defaultBranch'];
@@ -44,7 +47,7 @@ function normalizeRepository(input) {
 }
 
 export function fingerprintSourceFile({ path, bytes, language, classification = 'SOURCE', mode = '100644', gitObjectFormat = 'sha1' } = {}) {
-  if (!validRef(path) || path.includes('\\') || path.startsWith('/')) fail('SOURCE_PATH_INVALID');
+  if (!validPath(path)) fail('SOURCE_PATH_INVALID');
   if (!(bytes instanceof Uint8Array) || types.isProxy(bytes)) fail('SOURCE_BYTES_INVALID');
   if (!/^[A-Za-z][A-Za-z0-9_+#.-]{0,47}$/.test(language ?? '') ||
       !['SOURCE', 'TEST', 'DOC', 'CONFIG', 'GENERATED', 'DEPENDENCY', 'BINARY', 'UNKNOWN'].includes(classification))
@@ -110,7 +113,11 @@ export function buildSourceGenomeSnapshot({ repository, revision, files } = {}) 
 }
 
 export function compareSourceGenomes(previous, current, { currentAccess = 'ACCESSIBLE' } = {}) {
-  if (!previous || !current || previous.repository.repositoryId !== current.repository.repositoryId)
+  const previousRepository = previous?.repository;
+  const currentRepository = current?.repository;
+  if (!previousRepository || !currentRepository ||
+      previousRepository.provider !== currentRepository.provider ||
+      String(previousRepository.repositoryId) !== String(currentRepository.repositoryId))
     fail('REPOSITORY_IDENTITY_MISMATCH');
   if (currentAccess !== 'ACCESSIBLE') return Object.freeze({ state: currentAccess === 'NOT_FOUND'
     ? 'UNKNOWN_NOT_FOUND' : 'BLOCKED', deletionConfirmed: false, reason: currentAccess === 'NOT_FOUND'
@@ -133,10 +140,11 @@ export async function recordSourceGenomeSnapshot(pool, input, observedAt = new D
     await client.query('BEGIN'); transactionOpen = true;
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [snapshot.repository.provider + ':' + snapshot.repository.repositoryId]);
     const inserted = await client.query('INSERT INTO source_genome_snapshots ' +
-      '(snapshot_id, schema_version, repository_id, provider, commit_sha, tree_sha, manifest_sha256, metrics, observed_at) ' +
-      'VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9) ON CONFLICT (snapshot_id) DO NOTHING RETURNING snapshot_id',
+      '(snapshot_id, schema_version, repository_id, provider, commit_sha, tree_sha, parent_shas, refs, manifest_sha256, metrics, observed_at) ' +
+      'VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10::jsonb,$11) ON CONFLICT (snapshot_id) DO NOTHING RETURNING snapshot_id',
     [snapshot.snapshotId, snapshot.schema, String(snapshot.repository.repositoryId), snapshot.repository.provider,
-      snapshot.revision.commitSha, snapshot.revision.treeSha, snapshot.manifestSha256, JSON.stringify(snapshot.metrics), observedAt]);
+      snapshot.revision.commitSha, snapshot.revision.treeSha, JSON.stringify(snapshot.revision.parentShas),
+      JSON.stringify(snapshot.revision.refs), snapshot.manifestSha256, JSON.stringify(snapshot.metrics), observedAt]);
     await client.query('INSERT INTO source_genome_snapshot_files ' +
       '(snapshot_id, path, git_blob_sha, sha256, size_bytes, language, classification, mode, line_count) ' +
       'SELECT $1, f.path, f.git_blob_sha, f.sha256, f.size_bytes, f.language, f.classification, f.mode, f.line_count ' +
