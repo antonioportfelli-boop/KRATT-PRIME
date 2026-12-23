@@ -48,3 +48,32 @@ npm test
 npm run typecheck
 npm run build
 ```
+
+
+## Operator source-ingestion CLI
+
+An authenticated CLI is available for controlled source ingestion. It accepts a provider-scoped numeric repository allowlist only. It never writes repository code to PostgreSQL; it writes the existing NEXUS source metadata, content digests, ancestry and ref set.
+
+The source-discovery snapshot file must first be placed in a local read-only workspace. Provider credentials are supplied only through the process environment and are never printed.
+
+Dry run (no database writes):
+
+```sh
+NEXUS_SOURCE_CATALOG_PATH=/secure/source-discovery-snapshot.v1.json \
+NEXUS_SOURCE_REPOSITORY_ALLOWLIST=github:1440426380,github:1408364881,github:1441463057 \
+NEXUS_GITHUB_READ_TOKEN=<read-only-token> \
+node scripts/nexus-source-genome-ingest-v20.mjs --dry-run
+```
+
+Append-only PostgreSQL persistence requires both explicit gates and a previously migrated NEXUS V20.8 schema:
+
+```sh
+NEXUS_SOURCE_CATALOG_PATH=/secure/source-discovery-snapshot.v1.json \
+NEXUS_SOURCE_REPOSITORY_ALLOWLIST=github:1440426380,github:1408364881,github:1441463057 \
+NEXUS_GITHUB_READ_TOKEN=<read-only-token> \
+NEXUS_DATABASE_URL=<TLS-verified-postgres-url> \
+NEXUS_SCHEMA_READY=YES NEXUS_SOURCE_PERSIST=YES \
+node scripts/nexus-source-genome-ingest-v20.mjs --persist
+```
+
+The allowlist is mandatory and capped at 20 repositories. Only GET requests are permitted. Persistence does not apply migrations, does not execute recovered code, and does not grant runtime, dispatch, settlement or production authority.
