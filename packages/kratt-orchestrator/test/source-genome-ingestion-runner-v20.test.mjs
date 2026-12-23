@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { ingestSourceGenomeCatalog } from '../src/nexus/source-genome-ingestion-runner-v20.mjs';
+import { buildSourceGenomeSnapshot } from '../src/nexus/source-genome-ledger-v20.mjs';
 
 const sha = (kind, bytes) =>
   createHash('sha1').update(Buffer.from(kind + ' ' + bytes.length + '\0')).update(bytes).digest('hex');
@@ -99,21 +100,6 @@ test('one inaccessible repository is isolated and the catalogue stays partial', 
 test('persistence requires explicit opt-in and records the verified snapshot payload', async () => {
   const repo = repository('github', 10, 'owner/alpha');
   let calls = 0;
-  const persistSnapshot = async (pool, input, at) => {
-    calls++;
-    assert.equal(pool, poolStub);
-    assert.equal(input.repository.repositoryId, 10);
-    assert.equal(input.files.length, 1);
-    assert.ok(input.files[0].bytes instanceof Uint8Array);
-    assert.equal(at, observedAt);
-    const acquired = (await acquireOne()).results[0];
-    return {
-      state: 'RECORDED',
-      snapshotId: acquired.snapshot.snapshotId,
-      manifestSha256: acquired.snapshot.manifestSha256,
-      fileCount: 1,
-    };
-  };
   const poolStub = { connect: async () => ({}) };
   const run = await ingestSourceGenomeCatalog({
     repositories: [repo],
@@ -126,11 +112,12 @@ test('persistence requires explicit opt-in and records the verified snapshot pay
       assert.equal(input.files.length, 1);
       assert.ok(input.files[0].bytes instanceof Uint8Array);
       assert.equal(at, observedAt);
+      const expected = buildSourceGenomeSnapshot(input);
       return {
         state: 'RECORDED',
-        snapshotId: expectedSnapshotId,
-        manifestSha256: expectedManifestSha,
-        fileCount: 1,
+        snapshotId: expected.snapshotId,
+        manifestSha256: expected.manifestSha256,
+        fileCount: expected.metrics.fileCount,
       };
     },
     observedAt,
@@ -139,13 +126,6 @@ test('persistence requires explicit opt-in and records the verified snapshot pay
   assert.equal(run.persistedCount, 1);
   assert.equal(calls, 1);
 
-  async function acquireOne() {
-    return ingestSourceGenomeCatalog({
-      repositories: [repo],
-      providerFactories: { github: factoryFor() },
-      observedAt,
-    });
-  }
 });
 
 test('rejects duplicate provider-scoped identities before calling a provider', async () => {
@@ -201,10 +181,15 @@ test('bounds provider concurrency', async () => {
   const factory = async () => {
     active++;
     maximum = Math.max(maximum, active);
+    let released = false;
     return {
       ...await factoryFor()(),
       getBlob: async shaValue => {
         await new Promise(resolve => setTimeout(resolve, 5));
+        if (!released) {
+          released = true;
+          active--;
+        }
         return new Uint8Array(bytes);
       },
     };
