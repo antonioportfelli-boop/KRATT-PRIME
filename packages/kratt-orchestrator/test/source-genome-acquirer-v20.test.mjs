@@ -87,7 +87,12 @@ test('rejects symlinks rather than following untrusted repository paths', async 
 });
 
 test('rejects an incorrect blob digest and does not return a partial snapshot', async () => {
-  const f = fixture({ getBlob: async () => Buffer.from('tampered') });
+  const f = fixture();
+  const originalGetBlob = f.getBlob;
+  f.getBlob = async sha => {
+    const original = await originalGetBlob(sha);
+    return Buffer.alloc(original.byteLength, 0x78);
+  };
   await assert.rejects(() => acquireSourceGenome(f), /SOURCE_BLOB_HASH_MISMATCH/);
 });
 
