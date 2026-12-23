@@ -145,12 +145,22 @@ export async function recordSourceGenomeSnapshot(pool, input, observedAt = new D
     [snapshot.snapshotId, snapshot.schema, String(snapshot.repository.repositoryId), snapshot.repository.provider,
       snapshot.revision.commitSha, snapshot.revision.treeSha, JSON.stringify(snapshot.revision.parentShas),
       JSON.stringify(snapshot.revision.refs), snapshot.manifestSha256, JSON.stringify(snapshot.metrics), observedAt]);
+    const persistedFiles = snapshot.files.map(file => ({
+      path: file.path,
+      git_blob_sha: file.gitBlobSha,
+      sha256: file.sha256,
+      size_bytes: file.sizeBytes,
+      language: file.language,
+      classification: file.classification,
+      mode: file.mode,
+      line_count: file.lineCount,
+    }));
     await client.query('INSERT INTO source_genome_snapshot_files ' +
       '(snapshot_id, path, git_blob_sha, sha256, size_bytes, language, classification, mode, line_count) ' +
       'SELECT $1, f.path, f.git_blob_sha, f.sha256, f.size_bytes, f.language, f.classification, f.mode, f.line_count ' +
       'FROM jsonb_to_recordset($2::jsonb) AS f(path text, git_blob_sha text, sha256 text, ' +
       'size_bytes bigint, language text, classification text, mode text, line_count bigint) ' +
-      'ON CONFLICT (snapshot_id, path) DO NOTHING', [snapshot.snapshotId, JSON.stringify(snapshot.files)]);
+      'ON CONFLICT (snapshot_id, path) DO NOTHING', [snapshot.snapshotId, JSON.stringify(persistedFiles)]);
     const rows = await client.query('SELECT path, git_blob_sha AS "gitBlobSha", sha256, size_bytes AS "sizeBytes", ' +
       'language, classification, mode, line_count AS "lineCount" FROM source_genome_snapshot_files ' +
       'WHERE snapshot_id=$1 ORDER BY path COLLATE "C"', [snapshot.snapshotId]);
