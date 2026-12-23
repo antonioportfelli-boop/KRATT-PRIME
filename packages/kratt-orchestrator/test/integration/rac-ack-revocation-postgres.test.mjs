@@ -35,7 +35,7 @@ async function fixture(t){
   s?.body?.eventDigest===digest('drc-delivered-event',e)&&
   trust.verify('drc-jackbot-readback-v1',s,{component:'jackbot',tenant,sourceSha,now});
  const store=pool=>createDrcInboxOutbox({pool,accountId,verifyReadback});
- await store(pg).receive(p,wire);
+ await store(pg).receive(p,wire,grantDigest);
  await store(pg).settle(p,wire,{status:'COMPLETED',journal:{eventId:event.eventId},bundle});
  const ack=(db=pg,override=proof,grant=grantDigest)=>store(db).acknowledge(p,wire,event,override,proof.body.challenge,grant);
  const revoke=(db=pg,grant=grantDigest)=>persistDrcRevocation({pool:db,accountId,grantDigest:grant,
