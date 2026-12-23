@@ -10,3 +10,4 @@ export {
 } from './source-genome-ledger-v20.mjs';
 
 export { acquireSourceGenome, classifySourcePath } from './source-genome-acquirer-v20.mjs';
+export { createGitHubSourceProvider, acquireGitHubSourceGenome } from './source-genome-github-provider-v20.mjs';
