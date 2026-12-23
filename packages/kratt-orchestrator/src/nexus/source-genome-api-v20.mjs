@@ -12,3 +12,8 @@ export {
 export { acquireSourceGenome, classifySourcePath } from './source-genome-acquirer-v20.mjs';
 export { createGitHubSourceProvider, acquireGitHubSourceGenome } from './source-genome-github-provider-v20.mjs';
 export { createGitLabSourceProvider, acquireGitLabSourceGenome } from './source-genome-gitlab-provider-v20.mjs';
+
+export {
+  ingestSourceGenomeCatalog,
+  SOURCE_INGESTION_SCHEMA,
+} from './source-genome-ingestion-runner-v20.mjs';
