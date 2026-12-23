@@ -2,7 +2,6 @@
 import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Pool } from 'pg';
 import { createGitHubSourceProvider } from '../packages/kratt-orchestrator/src/nexus/source-genome-github-provider-v20.mjs';
 import { createGitLabSourceProvider } from '../packages/kratt-orchestrator/src/nexus/source-genome-gitlab-provider-v20.mjs';
 import { ingestSourceGenomeCatalog } from '../packages/kratt-orchestrator/src/nexus/source-genome-ingestion-runner-v20.mjs';
@@ -101,7 +100,13 @@ async function createPool(env, PoolClass) {
   if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.username || !url.password ||
       (url.searchParams.has('sslmode') && url.searchParams.get('sslmode') !== 'verify-full'))
     fail('NEXUS_DATABASE_URL_INVALID');
-  const pool = new PoolClass({
+  let Driver = PoolClass;
+  if (!Driver) {
+    try { Driver = (await import('pg')).Pool; }
+    catch { fail('NEXUS_POSTGRES_DRIVER_UNAVAILABLE'); }
+  }
+  if (typeof Driver !== 'function') fail('NEXUS_POSTGRES_DRIVER_UNAVAILABLE');
+  const pool = new Driver({
     connectionString: env.NEXUS_DATABASE_URL,
     ssl: { rejectUnauthorized: true },
     max: 2,
@@ -147,7 +152,7 @@ export async function runNexusSourceIngestion({
   env = process.env,
   argv = process.argv.slice(2),
   fetchImpl = globalThis.fetch,
-  PoolClass = Pool,
+  PoolClass,
 } = {}) {
   if (argv.length > 1 || (argv.length === 1 && !['--dry-run', '--persist'].includes(argv[0])))
     fail('NEXUS_CLI_ARGUMENT_INVALID');
