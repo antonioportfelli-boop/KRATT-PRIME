@@ -12,7 +12,7 @@ CREATE TABLE source_genome_snapshots (
   metrics jsonb NOT NULL CHECK (jsonb_typeof(metrics) = 'object'),
   observed_at timestamptz NOT NULL,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  UNIQUE (repository_id, commit_sha, tree_sha, manifest_sha256)
+  UNIQUE (provider, repository_id, commit_sha, tree_sha, manifest_sha256)
 );
 CREATE TABLE source_genome_snapshot_files (
   snapshot_id text NOT NULL REFERENCES source_genome_snapshots(snapshot_id),

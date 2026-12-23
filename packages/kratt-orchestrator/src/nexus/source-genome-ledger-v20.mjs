@@ -4,6 +4,7 @@ import { types } from 'node:util';
 export const SOURCE_GENOME_SCHEMA = '3xtrinity.source-genome/v1';
 const SHA1 = /^[a-f0-9]{40}$/;
 const SHA256 = /^[a-f0-9]{64}$/;
+const compareOrdinal = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const HOSTS = Object.freeze({ github: 'github.com', gitlab: 'gitlab.com' });
 const fail = code => { throw new TypeError(code); };
 const isRecord = value => value !== null && typeof value === 'object' &&
@@ -74,11 +75,11 @@ export function buildSourceGenomeSnapshot({ repository, revision, files } = {}) 
     if (!exact(ref, ['name', 'commitSha']) || !validRef(ref.name) ||
         (!SHA1.test(ref.commitSha ?? '') && !SHA256.test(ref.commitSha ?? ''))) fail('REF_INVALID');
     return { name: ref.name, commitSha: ref.commitSha };
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  }).sort((a, b) => compareOrdinal(a.name, b.name));
   if (new Set(refs.map(ref => ref.name)).size !== refs.length) fail('REF_DUPLICATE');
   if (!Array.isArray(files) || files.length > 25000) fail('FILE_LIST_INVALID');
   const normalized = files.map(file => fingerprintSourceFile({ ...file, gitObjectFormat:
-    (revision.commitSha.length === 64 ? 'sha256' : 'sha1') })).sort((a, b) => a.path.localeCompare(b.path));
+    (revision.commitSha.length === 64 ? 'sha256' : 'sha1') })).sort((a, b) => compareOrdinal(a.path, b.path));
   if (new Set(normalized.map(file => file.path)).size !== normalized.length) fail('SOURCE_PATH_DUPLICATE');
   const byClass = Object.create(null), byLanguage = Object.create(null), blobs = new Map();
   for (const file of normalized) {
@@ -98,7 +99,7 @@ export function buildSourceGenomeSnapshot({ repository, revision, files } = {}) 
     physicalSourceLines: normalized.some(file => file.classification === 'SOURCE' && file.lineCount === null)
       ? null : normalized.filter(file => file.classification === 'SOURCE').reduce((n, file) => n + file.lineCount, 0),
     logicalSourceLines: null, testLines: null, commentLines: null, blankLines: null,
-    languageDistribution: Object.freeze(Object.fromEntries(Object.entries(byLanguage).sort(([a], [b]) => a.localeCompare(b)))) });
+    languageDistribution: Object.freeze(Object.fromEntries(Object.entries(byLanguage).sort(([a], [b]) => compareOrdinal(a, b)))) });
   const manifest = normalized.map(({ path, gitBlobSha, sha256: digest, sizeBytes, language, classification, mode, lineCount }) =>
     ({ path, gitBlobSha, sha256: digest, sizeBytes, language, classification, mode, lineCount }));
   const manifestSha256 = sha256(Buffer.from(json(manifest)));
@@ -130,7 +131,7 @@ export async function recordSourceGenomeSnapshot(pool, input, observedAt = new D
   let transactionOpen = false;
   try {
     await client.query('BEGIN'); transactionOpen = true;
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [snapshot.repository.repositoryId]);
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [snapshot.repository.provider + ':' + snapshot.repository.repositoryId]);
     const inserted = await client.query('INSERT INTO source_genome_snapshots ' +
       '(snapshot_id, schema_version, repository_id, provider, commit_sha, tree_sha, manifest_sha256, metrics, observed_at) ' +
       'VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9) ON CONFLICT (snapshot_id) DO NOTHING RETURNING snapshot_id',
@@ -144,7 +145,7 @@ export async function recordSourceGenomeSnapshot(pool, input, observedAt = new D
       'ON CONFLICT (snapshot_id, path) DO NOTHING', [snapshot.snapshotId, JSON.stringify(snapshot.files)]);
     const rows = await client.query('SELECT path, git_blob_sha AS "gitBlobSha", sha256, size_bytes AS "sizeBytes", ' +
       'language, classification, mode, line_count AS "lineCount" FROM source_genome_snapshot_files ' +
-      'WHERE snapshot_id=$1 ORDER BY path', [snapshot.snapshotId]);
+      'WHERE snapshot_id=$1 ORDER BY path COLLATE "C"', [snapshot.snapshotId]);
     const actual = rows.rows.map(row => ({ ...row, sizeBytes: Number(row.sizeBytes), lineCount: row.lineCount === null ? null : Number(row.lineCount) }));
     if (JSON.stringify(actual) !== JSON.stringify(snapshot.files)) fail('SOURCE_GENOME_PERSISTENCE_MISMATCH');
     const eventId = sha256(Buffer.from('SOURCE_SNAPSHOT_RECORDED\n' + snapshot.snapshotId));

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { buildSourceGenomeSnapshot, compareSourceGenomes, fingerprintSourceFile, recordSourceGenomeSnapshot } from '../src/nexus/source-genome-ledger-v20.mjs';
+import { buildRegistry as buildNexusRegistry, buildSourceGenomeSnapshot as buildAdapterSnapshot } from '../src/nexus/source-genome-api-v20.mjs';
 
 const hash = (value, alg='sha1') => createHash(alg).update(value).digest('hex');
 const repo = { provider:'github', repositoryId:1440426380, ownerId:301587961,
@@ -12,6 +13,29 @@ const revision = { commitSha:'a'.repeat(40), treeSha:'b'.repeat(40), parentShas:
 const file = (path, text, classification='SOURCE') => ({ path, bytes:new TextEncoder().encode(text), language:'JavaScript', classification });
 const snapshot = (items=[file('src/a.mjs','export const a=1;\n'), file('test/a.test.mjs','test(1)\n','TEST')]) =>
   buildSourceGenomeSnapshot({ repository:repo, revision, files:items });
+
+
+test('public NEXUS adapter exposes the existing registry and source-genome API', () => {
+  assert.equal(typeof buildNexusRegistry, 'function');
+  assert.equal(buildAdapterSnapshot, buildSourceGenomeSnapshot);
+});
+
+test('source paths and refs use locale-independent ordinal ordering', () => {
+  const mixedRevision = {
+    ...revision,
+    refs: [
+      { name:'a', commitSha:revision.commitSha },
+      { name:'A', commitSha:revision.parentShas[0] },
+    ],
+  };
+  const ordered = buildSourceGenomeSnapshot({
+    repository:repo,
+    revision:mixedRevision,
+    files:[file('src/a.mjs','lower\n'), file('src/A.mjs','upper\n')],
+  });
+  assert.deepEqual(ordered.revision.refs.map(ref => ref.name), ['A','a']);
+  assert.deepEqual(ordered.files.map(item => item.path), ['src/A.mjs','src/a.mjs']);
+});
 
 test('measures exact Git blob identity and independent SHA-256 from bytes', () => {
   const bytes = Buffer.from('hello\n');
