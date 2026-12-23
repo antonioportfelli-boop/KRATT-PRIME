@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { recordSourceGenomeSnapshot } from '../src/nexus/source-genome-ledger-v20.mjs';
-import { poolFor } from './integration/inference-fixture.mjs';
 
 const skip = !process.env.KRATT_INFERENCE_TEST_DATABASE_URL && 'disposable PostgreSQL 17 test database required';
 const migrationFiles = [
@@ -38,6 +37,7 @@ const files = [
 test('NEXUS migrations persist immutable source revision ancestry, refs, files and event', {
   skip, timeout: 20000,
 }, async t => {
+  const { poolFor } = await import('./integration/inference-fixture.mjs');
   const schema = 'test_' + randomUUID().replaceAll('-', '');
   const pool = poolFor(schema);
   t.after(async () => {
