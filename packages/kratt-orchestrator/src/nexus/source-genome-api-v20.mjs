@@ -17,3 +17,8 @@ export {
   ingestSourceGenomeCatalog,
   SOURCE_INGESTION_SCHEMA,
 } from './source-genome-ingestion-runner-v20.mjs';
+
+export {
+  FRAME_SOURCE_GENOME_SCHEMA,
+  verifyFrameSourceGenomeObservation,
+} from './source-genome-frame-observation-v20.mjs';
