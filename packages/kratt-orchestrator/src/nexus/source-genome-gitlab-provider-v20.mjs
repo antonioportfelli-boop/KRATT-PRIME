@@ -6,7 +6,6 @@ const SHA256 = /^[a-f0-9]{64}$/;
 const fail = code => { throw new TypeError(code); };
 const ordinal = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const SAFE_MODES = new Set(['100644', '100755', '120000', '160000']);
-const BASE64_UNUSED = null;
 
 function bounded(value, name, minimum, maximum) {
   if (!Number.isSafeInteger(value) || value < minimum || value > maximum) fail(name + '_INVALID');
@@ -44,7 +43,7 @@ async function readJson(request, target, operation) {
   try {
     response = await request(target, {
       method: 'GET',
-      headers: { accept: 'application/json', 'x-gitlab-api-version': 'v4' },
+      headers: { accept: 'application/json' },
     });
   } catch {
     fail('GITLAB_' + operation + '_NETWORK_ERROR');
@@ -313,7 +312,7 @@ export function createGitLabSourceProvider({
     try {
       response = await request(target(projectEndpoint + '/repository/blobs/' + sha + '/raw'), {
         method: 'GET',
-        headers: { accept: 'application/octet-stream', 'x-gitlab-api-version': 'v4' },
+        headers: { accept: 'application/octet-stream' },
       });
     } catch {
       fail('GITLAB_BLOB_NETWORK_ERROR');

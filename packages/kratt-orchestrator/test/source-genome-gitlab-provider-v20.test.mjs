@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { acquireGitLabSourceGenome, createGitLabSourceProvider } from '../src/nexus/source-genome-gitlab-provider-v20.mjs';
 
-const apiBase = 'https://gitlab.test/api/v4';
+const apiBase = 'https://gitlab.com/api/v4';
 const repository = {
   provider: 'gitlab',
   repositoryId: 86121543,
@@ -121,7 +121,7 @@ test('GitLab adapter verifies numeric project identity, paginates refs/tree, and
   assert.equal(result.snapshot.metrics.documentationFiles,1);
   assert.equal(result.snapshot.files.find(file=>file.path==='src/recovered.mjs').gitBlobSha,sourceBlobSha);
   assert.ok(request.calls.every(call=>call.init.method==='GET'));
-  assert.ok(request.calls.every(call=>call.init.headers['x-gitlab-api-version']==='v4'));
+  assert.ok(request.calls.every(call=>call.init.headers.accept));
 });
 
 test('GitLab adapter denies mismatched provider-native project identity and visibility', async () => {
