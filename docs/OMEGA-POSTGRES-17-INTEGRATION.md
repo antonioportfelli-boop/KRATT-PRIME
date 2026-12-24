@@ -53,3 +53,9 @@ A green workflow proves that the exact tested commit passed these OMEGA and NEXU
 - `productionAdmission = DENY`
 
 The workflow creates inspectable test artifacts with 30-day retention. Human review remains required before any later integration or admission decision.
+
+## Exact candidate binding
+
+For pull-request events, the workflow explicitly checks out `github.event.pull_request.head.sha`, not GitHub's synthetic `refs/pull/<number>/merge` commit. The evidence writer independently runs `git rev-parse HEAD`, requires it to equal the PR head SHA, and records the exact checked-out commit as `commit_sha` and `candidate_head_sha`. The synthetic/event SHA is recorded separately as `github_event_sha`; it is never substituted for the candidate source identity.
+
+The first successful integration proof (run 51653125250) was a push event and therefore used the branch head SHA directly. The first combined OMEGA+NEXUS PR run (run 51661498546) passed all nine database cases, but its original v1 evidence identified the GitHub-generated PR merge commit in `commit_sha`. That artifact is retained as historical execution evidence but is not treated as an exact source-head attestation. The v2 workflow corrects this by checking out and validating the explicit PR head before the next database evidence run.
