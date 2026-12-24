@@ -6,6 +6,9 @@ on:
     paths:
       - "packages/kratt-core/src/postgres-omega-journal.mjs"
       - "packages/kratt-core/migrations/0005_omega_postgres_journal.sql"
+      - "packages/kratt-core/migrations/0006_omega_execution_lease.sql"
+      - "packages/kratt-core/src/postgres-omega-lease.mjs"
+      - "packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs"
       - "packages/kratt-orchestrator/src/omega/**"
       - "packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs"
       - "packages/kratt-orchestrator/test/integration/inference-fixture.mjs"
@@ -17,9 +20,13 @@ on:
   push:
     branches:
       - work/v23/postgres-17-12-omega-integration-proof
+      - work/v25/omega-lease-checkpoint-durability-20261225
     paths:
       - "packages/kratt-core/src/postgres-omega-journal.mjs"
       - "packages/kratt-core/migrations/0005_omega_postgres_journal.sql"
+      - "packages/kratt-core/migrations/0006_omega_execution_lease.sql"
+      - "packages/kratt-core/src/postgres-omega-lease.mjs"
+      - "packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs"
       - "packages/kratt-orchestrator/src/omega/**"
       - "packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs"
       - "packages/kratt-orchestrator/test/integration/inference-fixture.mjs"
@@ -142,6 +149,16 @@ jobs:
             packages/kratt-orchestrator/test/source-genome-postgres-v20.test.mjs
           test -s artifacts/omega-postgres/nexus-source-genome.tap
 
+      - name: Run OMEGA lease and persistent checkpoint PostgreSQL integration tests
+        env:
+          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
+        run: |
+          node --test \\
+            --test-reporter=tap \\
+            --test-reporter-destination=artifacts/omega-postgres/omega-lease.tap \\
+            packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs
+          test -s artifacts/omega-postgres/omega-lease.tap
+
       - name: Require OMEGA and NEXUS PostgreSQL cases to execute without skips
         if: success()
         run: |
@@ -171,9 +188,11 @@ jobs:
 
           const omegaTap = await readFile('artifacts/omega-postgres/omega-postgres.tap', 'utf8');
           const nexusTap = await readFile('artifacts/omega-postgres/nexus-source-genome.tap', 'utf8');
+          const leaseTap = await readFile('artifacts/omega-postgres/omega-lease.tap', 'utf8');
           console.log(JSON.stringify({
             omega: summary(omegaTap, 8, 'OMEGA PostgreSQL integration'),
-            nexusSourceGenome: summary(nexusTap, 2, 'NEXUS source-genome PostgreSQL integration')
+            nexusSourceGenome: summary(nexusTap, 2, 'NEXUS source-genome PostgreSQL integration'),
+            omegaLeaseAndCheckpoint: summary(leaseTap, 14, 'OMEGA lease and persistent checkpoint PostgreSQL integration')
           }));
           NODE
 
@@ -215,7 +234,7 @@ jobs:
             node_version: process.version,
             database_name: 'kratt_inference_test',
             requested_postgres_version: '17.12',
-            schema_domains: ['OMEGA_JOURNAL', 'NEXUS_SOURCE_GENOME'],
+            schema_domains: ['OMEGA_JOURNAL', 'OMEGA_LEASE_FENCING', 'GENOME_AGENT_CHECKPOINT', 'NEXUS_SOURCE_GENOME'],
             production_database_used: false,
             production_write_authority: false,
             runtime_authority: 'NONE',
@@ -254,7 +273,8 @@ jobs:
 
           for (const [label, file] of [
             ['omega', 'omega-postgres.tap'],
-            ['nexus_source_genome', 'nexus-source-genome.tap']
+            ['nexus_source_genome', 'nexus-source-genome.tap'],
+            ['omega_lease', 'omega-lease.tap']
           ]) {
             try {
               const bytes = await readFile('artifacts/omega-postgres/' + file);
@@ -273,7 +293,11 @@ jobs:
             ['source_genome_migration_0024', 'packages/kratt-core/migrations/0024_source_genome_ledger_v20.sql'],
             ['source_genome_migration_0025', 'packages/kratt-core/migrations/0025_source_genome_revision_refs_v20.sql'],
             ['source_genome_ledger', 'packages/kratt-orchestrator/src/nexus/source-genome-ledger-v20.mjs'],
-            ['source_genome_postgres_test', 'packages/kratt-orchestrator/test/source-genome-postgres-v20.test.mjs']
+            ['source_genome_postgres_test', 'packages/kratt-orchestrator/test/source-genome-postgres-v20.test.mjs'],
+            ['omega_lease_migration_0006', 'packages/kratt-core/migrations/0006_omega_execution_lease.sql'],
+            ['omega_lease_manager', 'packages/kratt-core/src/postgres-omega-lease.mjs'],
+            ['omega_lease_integration_test', 'packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs'],
+            ['persistent_agent_harness', 'packages/kratt-orchestrator/src/persistent-agent-harness.mjs']
           ]) {
             try {
               const bytes = await readFile(file);
