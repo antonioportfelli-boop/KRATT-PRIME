@@ -27,7 +27,7 @@ The dedicated workflow:
 3. Runs the standard KRATT contract suite, typecheck and build on Node 22.
 4. Runs the OMEGA journal integration suite with a live disposable PostgreSQL connection.
 5. Runs the NEXUS source-genome persistence test against that same PostgreSQL 17.12 service; the normal `npm test` discovery pass alone is not counted because it skips this database-dependent test without the database URL.
-6. Requires exactly eight OMEGA cases (8 passed, 0 failed, 0 skipped, 0 TODO) and exactly one NEXUS source-genome database case (1 passed, 0 failed, 0 skipped, 0 TODO).
+6. Requires exactly eight OMEGA cases (8 passed, 0 failed, 0 skipped, 0 TODO) and exactly two NEXUS source-genome database cases (2 passed, 0 failed, 0 skipped, 0 TODO).
 7. Retains separate TAP outputs, observed database version, exact commit/run identity and SHA-256 digests of the migration, ledger implementation, integration test and reports.
 
 ## NEXUS assertions
