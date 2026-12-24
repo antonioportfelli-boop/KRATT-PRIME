@@ -94,7 +94,7 @@ jobs:
               'SELECT current_database() AS database_name, current_setting(\'server_version\') AS server_version'
             );
             assert.equal(rows[0].database_name, 'kratt_inference_test');
-            assert.equal(rows[0].server_version, '17.12');
+            assert.match(rows[0].server_version, /^17\\.12(?:\\s|$)/, 'expected PostgreSQL 17.12 server version');
             console.log(JSON.stringify({ database: rows[0].database_name, server_version: rows[0].server_version }));
           } finally {
             await pool.end();
