@@ -1,0 +1,190 @@
+name: OMEGA PostgreSQL 17.12 Integration
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/kratt-core/src/postgres-omega-journal.mjs"
+      - "packages/kratt-core/migrations/0005_omega_postgres_journal.sql"
+      - "packages/kratt-orchestrator/src/omega/**"
+      - "packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs"
+      - "packages/kratt-orchestrator/test/integration/inference-fixture.mjs"
+      - ".github/workflows/omega-postgres-17-integration.yml"
+  push:
+    branches:
+      - work/v23/postgres-17-12-omega-integration-proof
+    paths:
+      - "packages/kratt-core/src/postgres-omega-journal.mjs"
+      - "packages/kratt-core/migrations/0005_omega_postgres_journal.sql"
+      - "packages/kratt-orchestrator/src/omega/**"
+      - "packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs"
+      - "packages/kratt-orchestrator/test/integration/inference-fixture.mjs"
+      - ".github/workflows/omega-postgres-17-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omega-postgres-17-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  omega-postgres:
+    name: Node 22 + PostgreSQL 17.12 OMEGA journal integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_DB: kratt_inference_test
+          POSTGRES_USER: kratt_test
+          POSTGRES_PASSWORD: local_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kratt_test -d kratt_inference_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 24
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+
+      - name: Configure Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate lockfile before install
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+
+          const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+          const root = lock.packages?.[''];
+
+          assert.ok(root, 'package-lock.json must contain the root package entry');
+          assert.equal(lock.lockfileVersion, 3, 'expected lockfileVersion 3');
+          assert.deepEqual(root.dependencies ?? {}, manifest.dependencies ?? {}, 'dependencies must match the lockfile');
+          assert.deepEqual(root.devDependencies ?? {}, manifest.devDependencies ?? {}, 'devDependencies must match the lockfile');
+          assert.match(manifest.engines?.node ?? '', />=22\s*<23/, 'KRATT PRIME requires Node 22');
+          assert.equal(manifest.devDependencies?.pg, '8.23.1', 'use the repository-pinned PostgreSQL driver');
+          console.log('Node 22 contract, PostgreSQL driver pin and lockfile are valid');
+          NODE
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify the disposable PostgreSQL server is exactly 17.12
+        env:
+          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { Pool } from 'pg';
+
+          const pool = new Pool({ connectionString: process.env.KRATT_INFERENCE_TEST_DATABASE_URL });
+          try {
+            const { rows } = await pool.query(
+              'SELECT current_database() AS database_name, current_setting(\'server_version\') AS server_version'
+            );
+            assert.equal(rows[0].database_name, 'kratt_inference_test');
+            assert.equal(rows[0].server_version, '17.12');
+            console.log(JSON.stringify({ database: rows[0].database_name, server_version: rows[0].server_version }));
+          } finally {
+            await pool.end();
+          }
+          NODE
+
+      - name: Run KRATT PRIME contract suite
+        run: npm test
+
+      - name: Typecheck KRATT PRIME on Node 22
+        run: npm run typecheck
+
+      - name: Build KRATT PRIME on Node 22
+        run: npm run build
+
+      - name: Run live OMEGA PostgreSQL integration tests
+        env:
+          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
+        run: |
+          mkdir -p artifacts/omega-postgres
+          node --test \
+            --test-reporter=tap \
+            --test-reporter-destination=artifacts/omega-postgres/omega-postgres.tap \
+            packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs
+          test -s artifacts/omega-postgres/omega-postgres.tap
+
+      - name: Create immutable run evidence
+        if: always()
+        env:
+          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
+        run: |
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { readFile, writeFile } from 'node:fs/promises';
+          import { Pool } from 'pg';
+
+          const report = {
+            schema: 'kratt-omega-postgres-ci-evidence/v1',
+            repository: process.env.GITHUB_REPOSITORY,
+            commit_sha: process.env.GITHUB_SHA,
+            workflow: process.env.GITHUB_WORKFLOW,
+            run_id: process.env.GITHUB_RUN_ID,
+            run_attempt: process.env.GITHUB_RUN_ATTEMPT,
+            runner_os: process.env.RUNNER_OS,
+            runner_arch: process.env.RUNNER_ARCH,
+            node_version: process.version,
+            database_name: 'kratt_inference_test',
+            requested_postgres_version: '17.12',
+            production_database_used: false,
+            production_write_authority: false,
+            runtime_authority: 'NONE',
+            production_admission: 'DENY'
+          };
+
+          try {
+            const pool = new Pool({ connectionString: process.env.KRATT_INFERENCE_TEST_DATABASE_URL });
+            try {
+              const { rows } = await pool.query(
+                'SELECT current_database() AS database_name, current_setting(\'server_version\') AS server_version'
+              );
+              report.database_name = rows[0].database_name;
+              report.postgres_version_observed = rows[0].server_version;
+            } finally {
+              await pool.end();
+            }
+          } catch (error) {
+            report.database_probe_error = String(error?.message ?? error);
+          }
+
+          try {
+            const bytes = await readFile('artifacts/omega-postgres/omega-postgres.tap');
+            report.test_output_path = 'omega-postgres.tap';
+            report.test_output_sha256 = createHash('sha256').update(bytes).digest('hex');
+            report.test_output_bytes = bytes.length;
+          } catch (error) {
+            report.test_output_error = String(error?.message ?? error);
+          }
+
+          await writeFile(
+            'artifacts/omega-postgres/evidence.json',
+            JSON.stringify(report, null, 2) + '\n',
+            { encoding: 'utf8' }
+          );
+          NODE
+
+      - name: Upload OMEGA PostgreSQL evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: omega-postgres-17-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/omega-postgres/
+          if-no-files-found: warn
+          retention-days: 30
