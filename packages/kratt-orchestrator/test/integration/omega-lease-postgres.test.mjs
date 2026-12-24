@@ -1,4 +1,6 @@
 import {createGovernedPhase2Gateway,PHASE2_GATEWAY_SCHEMA} from "../../src/host/governed-provider-gateway.mjs";
+import { createPersistentAgentHarness } from "../../src/persistent-agent-harness.mjs";
+import { digest } from "../../../kratt-core/src/sovereign-cia-trust.mjs";
 import { createOmegaPhase2PostgresRuntime } from "../../src/omega/phase2-postgres.mjs";
 import { createOmegaPhase3PostgresRuntime, createOmegaAttestationVerifier, createOmegaComputationVerifier } from "../../src/omega/phase3-attestation.mjs";
 import test from "node:test";
@@ -422,4 +424,108 @@ test("fenced PostgreSQL loopback transport archives signed evidence after takeov
     assert.equal((await call(nextUrl,"/omega/submit")).status,"REPLAYED");
     assert.deepEqual(await store(second).readAll(),before);
   }finally{await reopened.close();}
+});
+
+
+test("renewal extends the current owner fence beyond its original TTL and rejects mismatched renewals", {skip,timeout:15000}, async t=>{
+  const {first,second,manager,store,acquire}=await fixture(t);
+  const original=await acquire("renewal-owner",first,200);
+  await sleep(50);
+
+  const renewed=await manager(second).renew({lease:original,ttlMs:10_000});
+  assert.equal(renewed.status,"RENEWED");
+  assert.equal(renewed.lease.fence,original.fence);
+
+  const wrongOwner=await manager(first).renew({
+    lease:{...original,ownerId:"untrusted-owner"},ttlMs:10_000,
+  });
+  assert.equal(wrongOwner.status,"STALE");
+  const wrongFence=await manager(first).renew({
+    lease:{...original,fence:(BigInt(original.fence)+1n).toString()},ttlMs:10_000,
+  });
+  assert.equal(wrongFence.status,"STALE");
+
+  // Wait beyond the original 200 ms TTL. The successful renewal must still
+  // block takeover and permit the exact original fenced writer.
+  await sleep(350);
+  assert.equal((await manager(second).acquire({ownerId:"renewal-contender",ttlMs})).status,"BUSY");
+  assert.equal((await store(first,original).put(entry("renewed-after-original-expiry"))).ok,true);
+});
+
+test("expired lease cannot be released or revived; reacquisition advances the fence", {skip,timeout:15000}, async t=>{
+  const {first,second,manager,acquire}=await fixture(t);
+  const expired=await acquire("expired-release-owner",first,150);
+  await sleep(350);
+
+  assert.equal((await manager(second).release(expired)).status,"STALE");
+  assert.equal((await manager(first).renew({lease:expired,ttlMs})).status,"STALE");
+
+  const successor=await acquire("expired-release-successor",second);
+  assert.ok(BigInt(successor.fence)>BigInt(expired.fence));
+  assert.equal((await manager(first).release(expired)).status,"STALE");
+  assert.equal((await manager(first).acquire({ownerId:"must-remain-busy",ttlMs})).status,"BUSY");
+});
+
+test("PostgreSQL-fenced persistent checkpoint resumes review-only state after owner restart", {skip,timeout:15000}, async t=>{
+  const {first,second,manager,store,acquire}=await fixture(t);
+  const session={
+    tenant:"tenant-a",
+    sessionId:"omega-pg-checkpoint",
+    goalDigest:digest("agent-goal-v1","lease-checkpoint-fixture"),
+    createdAt:now-10_000,
+  };
+  const acceptedEvidence=digest("agent-checkpoint-evidence-v1","trusted-fixture");
+  const verifyCheckpoint=checkpoint=>checkpoint.evidenceDigest===acceptedEvidence;
+  const checkpoint=(revision,state)=>({
+    revision,state,observedAt:now-5_000+revision,
+    taskDigest:digest("agent-task-v1","task-"+revision),
+    planDigest:digest("agent-plan-v1","plan-"+revision),
+    evidenceDigest:acceptedEvidence,
+  });
+
+  const firstLease=await acquire("checkpoint-worker-1",first,60_000);
+  const firstHarness=createPersistentAgentHarness({
+    store:store(first,firstLease),session,verifyCheckpoint,now:clock,
+  });
+  const saved=await firstHarness.checkpoint(checkpoint(1,"RUNNING"));
+  assert.equal(saved.status,"CHECKPOINT_REVIEW_ONLY",JSON.stringify(saved));
+  assert.equal(saved.revision,1);
+  assert.equal(saved.state,"RUNNING");
+  assert.equal(saved.dispatchAllowed,false);
+  assert.equal(saved.admission,"DENY");
+
+  const persisted=await store(first,firstLease).readAll();
+  assert.equal(persisted.length,1);
+  assert.equal(persisted[0].key,"genome-agent-checkpoint-v1");
+  assert.equal(persisted[0].value.checkpoint.revision,1);
+
+  assert.equal((await manager(first).release(firstLease)).status,"RELEASED");
+  const successor=await acquire("checkpoint-worker-2",second,60_000);
+  const resumedHarness=createPersistentAgentHarness({
+    store:store(second,successor),session,verifyCheckpoint,now:clock,
+  });
+  const resumed=await resumedHarness.resume();
+  assert.equal(resumed.status,"CHECKPOINT_REVIEW_ONLY",JSON.stringify(resumed));
+  assert.equal(resumed.revision,1);
+  assert.equal(resumed.state,"RUNNING");
+  assert.equal(resumed.requiresFreshAdmission,true);
+  assert.equal(resumed.dispatchAllowed,false);
+  assert.equal(resumed.admission,"DENY");
+
+  const completed=await resumedHarness.checkpoint(checkpoint(2,"SUCCEEDED"));
+  assert.equal(completed.status,"CHECKPOINT_REVIEW_ONLY",JSON.stringify(completed));
+  assert.equal(completed.revision,2);
+  assert.equal(completed.state,"SUCCEEDED");
+  assert.equal(completed.dispatchAllowed,false);
+  assert.equal(completed.admission,"DENY");
+
+  const independentRestart=createPersistentAgentHarness({
+    store:store(second,successor),session,verifyCheckpoint,now:clock,
+  });
+  const finalState=await independentRestart.resume();
+  assert.equal(finalState.revision,2);
+  assert.equal(finalState.state,"SUCCEEDED");
+  assert.equal(finalState.requiresFreshAdmission,true);
+  assert.equal(finalState.dispatchAllowed,false);
+  assert.equal(finalState.admission,"DENY");
 });
