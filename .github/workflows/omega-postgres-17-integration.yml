@@ -153,9 +153,9 @@ jobs:
         env:
           KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
         run: |
-          node --test \\
-            --test-reporter=tap \\
-            --test-reporter-destination=artifacts/omega-postgres/omega-lease.tap \\
+          node --test \
+            --test-reporter=tap \
+            --test-reporter-destination=artifacts/omega-postgres/omega-lease.tap \
             packages/kratt-orchestrator/test/integration/omega-lease-postgres.test.mjs
           test -s artifacts/omega-postgres/omega-lease.tap
 
