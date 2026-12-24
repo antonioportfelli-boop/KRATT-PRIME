@@ -94,3 +94,49 @@ test('NEXUS migrations persist immutable source revision ancestry, refs, files a
   );
   assert.equal(final.rows[0].snapshots, 1);
 });
+
+
+test('NEXUS serializes concurrent duplicate snapshot recording without duplicate custody rows', {
+  skip, timeout: 20000,
+}, async t => {
+  const { poolFor } = await import('./integration/inference-fixture.mjs');
+  const schema = 'test_' + randomUUID().replaceAll('-', '');
+  const pool = poolFor(schema);
+  t.after(async () => {
+    try { await pool.query('DROP SCHEMA ' + schema + ' CASCADE'); }
+    finally { await pool.end(); }
+  });
+
+  await pool.query('CREATE SCHEMA ' + schema);
+  for (const migrationUrl of migrationFiles) {
+    await pool.query(await readFile(migrationUrl, 'utf8'));
+  }
+
+  const concurrentRevision = {
+    commitSha: 'd'.repeat(40),
+    treeSha: 'e'.repeat(40),
+    parentShas: ['c'.repeat(40)],
+    refs: [{ name: 'refs/heads/main', commitSha: 'd'.repeat(40) }],
+  };
+  const input = { repository, revision: concurrentRevision, files };
+  const results = await Promise.all([
+    recordSourceGenomeSnapshot(pool, input),
+    recordSourceGenomeSnapshot(pool, input),
+  ]);
+
+  assert.deepEqual(results.map(result => result.state), ['RECORDED', 'RECORDED']);
+  assert.deepEqual(
+    results.map(result => result.idempotent).sort(),
+    [false, true],
+    'exactly one transaction must create the snapshot and the other must observe it',
+  );
+  assert.equal(results[0].snapshotId, results[1].snapshotId);
+
+  const counts = await pool.query(
+    'SELECT ' +
+      '(SELECT count(*)::int FROM source_genome_snapshots) AS snapshots, ' +
+      '(SELECT count(*)::int FROM source_genome_snapshot_files) AS files, ' +
+      '(SELECT count(*)::int FROM source_genome_integrity_events) AS events',
+  );
+  assert.deepEqual(counts.rows[0], { snapshots: 1, files: 2, events: 1 });
+});
