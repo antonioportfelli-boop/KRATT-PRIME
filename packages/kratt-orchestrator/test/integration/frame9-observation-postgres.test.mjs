@@ -9,7 +9,7 @@ import {
   createFrame9HostObservationEnvelope,
   recordFrame9HostObservation,
   verifyFrame9HostObservationEnvelope,
-} from '../src/nexus/frame9-host-observation-v1.mjs';
+} from '../../src/nexus/frame9-host-observation-v1.mjs';
 
 const MIGRATIONS = await Promise.all([
   '0005_omega_postgres_journal.sql',
