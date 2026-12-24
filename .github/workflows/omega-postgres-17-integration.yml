@@ -57,8 +57,11 @@ jobs:
           --health-timeout 5s
           --health-retries 24
     steps:
-      - name: Checkout exact candidate
+      - name: Checkout exact candidate head (not synthetic PR merge ref)
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Configure Node.js 22
         uses: actions/setup-node@v4
@@ -185,13 +188,24 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
-          import { readFile, writeFile } from 'node:fs/promises';
+          import { execFileSync } from 'node:child_process';
+          import { readFile, readFileSync, writeFile } from 'node:fs/promises';
           import { Pool } from 'pg';
+
+          const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const checkedOutCommitSha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+          const expectedCandidateSha = event.pull_request?.head?.sha ?? process.env.GITHUB_SHA;
+          if (checkedOutCommitSha !== expectedCandidateSha) {
+            throw new Error('CHECKED_OUT_COMMIT_DOES_NOT_MATCH_CANDIDATE_HEAD');
+          }
 
           const report = {
             schema: 'kratt-omega-postgres-ci-evidence/v1',
             repository: process.env.GITHUB_REPOSITORY,
-            commit_sha: process.env.GITHUB_SHA,
+            commit_sha: checkedOutCommitSha,
+            candidate_head_sha: expectedCandidateSha,
+            github_event_sha: process.env.GITHUB_SHA,
+            pull_request_base_sha: event.pull_request?.base?.sha ?? null,
             workflow: process.env.GITHUB_WORKFLOW,
             run_id: process.env.GITHUB_RUN_ID,
             run_attempt: process.env.GITHUB_RUN_ATTEMPT,
