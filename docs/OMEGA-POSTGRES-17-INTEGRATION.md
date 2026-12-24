@@ -1,42 +1,51 @@
-# OMEGA PostgreSQL 17.12 integration evidence
+# OMEGA + NEXUS PostgreSQL 17.12 integration evidence
 
 ## Purpose
 
-This CI gate runs the existing KRATT PRIME OMEGA PostgreSQL integration suite against an ephemeral PostgreSQL **17.12** service. It closes the gap between a test file that is present in the repository and a test that is actually executed against a live database in CI.
+This CI gate executes both the existing OMEGA durable journal suite and the existing NEXUS source-genome append-only ledger test against one ephemeral PostgreSQL **17.12** service. It closes the gap between test files present in the repository and those actually executed on the pinned database version.
 
 ## Source and test contract
 
 - Repository: `antonioportfelli-boop/KRATT-PRIME`.
 - Required runtime: Node.js 22.
 - PostgreSQL driver: repository-pinned `pg@8.23.1`, installed through `npm ci`.
-- Test entry: `packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs`.
-- Journal implementation: `packages/kratt-core/src/postgres-omega-journal.mjs`.
-- Journal migration: `packages/kratt-core/migrations/0005_omega_postgres_journal.sql`.
+- Database image: `postgres:17.12`, verified through live `server_version`.
+- OMEGA test: `packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs`.
+- OMEGA journal implementation/migration: `packages/kratt-core/src/postgres-omega-journal.mjs`, `0005_omega_postgres_journal.sql`.
+- NEXUS test: `packages/kratt-orchestrator/test/source-genome-postgres-v20.test.mjs`.
+- NEXUS implementation: `packages/kratt-orchestrator/src/nexus/source-genome-ledger-v20.mjs`.
+- NEXUS migrations: `0024_source_genome_ledger_v20.sql`, `0025_source_genome_revision_refs_v20.sql`.
 
-The existing integration fixture reads `KRATT_INFERENCE_TEST_DATABASE_URL`, requires the loopback host `127.0.0.1`, database name `kratt_inference_test`, and creates random `test_<uuid>` schemas. Each test owns and drops its schema during teardown. The workflow supplies only an ephemeral GitHub Actions service database and no production connection.
+The existing fixture reads `KRATT_INFERENCE_TEST_DATABASE_URL`, requires the loopback host `127.0.0.1` and database name `kratt_inference_test`, and creates random `test_<uuid>` schemas. Each test owns and drops its schema during teardown. The workflow supplies only an ephemeral GitHub Actions service database and no production connection.
 
 ## CI controls
 
 The dedicated workflow:
 
 1. Checks the Node 22 engine range, lockfile synchronization and the pinned PostgreSQL driver version.
-2. Starts the official `postgres:17.12` service with local-only test credentials.
-3. Queries `server_version` and fails unless the server reports exactly `17.12`.
-4. Runs the standard KRATT test suite, typecheck and build on Node 22.
-5. Runs the existing live OMEGA/PostgreSQL integration file with `KRATT_INFERENCE_TEST_DATABASE_URL` set.
-6. Retains TAP output and a machine-readable run record containing the exact source SHA, run ID/attempt, runner, Node version, observed database version, test-output digest and explicit non-production authority fields.
+2. Starts the official `postgres:17.12` service with local-only test credentials and verifies the live server version.
+3. Runs the standard KRATT contract suite, typecheck and build on Node 22.
+4. Runs the OMEGA journal integration suite with a live disposable PostgreSQL connection.
+5. Runs the NEXUS source-genome persistence test against that same PostgreSQL 17.12 service; the normal `npm test` discovery pass alone is not counted because it skips this database-dependent test without the database URL.
+6. Requires exactly eight OMEGA cases (8 passed, 0 failed, 0 skipped, 0 TODO) and exactly one NEXUS source-genome database case (1 passed, 0 failed, 0 skipped, 0 TODO).
+7. Retains separate TAP outputs, observed database version, exact commit/run identity and SHA-256 digests of the migration, ledger implementation, integration test and reports.
 
-The eight integration cases include durable journal persistence and reopen checks, competing owners, uncertain COMMIT acknowledgement recovery, unprovisioned journal fail-closed behavior, interrupted-claim recovery, corruption detection and local Phase II/III gateway and attestation checks. CI parses the TAP summary and requires exactly eight executed, eight passed, zero failed, zero skipped and zero TODO cases. Those assertions are sandbox fixtures; a green test does not certify external multi-host trust or production connectivity.
+## NEXUS assertions
 
-## Important reconciliation note
+The NEXUS PostgreSQL test applies migrations 0024 and 0025 inside an isolated schema and verifies:
 
-Older open KRATT proposals remain separate review candidates. The earlier Wave 2 proposal references PostgreSQL 16, which does not satisfy this repository's pinned PostgreSQL 17.12 target. Broad W03/DRC proposals contain separate sandbox assumptions and overlapping changes; they were not copied or merged into this focused CI proof.
+- source snapshot and file manifest persistence;
+- revision parent SHAs and observed refs persisted in JSONB;
+- repeat ingestion is idempotent and produces one snapshot;
+- snapshot UPDATE and file DELETE are rejected by the append-only triggers;
+- integrity-event TRUNCATE is denied;
+- final snapshot cardinality remains one.
 
-This branch adds only the dedicated workflow and this evidence note. It does not import pending runtime migrations, alter the production schema, or grant database privileges.
+It persists source metadata and digests only. The migration explicitly documents that source file contents are not stored in the ledger. This proves the existing NEXUS schema/ledger path on the pinned disposable database; it does not claim that a complete production repository archive has been acquired.
 
-## Evidence and admission boundary
+## Interpretation boundary
 
-A green workflow proves that the exact tested commit passed this disposable PostgreSQL 17.12 test job. It is not proof of production database readiness, multi-region failover, backup/restore acceptance, operational monitoring, real credentials or authorized runtime execution.
+A green workflow proves that the exact tested commit passed these OMEGA and NEXUS integration assertions against the recorded disposable PostgreSQL 17.12 service. It is not proof of production database readiness, multi-region failover, backup/restore acceptance, operational monitoring, real credentials or authorized runtime execution.
 
 - `production_database_used = false`
 - `production_write_authority = false`
