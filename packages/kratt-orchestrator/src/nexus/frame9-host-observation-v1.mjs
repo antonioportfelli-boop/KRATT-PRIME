@@ -85,7 +85,9 @@ export function createFrame9HostObservationEnvelope({
     fail('FRAME9_HOST_SIGNING_KEY_INVALID');
   if (!exact(sourceEvidence, ['body', 'signature']) ||
       sourceEvidence.body?.schema !== SOURCE_SCHEMA ||
-      sourceEvidence.body?.evidenceDigest !== sourceEvidence.body?.evidenceDigest ||
+      !SHA64.test(sourceEvidence.body?.evidenceDigest ?? '') ||
+      typeof sourceEvidence.signature !== 'string' ||
+      !/^[A-Za-z0-9_-]+$/.test(sourceEvidence.signature) ||
       sourceEvidence.body?.observedAt !== observedAt ||
       sourceEvidence.body?.repositoryId !== producer.repositoryId ||
       sourceEvidence.body?.commitSha !== producer.commitSha ||
