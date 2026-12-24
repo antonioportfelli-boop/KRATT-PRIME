@@ -130,7 +130,25 @@ jobs:
 
           const tap = await readFile('artifacts/omega-postgres/omega-postgres.tap', 'utf8');
           const metric = name => {
-            const match = tap.match(new RegExp('^# ' + name + ' ([0-9]+)
+            const prefix = '# ' + name + ' ';
+            const line = tap.split('\n').find(value => value.startsWith(prefix));
+            assert.ok(line, 'missing TAP summary field: ' + name);
+            const value = Number(line.slice(prefix.length));
+            assert.ok(Number.isSafeInteger(value), 'invalid TAP summary value: ' + name);
+            return value;
+          };
+          const result = {
+            tests: metric('tests'),
+            passed: metric('pass'),
+            failed: metric('fail'),
+            skipped: metric('skipped'),
+            todo: metric('todo')
+          };
+          assert.deepEqual(result, { tests: 8, passed: 8, failed: 0, skipped: 0, todo: 0 });
+          console.log(JSON.stringify(result));
+          NODE
+
+      - name: Create evidence directory on every exit path
         if: always()
         run: mkdir -p artifacts/omega-postgres
 
@@ -181,114 +199,9 @@ jobs:
             const bytes = await readFile('artifacts/omega-postgres/omega-postgres.tap');
             const tap = bytes.toString('utf8');
             const metric = name => {
-              const match = tap.match(new RegExp('^# ' + name + ' ([0-9]+)
-          } catch (error) {
-            report.test_output_error = String(error?.message ?? error);
-          }
-
-          await writeFile(
-            'artifacts/omega-postgres/evidence.json',
-            JSON.stringify(report, null, 2) + '\n',
-            { encoding: 'utf8' }
-          );
-          NODE
-
-      - name: Upload OMEGA PostgreSQL evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: omega-postgres-17-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/omega-postgres/
-          if-no-files-found: warn
-          retention-days: 30
-, 'm'));
-            assert.ok(match, `missing TAP summary field: ${name}`);
-            return Number(match[1]);
-          };
-          const result = {
-            tests: metric('tests'),
-            passed: metric('pass'),
-            failed: metric('fail'),
-            skipped: metric('skipped'),
-            todo: metric('todo')
-          };
-          assert.deepEqual(result, { tests: 8, passed: 8, failed: 0, skipped: 0, todo: 0 });
-          console.log(JSON.stringify(result));
-          NODE
-
-      - name: Create immutable run evidence
-        if: always()
-        run: mkdir -p artifacts/omega-postgres
-
-      - name: Write immutable run evidence
-        if: always()
-        env:
-          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
-        run: |
-          node --input-type=module <<'NODE'
-          import { createHash } from 'node:crypto';
-          import { readFile, writeFile } from 'node:fs/promises';
-          import { Pool } from 'pg';
-
-          const report = {
-            schema: 'kratt-omega-postgres-ci-evidence/v1',
-            repository: process.env.GITHUB_REPOSITORY,
-            commit_sha: process.env.GITHUB_SHA,
-            workflow: process.env.GITHUB_WORKFLOW,
-            run_id: process.env.GITHUB_RUN_ID,
-            run_attempt: process.env.GITHUB_RUN_ATTEMPT,
-            runner_os: process.env.RUNNER_OS,
-            runner_arch: process.env.RUNNER_ARCH,
-            node_version: process.version,
-            database_name: 'kratt_inference_test',
-            requested_postgres_version: '17.12',
-            production_database_used: false,
-            production_write_authority: false,
-            runtime_authority: 'NONE',
-            production_admission: 'DENY'
-          };
-
-          try {
-            const pool = new Pool({ connectionString: process.env.KRATT_INFERENCE_TEST_DATABASE_URL });
-            try {
-              const { rows } = await pool.query(
-                'SELECT current_database() AS database_name, current_setting(\'server_version\') AS server_version'
-              );
-              report.database_name = rows[0].database_name;
-              report.postgres_version_observed = rows[0].server_version;
-            } finally {
-              await pool.end();
-            }
-          } catch (error) {
-            report.database_probe_error = String(error?.message ?? error);
-          }
-
-          try {
-            const bytes = await readFile('artifacts/omega-postgres/omega-postgres.tap');
-            report.test_output_path = 'omega-postgres.tap';
-            report.test_output_sha256 = createHash('sha256').update(bytes).digest('hex');
-            report.test_output_bytes = bytes.length;
-          } catch (error) {
-            report.test_output_error = String(error?.message ?? error);
-          }
-
-          await writeFile(
-            'artifacts/omega-postgres/evidence.json',
-            JSON.stringify(report, null, 2) + '\n',
-            { encoding: 'utf8' }
-          );
-          NODE
-
-      - name: Upload OMEGA PostgreSQL evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: omega-postgres-17-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/omega-postgres/
-          if-no-files-found: warn
-          retention-days: 30
-, 'm'));
-              return match ? Number(match[1]) : null;
+              const prefix = '# ' + name + ' ';
+              const line = tap.split('\n').find(value => value.startsWith(prefix));
+              return line ? Number(line.slice(prefix.length)) : null;
             };
             report.test_output_path = 'omega-postgres.tap';
             report.test_output_sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -300,92 +213,6 @@ jobs:
               skipped: metric('skipped'),
               todo: metric('todo')
             };
-          } catch (error) {
-            report.test_output_error = String(error?.message ?? error);
-          }
-
-          await writeFile(
-            'artifacts/omega-postgres/evidence.json',
-            JSON.stringify(report, null, 2) + '\n',
-            { encoding: 'utf8' }
-          );
-          NODE
-
-      - name: Upload OMEGA PostgreSQL evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: omega-postgres-17-evidence-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/omega-postgres/
-          if-no-files-found: warn
-          retention-days: 30
-, 'm'));
-            assert.ok(match, `missing TAP summary field: ${name}`);
-            return Number(match[1]);
-          };
-          const result = {
-            tests: metric('tests'),
-            passed: metric('pass'),
-            failed: metric('fail'),
-            skipped: metric('skipped'),
-            todo: metric('todo')
-          };
-          assert.deepEqual(result, { tests: 8, passed: 8, failed: 0, skipped: 0, todo: 0 });
-          console.log(JSON.stringify(result));
-          NODE
-
-      - name: Create immutable run evidence
-        if: always()
-        run: mkdir -p artifacts/omega-postgres
-
-      - name: Write immutable run evidence
-        if: always()
-        env:
-          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
-        run: |
-          node --input-type=module <<'NODE'
-          import { createHash } from 'node:crypto';
-          import { readFile, writeFile } from 'node:fs/promises';
-          import { Pool } from 'pg';
-
-          const report = {
-            schema: 'kratt-omega-postgres-ci-evidence/v1',
-            repository: process.env.GITHUB_REPOSITORY,
-            commit_sha: process.env.GITHUB_SHA,
-            workflow: process.env.GITHUB_WORKFLOW,
-            run_id: process.env.GITHUB_RUN_ID,
-            run_attempt: process.env.GITHUB_RUN_ATTEMPT,
-            runner_os: process.env.RUNNER_OS,
-            runner_arch: process.env.RUNNER_ARCH,
-            node_version: process.version,
-            database_name: 'kratt_inference_test',
-            requested_postgres_version: '17.12',
-            production_database_used: false,
-            production_write_authority: false,
-            runtime_authority: 'NONE',
-            production_admission: 'DENY'
-          };
-
-          try {
-            const pool = new Pool({ connectionString: process.env.KRATT_INFERENCE_TEST_DATABASE_URL });
-            try {
-              const { rows } = await pool.query(
-                'SELECT current_database() AS database_name, current_setting(\'server_version\') AS server_version'
-              );
-              report.database_name = rows[0].database_name;
-              report.postgres_version_observed = rows[0].server_version;
-            } finally {
-              await pool.end();
-            }
-          } catch (error) {
-            report.database_probe_error = String(error?.message ?? error);
-          }
-
-          try {
-            const bytes = await readFile('artifacts/omega-postgres/omega-postgres.tap');
-            report.test_output_path = 'omega-postgres.tap';
-            report.test_output_sha256 = createHash('sha256').update(bytes).digest('hex');
-            report.test_output_bytes = bytes.length;
           } catch (error) {
             report.test_output_error = String(error?.message ?? error);
           }
