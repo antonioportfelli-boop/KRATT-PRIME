@@ -201,7 +201,7 @@ jobs:
           }
 
           const report = {
-            schema: 'kratt-omega-postgres-ci-evidence/v1',
+            schema: 'kratt-omega-postgres-ci-evidence/v2',
             repository: process.env.GITHUB_REPOSITORY,
             commit_sha: checkedOutCommitSha,
             candidate_head_sha: expectedCandidateSha,
