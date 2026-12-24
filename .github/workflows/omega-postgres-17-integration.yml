@@ -123,6 +123,10 @@ jobs:
 
       - name: Create immutable run evidence
         if: always()
+        run: mkdir -p artifacts/omega-postgres
+
+      - name: Write immutable run evidence
+        if: always()
         env:
           KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
         run: |
