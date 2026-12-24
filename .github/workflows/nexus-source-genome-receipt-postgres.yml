@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nexus-source-receipt-postgres-\${{ github.workflow }}-\${{ github.event.pull_request.number || github.ref }}
+  group: nexus-source-receipt-postgres-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,7 +46,7 @@ jobs:
       - name: Checkout exact candidate head
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Configure Node.js 22
@@ -147,7 +147,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nexus-source-genome-receipt-postgres-\${{ github.run_id }}
+          name: nexus-source-genome-receipt-postgres-${{ github.run_id }}
           path: artifacts/nexus-source-genome/
           if-no-files-found: warn
           retention-days: 14

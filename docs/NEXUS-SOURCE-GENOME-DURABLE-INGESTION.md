@@ -2,11 +2,11 @@
 
 ## Purpose
 
-This change adds \`recordSourceGenomeReceipt(pool, receipt)\` to KRATT PRIME's NEXUS persistence layer. It accepts a completed source-acquisition receipt, recomputes its canonical manifest and snapshot identifiers, and stores the corresponding source-genome metadata in the existing append-only PostgreSQL ledger.
+This change adds `recordSourceGenomeReceipt(pool, receipt)` to KRATT PRIME's NEXUS persistence layer. It accepts a completed source-acquisition receipt, recomputes its canonical manifest and snapshot identifiers, and stores the corresponding source-genome metadata in the existing append-only PostgreSQL ledger.
 
 ## Persisted data
 
-The existing migrations \`0024_source_genome_ledger_v20.sql\` and \`0025_source_genome_revision_refs_v20.sql\` remain the schema authority. The new intake path stores repository identity, commit and tree identity, parent SHAs, observed refs, manifest digest, aggregate metrics, and one metadata row per file (path, Git blob SHA, SHA-256, byte length, language, classification, mode and line count).
+The existing migrations `0024_source_genome_ledger_v20.sql` and `0025_source_genome_revision_refs_v20.sql` remain the schema authority. The new intake path stores repository identity, commit and tree identity, parent SHAs, observed refs, manifest digest, aggregate metrics, and one metadata row per file (path, Git blob SHA, SHA-256, byte length, language, classification, mode and line count).
 
 **Raw source-file bytes are neither accepted nor stored by this function.** The function is a receipt validator and durable metadata intake path, not another source-acquisition adapter.
 
@@ -38,10 +38,10 @@ A repository-scoped transaction advisory lock serializes receipt writes. The sna
 
 The dedicated workflow uses Node.js 22 and a disposable PostgreSQL 17.12 service. It exercises a synthetic, non-source 54-file receipt with 28 branch refs and two parent SHAs. The suite checks independent-pool readback, idempotent re-ingestion, manifest/tree tamper rejection, and append-only behavior. No private GOLIATH file path or source content is included in the repository test fixture.
 
-A successful synthetic test proves the receipt-to-ledger persistence contract. It does **not** by itself persist or certify the actual private GOLIATH receipt. A separate controlled private-scope replay against the actual receipt is still required before its persistence state can be changed from \`NOT_PERSISTED\`.
+A successful synthetic test proves the receipt-to-ledger persistence contract. It does **not** by itself persist or certify the actual private GOLIATH receipt. A separate controlled private-scope replay against the actual receipt is still required before its persistence state can be changed from `NOT_PERSISTED`.
 
 ## Trust boundary
 
 This function validates internal receipt consistency. It does not independently authenticate the provider, re-fetch provider bytes, re-run the Git object hash checks, or issue a provider signature. Those controls belong to the authenticated upstream source-acquisition adapter. The stored event preserves the receipt's reported evidence so it can be audited without misrepresenting this boundary.
 
-No production database is contacted. No main-branch mutation, merge, approval, deployment, release, credential/role change, or production admission is performed. \`runtimeAuthority=NONE\`; \`productionAdmission=DENY\`; human acceptance remains required.
+No production database is contacted. No main-branch mutation, merge, approval, deployment, release, credential/role change, or production admission is performed. `runtimeAuthority=NONE`; `productionAdmission=DENY`; human acceptance remains required.
