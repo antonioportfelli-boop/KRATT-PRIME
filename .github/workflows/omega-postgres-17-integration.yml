@@ -173,7 +173,7 @@ jobs:
           const nexusTap = await readFile('artifacts/omega-postgres/nexus-source-genome.tap', 'utf8');
           console.log(JSON.stringify({
             omega: summary(omegaTap, 8, 'OMEGA PostgreSQL integration'),
-            nexusSourceGenome: summary(nexusTap, 1, 'NEXUS source-genome PostgreSQL integration')
+            nexusSourceGenome: summary(nexusTap, 2, 'NEXUS source-genome PostgreSQL integration')
           }));
           NODE
 
