@@ -189,7 +189,8 @@ jobs:
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
           import { execFileSync } from 'node:child_process';
-          import { readFile, readFileSync, writeFile } from 'node:fs/promises';
+          import { readFileSync } from 'node:fs';
+          import { readFile, writeFile } from 'node:fs/promises';
           import { Pool } from 'pg';
 
           const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
