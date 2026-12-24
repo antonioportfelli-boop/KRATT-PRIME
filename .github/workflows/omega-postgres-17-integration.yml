@@ -1,4 +1,4 @@
-name: OMEGA PostgreSQL 17.12 Integration
+name: OMEGA + NEXUS Source Genome PostgreSQL 17.12 Integration
 
 on:
   pull_request:
@@ -9,6 +9,10 @@ on:
       - "packages/kratt-orchestrator/src/omega/**"
       - "packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs"
       - "packages/kratt-orchestrator/test/integration/inference-fixture.mjs"
+      - "packages/kratt-orchestrator/src/nexus/source-genome-ledger-v20.mjs"
+      - "packages/kratt-orchestrator/test/source-genome-postgres-v20.test.mjs"
+      - "packages/kratt-core/migrations/0024_source_genome_ledger_v20.sql"
+      - "packages/kratt-core/migrations/0025_source_genome_revision_refs_v20.sql"
       - ".github/workflows/omega-postgres-17-integration.yml"
   push:
     branches:
@@ -19,6 +23,10 @@ on:
       - "packages/kratt-orchestrator/src/omega/**"
       - "packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs"
       - "packages/kratt-orchestrator/test/integration/inference-fixture.mjs"
+      - "packages/kratt-orchestrator/src/nexus/source-genome-ledger-v20.mjs"
+      - "packages/kratt-orchestrator/test/source-genome-postgres-v20.test.mjs"
+      - "packages/kratt-core/migrations/0024_source_genome_ledger_v20.sql"
+      - "packages/kratt-core/migrations/0025_source_genome_revision_refs_v20.sql"
       - ".github/workflows/omega-postgres-17-integration.yml"
   workflow_dispatch:
 
@@ -121,31 +129,49 @@ jobs:
             packages/kratt-orchestrator/test/integration/omega-postgres.test.mjs
           test -s artifacts/omega-postgres/omega-postgres.tap
 
-      - name: Require all eight PostgreSQL cases to execute without skips
+      - name: Run live NEXUS source-genome PostgreSQL integration test
+        env:
+          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
+        run: |
+          node --test \
+            --test-reporter=tap \
+            --test-reporter-destination=artifacts/omega-postgres/nexus-source-genome.tap \
+            packages/kratt-orchestrator/test/source-genome-postgres-v20.test.mjs
+          test -s artifacts/omega-postgres/nexus-source-genome.tap
+
+      - name: Require OMEGA and NEXUS PostgreSQL cases to execute without skips
         if: success()
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import { readFile } from 'node:fs/promises';
 
-          const tap = await readFile('artifacts/omega-postgres/omega-postgres.tap', 'utf8');
-          const metric = name => {
-            const prefix = '# ' + name + ' ';
-            const line = tap.split('\n').find(value => value.startsWith(prefix));
-            assert.ok(line, 'missing TAP summary field: ' + name);
-            const value = Number(line.slice(prefix.length));
-            assert.ok(Number.isSafeInteger(value), 'invalid TAP summary value: ' + name);
-            return value;
-          };
-          const result = {
-            tests: metric('tests'),
-            passed: metric('pass'),
-            failed: metric('fail'),
-            skipped: metric('skipped'),
-            todo: metric('todo')
-          };
-          assert.deepEqual(result, { tests: 8, passed: 8, failed: 0, skipped: 0, todo: 0 });
-          console.log(JSON.stringify(result));
+          function summary(tap, expected, label) {
+            const metric = name => {
+              const prefix = '# ' + name + ' ';
+              const line = tap.split('\n').find(value => value.startsWith(prefix));
+              assert.ok(line, label + ': missing TAP summary field: ' + name);
+              const value = Number(line.slice(prefix.length));
+              assert.ok(Number.isSafeInteger(value), label + ': invalid TAP summary value: ' + name);
+              return value;
+            };
+            const result = {
+              tests: metric('tests'),
+              passed: metric('pass'),
+              failed: metric('fail'),
+              skipped: metric('skipped'),
+              todo: metric('todo')
+            };
+            assert.deepEqual(result, { tests: expected, passed: expected, failed: 0, skipped: 0, todo: 0 }, label);
+            return result;
+          }
+
+          const omegaTap = await readFile('artifacts/omega-postgres/omega-postgres.tap', 'utf8');
+          const nexusTap = await readFile('artifacts/omega-postgres/nexus-source-genome.tap', 'utf8');
+          console.log(JSON.stringify({
+            omega: summary(omegaTap, 8, 'OMEGA PostgreSQL integration'),
+            nexusSourceGenome: summary(nexusTap, 1, 'NEXUS source-genome PostgreSQL integration')
+          }));
           NODE
 
       - name: Create evidence directory on every exit path
@@ -174,6 +200,7 @@ jobs:
             node_version: process.version,
             database_name: 'kratt_inference_test',
             requested_postgres_version: '17.12',
+            schema_domains: ['OMEGA_JOURNAL', 'NEXUS_SOURCE_GENOME'],
             production_database_used: false,
             production_write_authority: false,
             runtime_authority: 'NONE',
@@ -195,26 +222,50 @@ jobs:
             report.database_probe_error = String(error?.message ?? error);
           }
 
-          try {
-            const bytes = await readFile('artifacts/omega-postgres/omega-postgres.tap');
-            const tap = bytes.toString('utf8');
+          function tapSummary(tap) {
             const metric = name => {
               const prefix = '# ' + name + ' ';
               const line = tap.split('\n').find(value => value.startsWith(prefix));
               return line ? Number(line.slice(prefix.length)) : null;
             };
-            report.test_output_path = 'omega-postgres.tap';
-            report.test_output_sha256 = createHash('sha256').update(bytes).digest('hex');
-            report.test_output_bytes = bytes.length;
-            report.test_summary = {
+            return {
               tests: metric('tests'),
               passed: metric('pass'),
               failed: metric('fail'),
               skipped: metric('skipped'),
               todo: metric('todo')
             };
-          } catch (error) {
-            report.test_output_error = String(error?.message ?? error);
+          }
+
+          for (const [label, file] of [
+            ['omega', 'omega-postgres.tap'],
+            ['nexus_source_genome', 'nexus-source-genome.tap']
+          ]) {
+            try {
+              const bytes = await readFile('artifacts/omega-postgres/' + file);
+              report[label + '_test_output'] = {
+                path: file,
+                sha256: createHash('sha256').update(bytes).digest('hex'),
+                bytes: bytes.length,
+                summary: tapSummary(bytes.toString('utf8'))
+              };
+            } catch (error) {
+              report[label + '_test_output_error'] = String(error?.message ?? error);
+            }
+          }
+
+          for (const [label, file] of [
+            ['source_genome_migration_0024', 'packages/kratt-core/migrations/0024_source_genome_ledger_v20.sql'],
+            ['source_genome_migration_0025', 'packages/kratt-core/migrations/0025_source_genome_revision_refs_v20.sql'],
+            ['source_genome_ledger', 'packages/kratt-orchestrator/src/nexus/source-genome-ledger-v20.mjs'],
+            ['source_genome_postgres_test', 'packages/kratt-orchestrator/test/source-genome-postgres-v20.test.mjs']
+          ]) {
+            try {
+              const bytes = await readFile(file);
+              report[label + '_sha256'] = createHash('sha256').update(bytes).digest('hex');
+            } catch (error) {
+              report[label + '_read_error'] = String(error?.message ?? error);
+            }
           }
 
           await writeFile(
