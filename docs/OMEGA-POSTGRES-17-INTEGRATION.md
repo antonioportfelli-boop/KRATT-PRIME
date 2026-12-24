@@ -26,7 +26,7 @@ The dedicated workflow:
 5. Runs the existing live OMEGA/PostgreSQL integration file with `KRATT_INFERENCE_TEST_DATABASE_URL` set.
 6. Retains TAP output and a machine-readable run record containing the exact source SHA, run ID/attempt, runner, Node version, observed database version, test-output digest and explicit non-production authority fields.
 
-The test suite includes durable journal persistence and reopen checks, competing owners, uncertain COMMIT acknowledgement recovery, unprovisioned journal fail-closed behavior, interrupted-claim recovery, corruption detection and local Phase III attestation. Those assertions are sandbox fixtures; a green test does not certify external multi-host trust or production connectivity.
+The eight integration cases include durable journal persistence and reopen checks, competing owners, uncertain COMMIT acknowledgement recovery, unprovisioned journal fail-closed behavior, interrupted-claim recovery, corruption detection and local Phase II/III gateway and attestation checks. CI parses the TAP summary and requires exactly eight executed, eight passed, zero failed, zero skipped and zero TODO cases. Those assertions are sandbox fixtures; a green test does not certify external multi-host trust or production connectivity.
 
 ## Important reconciliation note
 
