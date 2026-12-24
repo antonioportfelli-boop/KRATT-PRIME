@@ -1,0 +1,153 @@
+name: NEXUS Source Genome Receipt PostgreSQL 17.12
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/kratt-orchestrator/src/nexus/source-genome-receipt-v20.mjs"
+      - "packages/kratt-orchestrator/test/source-genome-receipt-postgres-v20.test.mjs"
+      - "packages/kratt-core/migrations/0024_source_genome_ledger_v20.sql"
+      - "packages/kratt-core/migrations/0025_source_genome_revision_refs_v20.sql"
+      - ".github/workflows/nexus-source-genome-receipt-postgres.yml"
+  push:
+    branches:
+      - work/v25/nexus-source-genome-receipt-persistence-20261225
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-source-receipt-postgres-\${{ github.workflow }}-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nexus-receipt-postgres:
+    name: Node 22 + PostgreSQL 17.12 NEXUS receipt durability
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_DB: kratt_inference_test
+          POSTGRES_USER: kratt_test
+          POSTGRES_PASSWORD: local_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kratt_test -d kratt_inference_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 24
+    env:
+      EXPECTED_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
+    steps:
+      - name: Checkout exact candidate head
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Configure Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate Node and PostgreSQL driver contract
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+          assert.equal(lock.lockfileVersion, 3);
+          assert.match(manifest.engines?.node ?? '', />=22\s*<23/);
+          assert.equal(manifest.devDependencies?.pg, '8.23.1');
+          console.log(JSON.stringify({ node: process.version, pg: manifest.devDependencies.pg }));
+          NODE
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify isolated PostgreSQL 17.12 service
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.KRATT_INFERENCE_TEST_DATABASE_URL });
+          try {
+            const { rows } = await pool.query(
+              "SELECT current_database() AS database_name, current_setting('server_version') AS server_version"
+            );
+            assert.equal(rows[0].database_name, 'kratt_inference_test');
+            assert.match(rows[0].server_version, /^17\.12(?:\s|$)/);
+            console.log(JSON.stringify(rows[0]));
+          } finally {
+            await pool.end();
+          }
+          NODE
+
+      - name: Run KRATT contract suite
+        run: npm test
+
+      - name: Typecheck and build on Node 22
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Run NEXUS receipt PostgreSQL integration suite
+        run: |
+          set -o pipefail
+          mkdir -p artifacts/nexus-source-genome
+          node --test --test-reporter=tap \
+            packages/kratt-orchestrator/test/source-genome-receipt-postgres-v20.test.mjs \
+            | tee artifacts/nexus-source-genome/source-genome-receipt.tap
+
+      - name: Record exact-head disposable database evidence
+        if: always()
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { createHash } from 'node:crypto';
+          import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.KRATT_INFERENCE_TEST_DATABASE_URL });
+          try {
+            const { rows } = await pool.query(
+              "SELECT current_setting('server_version') AS server_version"
+            );
+            const checkedOutSha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+            const tap = existsSync('artifacts/nexus-source-genome/source-genome-receipt.tap')
+              ? readFileSync('artifacts/nexus-source-genome/source-genome-receipt.tap')
+              : Buffer.from('TAP_NOT_CREATED');
+            writeFileSync('artifacts/nexus-source-genome/evidence.json', JSON.stringify({
+              schema: '3xtrinity.nexus-postgres-ci-evidence/v1',
+              event: process.env.GITHUB_EVENT_NAME,
+              runId: process.env.GITHUB_RUN_ID,
+              candidateSha: process.env.GITHUB_SHA,
+              checkedOutSha,
+              expectedCandidateSha: process.env.EXPECTED_CANDIDATE_SHA,
+              exactHeadMatch: checkedOutSha === process.env.EXPECTED_CANDIDATE_SHA,
+              nodeVersion: process.version,
+              postgresVersion: rows[0].server_version,
+              tapSha256: createHash('sha256').update(tap).digest('hex'),
+              databaseScope: 'DISPOSABLE_CI_ONLY',
+              rawSourceContentsPersisted: false,
+              runtimeAuthority: 'NONE',
+              productionAdmission: 'DENY'
+            }, null, 2) + '\n');
+          } finally {
+            await pool.end();
+          }
+          NODE
+
+      - name: Upload TAP and machine-readable evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-source-genome-receipt-postgres-\${{ github.run_id }}
+          path: artifacts/nexus-source-genome/
+          if-no-files-found: warn
+          retention-days: 14
