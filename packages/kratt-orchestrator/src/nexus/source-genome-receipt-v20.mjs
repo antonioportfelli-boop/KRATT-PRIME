@@ -186,9 +186,11 @@ function validateReceipt(receipt) {
   integer(byte.gitBlobHashesVerified, 'SOURCE_GENOME_RECEIPT_GIT_HASH_COUNT_INVALID', 1, files.length);
   integer(byte.sha256FingerprintsComputed, 'SOURCE_GENOME_RECEIPT_SHA256_COUNT_INVALID', 1, files.length);
   integer(byte.totalBytes, 'SOURCE_GENOME_RECEIPT_TOTAL_BYTES_INVALID');
-  if (byte.gitBlobHashesVerified !== byte.uniqueBlobsFetched ||
+  const uniqueGitBlobCount = new Set(files.map(file => file.gitBlobSha)).size;
+  if (byte.uniqueBlobsFetched !== uniqueGitBlobCount ||
+      byte.gitBlobHashesVerified !== uniqueGitBlobCount ||
       byte.sha256FingerprintsComputed !== files.length)
-    fail('SOURCE_GENOME_RECEIPT_BYTE_EVIDENCE_MISMATCH');
+    fail('SOURCE_GENOME_RECEIPT_UNIQUE_BLOB_COUNTER_MISMATCH');
 
   const inventory = receipt.refInventory;
   if (!exact(inventory, ['branchCount', 'tagCount', 'refCount', 'branches', 'tags']) ||

@@ -296,6 +296,13 @@ test('NEXUS receipt rejects manifest/tree tampering and ledger remains append-on
     recordSourceGenomeReceipt(unopenedPool, alteredTree),
     /SOURCE_GENOME_RECEIPT_TREE_PROVENANCE_INVALID/,
   );
+  const alteredBlobCount = structuredClone(receipt);
+  alteredBlobCount.byteAcquisition.uniqueBlobsFetched = 53;
+  alteredBlobCount.byteAcquisition.gitBlobHashesVerified = 53;
+  await assert.rejects(
+    recordSourceGenomeReceipt(unopenedPool, alteredBlobCount),
+    /SOURCE_GENOME_RECEIPT_UNIQUE_BLOB_COUNTER_MISMATCH/,
+  );
 
   const { pool } = await prepareDatabase(t);
   const stored = await recordSourceGenomeReceipt(pool, receipt);
