@@ -435,9 +435,11 @@ test("GOLIATH registry writer uses only parameterized registration functions and
     identityAssertionId: "oidc:should-not-be-used",
   });
   assert.equal(github.status, "ACCEPTED");
-  const githubRecord = JSON.parse(calls.find(call =>
-    call.sql.includes("register_federated_repository_observation_v1")
-  ).params[0]);
+  const observationCalls = calls.filter(call =>
+    Array.isArray(call.params) &&
+    call.sql.includes("SELECT goliath_control.register_federated_repository_observation_v1")
+  );
+  const githubRecord = JSON.parse(observationCalls[0].params[0]);
   assert.equal(githubRecord.verification_status, "PINNED_UNVERIFIED");
   assert.equal(githubRecord.identity_assertion_id, "");
   assert.equal(githubRecord.pipeline_status, "NOT_OBSERVED");
@@ -452,9 +454,7 @@ test("GOLIATH registry writer uses only parameterized registration functions and
     identityAssertionId: null,
   });
   assert.equal(gitlab.status, "ACCEPTED");
-  const gitlabRecord = JSON.parse(calls.filter(call =>
-    call.sql.includes("register_federated_repository_observation_v1")
-  )[1].params[0]);
+  const gitlabRecord = JSON.parse(observationCalls[1].params[0]);
   assert.equal(gitlabRecord.pipeline_job_id, "19301625134");
   assert.equal(gitlabRecord.pipeline_sha, gl.candidate.sha);
   assert.equal(gitlabRecord.verification_status, "PINNED_UNVERIFIED");
@@ -467,7 +467,9 @@ test("GOLIATH registry writer uses only parameterized registration functions and
     gitlabReceiptId: "d".repeat(64),
     verifier: "HOST_VERIFIER_V26",
   });
-  const registrationCalls = calls.filter(call => call.sql.includes("$1::jsonb"));
+  const registrationCalls = calls.filter(call =>
+    Array.isArray(call.params) && call.sql.includes("$1::jsonb")
+  );
   assert.equal(registrationCalls.length, 3);
   assert.ok(registrationCalls[2].sql.includes("register_federated_repository_pair_v1"));
   assert.equal(calls.filter(call => call.sql.includes("session_user::text")).length, 1);
