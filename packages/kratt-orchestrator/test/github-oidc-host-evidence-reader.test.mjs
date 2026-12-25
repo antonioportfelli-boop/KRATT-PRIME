@@ -83,6 +83,8 @@ const evidence=()=>({
   baseSha:"da95c9da369904249adbb770130fca5e4b9ce0ee"},
  issuedAt:"2026-12-25T05:40:00.000Z",expiresAt:"2026-12-25T05:50:00.000Z",
  verifiedAt:"2026-12-25T05:40:05.000Z",runtimeAuthority:"NONE",productionAdmission:"DENY",
+ audiencePolicy:"3xtrinity://kratt-prime/federation/v26.1",evidenceScope:"GITHUB_ACTIONS_OIDC_PROOF_ONLY",
+ remoteRegistryWrite:false,secretMaterialPersisted:false,exactRepositoryPin:"1440426380",
 });
 const run=()=>({
  id:Number(RUN_ID),run_attempt:1,status:"completed",conclusion:"success",event:"pull_request",
@@ -229,9 +231,13 @@ test("rejects unsafe ZIP names, multiple entries, corrupt CRC and oversized expa
  assert.throws(()=>extractGitHubOidcEvidenceJson(large),/ZIP_ENTRY_METADATA_INVALID/);
 });
 
-test("rejects secret-bearing and malformed evidence JSON",()=>{
+test("rejects secret-bearing, unpinned-scope and malformed evidence JSON",()=>{
  const secret={...evidence(),access_token:"do-not-store"};
  assert.throws(()=>extractGitHubOidcEvidenceJson(zipEvidence(secret)),/EVIDENCE_SCHEMA_INVALID/);
+ const badScope={...evidence(),evidenceScope:"GENERAL"};
+ assert.throws(()=>extractGitHubOidcEvidenceJson(zipEvidence(badScope)),/EVIDENCE_SCHEMA_INVALID/);
+ const badWrite={...evidence(),remoteRegistryWrite:true};
+ assert.throws(()=>extractGitHubOidcEvidenceJson(zipEvidence(badWrite)),/EVIDENCE_SCHEMA_INVALID/);
  assert.throws(()=>extractGitHubOidcEvidenceJson(zipEvidence("{broken")),/EVIDENCE_JSON_INVALID/);
 });
 
