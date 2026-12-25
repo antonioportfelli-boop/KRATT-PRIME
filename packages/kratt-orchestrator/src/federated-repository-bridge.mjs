@@ -126,7 +126,7 @@ export const DEFAULT_FEDERATED_PINS = deepFreeze({
         kind: "merge_request",
         number: 36,
         branch: "work/v25.6/wp05-authenticated-caller-revocation-20261225",
-        sha: "0c5a193c30d90aa02d336380f90f89e0e835c697",
+        sha: "6550cfbddd4a541385a33e71e45dfed5d598b61a",
         baseBranch: "work/v25/wp05-cryptographic-trust-gateway-20261225",
         baseSha: "47ea26b85bf3f83231ca1a7af77b689a3d375a3b",
       },
