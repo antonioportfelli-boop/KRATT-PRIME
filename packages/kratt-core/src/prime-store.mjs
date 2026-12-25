@@ -1,6 +1,6 @@
 /** PrimeStore v1: append-only, hash-chained local journal. Hash chaining is tamper evidence, not a signature or encryption. */
 import { constants } from "node:fs";
-import { open as openFile, readFile, mkdir, unlink, lstat } from "node:fs/promises";
+import { open as openFile, mkdir, unlink, lstat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { TextDecoder } from "node:util";
@@ -55,6 +55,47 @@ function normalizeLimits(limits = {}) {
     }
   }
   return Object.freeze(result);
+}
+
+function identityOf(stat) {
+  return Object.freeze({ dev: String(stat.dev), ino: String(stat.ino) });
+}
+function sameIdentity(left, right) {
+  return Boolean(left && right && left.dev === right.dev && left.ino === right.ino);
+}
+function sameVersion(left, right) {
+  return left.size === right.size && left.mtimeNs === right.mtimeNs &&
+    left.ctimeNs === right.ctimeNs;
+}
+async function readDescriptor(handle, length) {
+  if (!Number.isSafeInteger(length) || length < 0) fail("STORE_JOURNAL_SIZE_LIMIT");
+  const bytes = Buffer.alloc(length);
+  let offset = 0;
+  while (offset < length) {
+    const { bytesRead } = await handle.read(bytes, offset, length - offset, offset);
+    if (bytesRead < 1) fail("STORE_JOURNAL_CHANGED");
+    offset += bytesRead;
+  }
+  return bytes;
+}
+async function releaseOwnedLock(lockPath, lock) {
+  let opened;
+  try {
+    opened = await lock.stat({ bigint: true });
+  } finally {
+    await lock.close();
+  }
+  let current;
+  try { current = await lstat(lockPath); }
+  catch (error) {
+    if (error?.code === "ENOENT") return;
+    throw error;
+  }
+  if (current.isSymbolicLink() || !current.isFile() ||
+      !sameIdentity(identityOf(opened), identityOf(current))) {
+    fail("STORE_WRITER_LOCK_IDENTITY_CHANGED");
+  }
+  await unlink(lockPath);
 }
 
 function verifyJournal(raw, limits) {
@@ -123,6 +164,7 @@ export class PrimeStore {
   #readOnly;
   #limits;
   #fileHandle = null;
+  #identity;
 
   constructor({ path, readOnly = false, limits } = {}) {
     if (typeof path !== "string" || !path) throw new TypeError("STORE_PATH_REQUIRED");
@@ -146,10 +188,10 @@ export class PrimeStore {
         const opened = await this.#fileHandle.stat({ bigint: true });
         const pathInfo = await lstat(this.#path);
         if (!opened.isFile() || pathInfo.isSymbolicLink() || !pathInfo.isFile() ||
-            String(opened.dev) !== String(pathInfo.dev) ||
-            String(opened.ino) !== String(pathInfo.ino)) {
+            !sameIdentity(identityOf(opened), identityOf(pathInfo))) {
           fail("STORE_FILE_IDENTITY_CHANGED");
         }
+        this.#identity = identityOf(opened);
       } catch (error) {
         await this.#fileHandle.close().catch(() => {});
         this.#fileHandle = null;
@@ -162,29 +204,51 @@ export class PrimeStore {
     if (before.size > BigInt(this.#limits.maxJournalBytes) ||
         before.size > BigInt(Number.MAX_SAFE_INTEGER)) fail("STORE_JOURNAL_SIZE_LIMIT");
     const length = Number(before.size);
-    const bytes = Buffer.alloc(length);
-    let offset = 0;
-    while (offset < length) {
-      const { bytesRead } = await this.#fileHandle.read(bytes, offset, length - offset, offset);
-      if (bytesRead < 1) fail("STORE_JOURNAL_CHANGED");
-      offset += bytesRead;
-    }
+    const bytes = await readDescriptor(this.#fileHandle, length);
     const after = await this.#fileHandle.stat({ bigint: true });
-    if (before.size !== after.size || before.mtimeNs !== after.mtimeNs ||
-        before.ctimeNs !== after.ctimeNs) fail("STORE_JOURNAL_CHANGED");
+    if (!sameVersion(before, after)) fail("STORE_JOURNAL_CHANGED");
     return bytes;
   }
 
   async #readRaw() {
     if (this.#readOnly) return this.#readOnlyBytes();
-    let raw;
-    try { raw = await readFile(this.#path); }
+    let handle;
+    let flags = constants.O_RDONLY;
+    if (typeof constants.O_NOFOLLOW === "number") flags |= constants.O_NOFOLLOW;
+    try { handle = await openFile(this.#path, flags); }
     catch (error) {
-      if (error?.code !== "ENOENT") throw error;
-      raw = Buffer.alloc(0);
+      if (error?.code === "ENOENT") {
+        if (this.#identity && this.#identity !== null) fail("STORE_FILE_IDENTITY_CHANGED");
+        if (this.#identity === undefined) this.#identity = null;
+        return Buffer.alloc(0);
+      }
+      if (error?.code === "ELOOP" || error?.code === "ENOTDIR") fail("STORE_FILE_TYPE_REJECTED");
+      throw error;
     }
-    if (raw.byteLength > this.#limits.maxJournalBytes) fail("STORE_JOURNAL_SIZE_LIMIT");
-    return raw;
+    try {
+      const before = await handle.stat({ bigint: true });
+      let pathInfo;
+      try { pathInfo = await lstat(this.#path); }
+      catch { fail("STORE_FILE_IDENTITY_CHANGED"); }
+      if (!before.isFile() || !pathInfo.isFile()) fail("STORE_FILE_TYPE_REJECTED");
+      if (pathInfo.isSymbolicLink() || !sameIdentity(identityOf(before), identityOf(pathInfo))) {
+        fail("STORE_FILE_IDENTITY_CHANGED");
+      }
+      const currentIdentity = identityOf(before);
+      if (this.#identity === null ||
+          (this.#identity && !sameIdentity(this.#identity, currentIdentity))) {
+        fail("STORE_FILE_IDENTITY_CHANGED");
+      }
+      if (before.size > BigInt(this.#limits.maxJournalBytes) ||
+          before.size > BigInt(Number.MAX_SAFE_INTEGER)) fail("STORE_JOURNAL_SIZE_LIMIT");
+      const raw = await readDescriptor(handle, Number(before.size));
+      const after = await handle.stat({ bigint: true });
+      if (!sameVersion(before, after)) fail("STORE_JOURNAL_CHANGED");
+      this.#identity = currentIdentity;
+      return raw;
+    } finally {
+      await handle.close();
+    }
   }
 
   async open() {
@@ -231,6 +295,10 @@ export class PrimeStore {
           return Object.freeze({ ok: true, duplicate: true, sequence: null });
         }
         const journalRaw = await this.#readRaw();
+        const current = verifyJournal(journalRaw, this.#limits);
+        if (current.sequence !== this.#sequence || current.head !== this.#head) {
+          fail("STORE_JOURNAL_CHANGED");
+        }
         const next = this.#sequence + 1;
         const payload = { sequence: next, id: idempotencyKey, key, value, previousHash: this.#head };
         const entry = { ...payload, hash: digest(canonical(payload)) };
@@ -243,19 +311,66 @@ export class PrimeStore {
         if (journalRaw.byteLength + Buffer.byteLength(appendText, "utf8") > this.#limits.maxJournalBytes) {
           throw new Error("STORE_JOURNAL_SIZE_LIMIT");
         }
-        const file = await openFile(this.#path, "a", 0o600);
+
+        let appendFlags = constants.O_RDWR | constants.O_APPEND;
+        if (this.#identity === null) appendFlags |= constants.O_CREAT | constants.O_EXCL;
+        if (typeof constants.O_NOFOLLOW === "number") appendFlags |= constants.O_NOFOLLOW;
+        let file;
+        try { file = await openFile(this.#path, appendFlags, 0o600); }
+        catch (error) {
+          if (error?.code === "ELOOP" || error?.code === "EISDIR" || error?.code === "ENOTDIR" ||
+              error?.code === "EEXIST" || error?.code === "ENOENT") {
+            fail("STORE_FILE_IDENTITY_CHANGED");
+          }
+          throw error;
+        }
         try {
-          // One append payload. Interrupted writes are never silently repaired.
+          const before = await file.stat({ bigint: true });
+          let pathInfo;
+          try { pathInfo = await lstat(this.#path); }
+          catch { fail("STORE_FILE_IDENTITY_CHANGED"); }
+          const openedIdentity = identityOf(before);
+          if (!before.isFile() || !pathInfo.isFile()) fail("STORE_FILE_TYPE_REJECTED");
+          if (pathInfo.isSymbolicLink() || !sameIdentity(openedIdentity, identityOf(pathInfo)) ||
+              (this.#identity && !sameIdentity(this.#identity, openedIdentity))) {
+            fail("STORE_FILE_IDENTITY_CHANGED");
+          }
+          if (before.size > BigInt(this.#limits.maxJournalBytes) ||
+              before.size > BigInt(Number.MAX_SAFE_INTEGER)) fail("STORE_JOURNAL_SIZE_LIMIT");
+          const priorBytes = await readDescriptor(file, Number(before.size));
+          const afterRead = await file.stat({ bigint: true });
+          if (!sameVersion(before, afterRead) || !priorBytes.equals(journalRaw)) {
+            fail("STORE_JOURNAL_CHANGED");
+          }
+          // Bind later retries to this newly created empty journal even if the append fails.
+          this.#identity = openedIdentity;
+          // O_APPEND binds writes to EOF. Torn writes are never silently repaired.
           await file.writeFile(appendText, "utf8");
           await file.sync();
+          const afterWrite = await file.stat({ bigint: true });
+          if (!afterWrite.isFile() || afterWrite.size > BigInt(this.#limits.maxJournalBytes)) {
+            fail("STORE_APPEND_READBACK_MISMATCH");
+          }
+          let finalPathInfo;
+          try { finalPathInfo = await lstat(this.#path); }
+          catch { fail("STORE_FILE_IDENTITY_CHANGED"); }
+          if (finalPathInfo.isSymbolicLink() || !finalPathInfo.isFile() ||
+              !sameIdentity(openedIdentity, identityOf(finalPathInfo))) {
+            fail("STORE_FILE_IDENTITY_CHANGED");
+          }
+          const actualBytes = await readDescriptor(file, Number(afterWrite.size));
+          const expectedBytes = Buffer.concat([journalRaw, Buffer.from(appendText, "utf8")]);
+          const finalStat = await file.stat({ bigint: true });
+          if (!sameVersion(afterWrite, finalStat) || !actualBytes.equals(expectedBytes)) {
+            fail("STORE_APPEND_READBACK_MISMATCH");
+          }
         } finally { await file.close(); }
         this.#sequence = next;
         this.#head = entry.hash;
         this.#ids.add(idempotencyKey);
         return Object.freeze({ ok: true, duplicate: false, sequence: next, hash: entry.hash });
       } finally {
-        try { await lock.close(); }
-        finally { await unlink(lockPath); }
+        await releaseOwnedLock(lockPath, lock);
       }
     });
     this.#tail = task.catch(() => {});
