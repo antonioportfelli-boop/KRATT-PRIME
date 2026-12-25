@@ -184,15 +184,21 @@ function normalizeObservation(raw, pin, now, enforceFreshness = true) {
   }
 
   const pipeline = raw.pipeline;
-  if (!exactKeys(pipeline, ["id", "sha", "status", "failureReason"]) ||
+  const legacyPipelineShape = exactKeys(pipeline, ["id", "sha", "status", "failureReason"]);
+  const jobBoundPipelineShape = exactKeys(pipeline, ["id", "jobId", "sha", "status", "failureReason"]);
+  const jobId = Object.hasOwn(pipeline ?? {}, "jobId") ? pipeline.jobId : null;
+  if ((!legacyPipelineShape && !jobBoundPipelineShape) ||
       (pipeline.id !== null && !NUMERIC_ID.test(pipeline.id)) ||
+      (jobId !== null && !NUMERIC_ID.test(jobId)) ||
       (pipeline.sha !== null && !SHA.test(pipeline.sha)) ||
       !PIPELINE_STATUSES.has(pipeline.status) ||
       (pipeline.failureReason !== null &&
         (typeof pipeline.failureReason !== "string" ||
           !/^[a-z0-9_:-]{1,96}$/.test(pipeline.failureReason))) ||
-      (pipeline.id === null && (pipeline.sha !== null || pipeline.status !== "NOT_OBSERVED")) ||
-      (pipeline.id !== null && pipeline.sha !== pin.candidate.sha)) {
+      (pipeline.status === "NOT_OBSERVED" &&
+        (pipeline.id !== null || jobId !== null || pipeline.sha !== null)) ||
+      (pipeline.status !== "NOT_OBSERVED" &&
+        (pipeline.id === null || pipeline.sha !== pin.candidate.sha))) {
     throw new TypeError("FEDERATION_PIPELINE_EVIDENCE_INVALID");
   }
 
@@ -298,6 +304,7 @@ export function createFederatedRepositoryBridge({
   store,
   providers = null,
   verifyObservation = null,
+  registryWriter = null,
   pins = DEFAULT_FEDERATED_PINS,
   now = () => new Date().toISOString(),
   verifierName = "HOST_ATTESTATION_VERIFIER",
@@ -309,6 +316,11 @@ export function createFederatedRepositoryBridge({
   if (providers !== null && !isRecord(providers)) throw new TypeError("FEDERATION_PROVIDER_HOST_INVALID");
   if (verifyObservation !== null && typeof verifyObservation !== "function") {
     throw new TypeError("FEDERATION_VERIFIER_INVALID");
+  }
+  if (registryWriter !== null &&
+      (typeof registryWriter.recordObservation !== "function" ||
+       typeof registryWriter.recordPair !== "function")) {
+    throw new TypeError("FEDERATION_REGISTRY_WRITER_CONTRACT_INVALID");
   }
   if (typeof verifierName !== "string" || !/^[A-Za-z0-9._:-]{3,128}$/.test(verifierName)) {
     throw new TypeError("FEDERATION_VERIFIER_NAME_INVALID");
@@ -395,11 +407,14 @@ export function createFederatedRepositoryBridge({
       providerAdaptersConfigured: Boolean(providers?.github?.readCandidate || providers?.gitlab?.readCandidate),
       externalConnections: summary.verifiedProviderObservations > 0,
       externalWrites: false,
+      externalEvidenceRegistryWrites: Boolean(registryWriter),
+      goliathRegistryConfigured: Boolean(registryWriter),
       runtimeAuthority: "NONE",
       productionAdmission: "DENY",
       policy: {
         providerWritesEnabled: false,
         providerMethods: ["readCandidate"],
+        evidenceRegistryWriteEnabled: Boolean(registryWriter),
         independentVerificationRequired: true,
         secretPersistence: false,
         protectedMainMutation: false,
@@ -423,6 +438,7 @@ export function createFederatedRepositoryBridge({
     inFlight = true;
     try {
       const results = {};
+      const registryReceipts = {};
       for (const provider of ["github", "gitlab"]) {
         const adapter = providers?.[provider];
         if (!adapter || typeof adapter.readCandidate !== "function") {
@@ -440,10 +456,18 @@ export function createFederatedRepositoryBridge({
           const raw = await adapter.readCandidate(deepFreeze(clone(pin)));
           if (containsSecretKey(raw)) throw new TypeError("FEDERATION_SECRET_FIELD_REJECTED");
           const observation = normalizeObservation(raw, pin, now, true);
-          const verified = await verifyObservation(deepFreeze({
+          const verificationResult = await verifyObservation(deepFreeze({
             provider, observation, pin,
-          })) === true;
+          }));
+          const verified = verificationResult === true ||
+            (isRecord(verificationResult) && verificationResult.verified === true &&
+             verificationResult.provider === provider);
           if (!verified) throw new TypeError("FEDERATION_PROVIDER_PROVENANCE_NOT_VERIFIED");
+          const identityAssertionId = isRecord(verificationResult) &&
+            verificationResult.provider === "gitlab" &&
+            typeof verificationResult.identityAssertionId === "string" &&
+            /^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/.test(verificationResult.identityAssertionId)
+              ? verificationResult.identityAssertionId : null;
 
           const observationDigest = sha256(canonical(observation));
           const receiptId = sha256(provider + "\n" + observationDigest);
@@ -461,6 +485,23 @@ export function createFederatedRepositoryBridge({
             ...state,
             receipts: [...state.receipts, receipt],
           });
+
+          let registry = { status: "NOT_CONFIGURED" };
+          if (registryWriter) {
+            try {
+              registry = await registryWriter.recordObservation({
+                provider, pin, observation, observationDigest, receiptId,
+                verifier: verifierName, identityAssertionId,
+              });
+              if (registry?.status === "ACCEPTED" && registry.observationId) {
+                registryReceipts[provider] = registry.observationId;
+              } else {
+                registry = { status: "DENY", reason: "REGISTRY_RECEIPT_NOT_ACCEPTED" };
+              }
+            } catch {
+              registry = { status: "DENY", reason: "REGISTRY_WRITE_FAILED" };
+            }
+          }
           results[provider] = {
             status: "VERIFIED",
             duplicate,
@@ -468,6 +509,7 @@ export function createFederatedRepositoryBridge({
             candidateStatus: receipt.candidateStatus,
             pipelineStatus: observation.pipeline.status,
             failureReason: observation.pipeline.failureReason,
+            registry,
           };
         } catch (error) {
           const message = error?.message ?? "";
@@ -487,9 +529,28 @@ export function createFederatedRepositoryBridge({
           await recordAttempt(provider, "DENY", reason);
         }
       }
+      let pair = { status: registryWriter ? "WAITING_FOR_BOTH_PROVIDER_OBSERVATIONS" : "NOT_CONFIGURED" };
+      if (registryWriter && registryReceipts.github && registryReceipts.gitlab) {
+        try {
+          pair = await registryWriter.recordPair({
+            checkpoint: normalizedPins.checkpoint,
+            githubObservationId: registryReceipts.github,
+            gitlabObservationId: registryReceipts.gitlab,
+            githubReceiptId: [...state.receipts].reverse().find(item => item.provider === "github")?.receiptId,
+            gitlabReceiptId: [...state.receipts].reverse().find(item => item.provider === "gitlab")?.receiptId,
+            verifier: verifierName,
+          });
+          if (!pair || pair.status !== "ACCEPTED") {
+            pair = { status: "DENY", reason: "REGISTRY_PAIR_NOT_ACCEPTED" };
+          }
+        } catch {
+          pair = { status: "DENY", reason: "REGISTRY_PAIR_WRITE_FAILED" };
+        }
+      }
       return deepFreeze({
         status: Object.values(results).every(item => item.status === "VERIFIED") ? "OK" : "PARTIAL",
         results,
+        registryPair: pair,
         snapshot: snapshot(),
       });
     } finally {
@@ -654,4 +715,135 @@ export function createGitLabReadOnlyCandidateProvider({
       };
     },
   });
+}
+
+
+/**
+ * Optional GOLIATH PostgreSQL evidence-registry writer.
+ *
+ * The caller injects a PostgreSQL pool configured for the restricted
+ * goliath_trust_gateway capability role. This adapter invokes only the two
+ * SECURITY DEFINER registration functions; it never creates roles, grants,
+ * policies or credentials. A database connection is not created by default.
+ */
+export function createGoliathFederationRegistryWriter({
+  pool,
+  registeredBy = "KRATT_PRIME_FEDERATION_BRIDGE",
+} = {}) {
+  if (!pool || typeof pool.query !== "function") {
+    throw new TypeError("GOLIATH_FEDERATION_TRUST_GATEWAY_POOL_REQUIRED");
+  }
+  if (typeof registeredBy !== "string" ||
+      !/^[A-Za-z0-9._:/-]{3,512}$/.test(registeredBy)) {
+    throw new TypeError("GOLIATH_FEDERATION_REGISTERED_BY_INVALID");
+  }
+
+  async function queryJson(sql, record) {
+    const response = await pool.query(sql, [JSON.stringify(record)]);
+    const row = response?.rows?.[0];
+    const value = row?.result ?? row?.register_federated_repository_observation_v1 ??
+      row?.register_federated_repository_pair_v1;
+    const parsed = typeof value === "string" ? JSON.parse(value) : value;
+    if (!isRecord(parsed)) throw new Error("GOLIATH_FEDERATION_DB_RESULT_INVALID");
+    if (parsed.verdict !== "ACCEPTED") {
+      throw new Error("GOLIATH_FEDERATION_DB_DENIED:" + String(parsed.reason_code ?? "UNKNOWN"));
+    }
+    return parsed;
+  }
+
+  async function recordObservation({
+    provider, pin, observation, observationDigest, receiptId, verifier, identityAssertionId,
+  }) {
+    if (!["github", "gitlab"].includes(provider) || pin.provider !== provider ||
+        !SHA.test(observationDigest) || !SHA.test(receiptId) ||
+        typeof verifier !== "string" || !/^[A-Za-z0-9._:/-]{3,512}$/.test(verifier)) {
+      throw new TypeError("GOLIATH_FEDERATION_OBSERVATION_INPUT_INVALID");
+    }
+    const pipeline = observation.pipeline;
+    const notObserved = pipeline.status === "NOT_OBSERVED";
+    if (!notObserved &&
+        (!NUMERIC_ID.test(pipeline.id ?? "") || !NUMERIC_ID.test(pipeline.jobId ?? "") ||
+         pipeline.sha !== pin.candidate.sha)) {
+      throw new TypeError("GOLIATH_FEDERATION_PIPELINE_JOB_BINDING_REQUIRED");
+    }
+
+    const providerVerified = provider === "gitlab" &&
+      typeof identityAssertionId === "string" &&
+      /^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$/.test(identityAssertionId);
+    const observationId = "obs:" + provider + ":" + observationDigest;
+    const record = {
+      observation_id: observationId,
+      checkpoint: "OMEGA-V25.6",
+      provider,
+      repository_id: pin.repositoryId,
+      repository_path: pin.repositoryPath,
+      default_branch: pin.defaultBranch,
+      protected_main_sha: pin.protectedMainSha,
+      change_kind: observation.candidate.kind,
+      change_number: String(observation.candidate.number),
+      candidate_branch: observation.candidate.branch,
+      candidate_sha: observation.candidate.headSha,
+      base_branch: observation.candidate.baseBranch,
+      base_sha: observation.candidate.baseSha,
+      pipeline_id: notObserved ? "" : pipeline.id,
+      pipeline_job_id: notObserved ? "" : pipeline.jobId,
+      pipeline_sha: notObserved ? "" : pipeline.sha,
+      pipeline_status: pipeline.status,
+      failure_reason: pipeline.failureReason ?? "",
+      observed_at: observation.observedAt,
+      verification_status: providerVerified ? "PROVIDER_VERIFIED" : "PINNED_UNVERIFIED",
+      identity_assertion_id: providerVerified ? identityAssertionId : "",
+      verifier_identity: verifier,
+      observation_digest: observationDigest,
+    };
+    const accepted = await queryJson(
+      "SELECT goliath_control.register_federated_repository_observation_v1($1::jsonb) AS result",
+      record,
+    );
+    return {
+      status: "ACCEPTED",
+      observationId,
+      verificationStatus: accepted.verification_status,
+      pipelineStatus: accepted.pipeline_status,
+      idempotent: accepted.idempotent === true,
+    };
+  }
+
+  async function recordPair({
+    checkpoint, githubObservationId, gitlabObservationId,
+    githubReceiptId, gitlabReceiptId, verifier,
+  }) {
+    if (checkpoint !== "OMEGA-V25.6" ||
+        !/^obs:github:[a-f0-9]{64}$/.test(githubObservationId ?? "") ||
+        !/^obs:gitlab:[a-f0-9]{64}$/.test(gitlabObservationId ?? "") ||
+        !SHA.test(githubReceiptId ?? "") || !SHA.test(gitlabReceiptId ?? "") ||
+        !/^[A-Za-z0-9._:/-]{3,512}$/.test(verifier ?? "")) {
+      throw new TypeError("GOLIATH_FEDERATION_PAIR_INPUT_INVALID");
+    }
+    const pairDigest = sha256(canonical({
+      checkpoint, githubObservationId, gitlabObservationId,
+      githubReceiptId, gitlabReceiptId, verifier,
+    }));
+    const pairId = "pair:v26:" + pairDigest;
+    const record = {
+      pair_id: pairId,
+      checkpoint,
+      github_observation_id: githubObservationId,
+      gitlab_observation_id: gitlabObservationId,
+      pair_digest: pairDigest,
+      registered_by: registeredBy + ":" + verifier,
+    };
+    const accepted = await queryJson(
+      "SELECT goliath_control.register_federated_repository_pair_v1($1::jsonb) AS result",
+      record,
+    );
+    return {
+      status: "ACCEPTED",
+      pairId,
+      pairStatus: accepted.pair_status,
+      idempotent: accepted.idempotent === true,
+    };
+  }
+
+  return Object.freeze({ recordObservation, recordPair });
 }
