@@ -206,7 +206,7 @@ test("non-regular FIFO journal target is rejected without blocking the audit/wri
     'const store = new PrimeStore({ path: ' + JSON.stringify(fifo) + ' });',
     'try { await store.open(); process.exitCode = 2; }',
     'catch (error) { process.exitCode = error.message === "STORE_FILE_TYPE_REJECTED" ? 0 : 3; }',
-  ].join("\\n");
+  ].join("\n");
   const child = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     encoding: "utf8",
     timeout: 2000,
