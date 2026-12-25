@@ -5,6 +5,7 @@ export const GITHUB_ACTIONS_OIDC_JWKS_URL = GITHUB_ACTIONS_OIDC_ISSUER + "/.well
 export const GITHUB_ACTIONS_OIDC_AUDIENCE = "3xtrinity://kratt-prime/federation/v26.1";
 
 export const GITHUB_OIDC_POLICY = Object.freeze({
+  audience: GITHUB_ACTIONS_OIDC_AUDIENCE,
   repository: "antonioportfelli-boop/KRATT-PRIME",
   repositoryId: "1440426380",
   ownerId: "301587961",
@@ -58,12 +59,6 @@ function safeString(value, pattern = /^.{1,512}$/) {
   return typeof value === "string" && pattern.test(value);
 }
 
-function expectedSubMatches(subject, policy) {
-  const legacy = `repo:antonioportfelli-boop/KRATT-PRIME:pull_request`;
-  const immutable = `repo:antonioportfelli-boop@301587961/KRATT-PRIME@1440426380:pull_request`;
-  return subject === legacy || subject === immutable;
-}
-
 function validateEventBinding(event, context, policy) {
   if (!isRecord(event) || !isRecord(event.pull_request)) {
     throw new Error("GITHUB_OIDC_PULL_REQUEST_EVENT_REQUIRED");
@@ -95,7 +90,11 @@ function validateEventBinding(event, context, policy) {
       !SHA40.test(context.sha ?? "") ||
       context.workflow !== policy.workflowName ||
       typeof context.workflowRef !== "string" ||
-      !context.workflowRef.endsWith(`/${policy.workflowPath}@${expectedRef}`) ||
+      !context.workflowRef.startsWith(`${policy.repository}/${policy.workflowPath}@`) ||
+      ![
+        expectedRef,
+        `refs/heads/${policy.baseBranch}`,
+      ].includes(context.workflowRef.slice(`${policy.repository}/${policy.workflowPath}@`.length)) ||
       !NUMERIC.test(String(context.runId ?? "")) ||
       !NUMERIC.test(String(context.runAttempt ?? ""))) {
     throw new Error("GITHUB_OIDC_WORKFLOW_CONTEXT_MISMATCH");
