@@ -6,8 +6,8 @@
   },
   "source": {
     "branch": "work/v26.8/primestore-integrity-fabric-20261225",
-    "codeSha": "af1e7d98d8e8dc091ad57ea99e093464f950bbaa",
-    "treeSha": "2d3c34968e9522434968029c33726e9b193ccba4",
+    "codeSha": "09977b514a965fc70ca3302f85f18abf2ca70b08",
+    "treeSha": "0b5fb2a1ba96926cd54ccf98b5806ea482f039e5",
     "baseSha": "a437b218b33ac4a745940a566a81ed4795a45c0f"
   },
   "classifications": {
@@ -23,6 +23,8 @@
       "items": [
         "packages/kratt-core/src/prime-store.mjs",
         "packages/kratt-core/test/prime-store-writer-hardening.test.mjs",
+        "packages/kratt-core/src/evidence-ledger.mjs",
+        "packages/kratt-core/test/evidence-ledger-canonicalization.test.mjs",
         ".github/workflows/ci.yml",
         ".github/workflows/kratt-core-tests.yml"
       ],
@@ -30,19 +32,19 @@
     },
     {
       "kind": "unit_test_evidence",
-      "runId": 51776754485,
-      "tests": 1523,
-      "passed": 1523,
+      "runId": 51777811115,
+      "tests": 1526,
+      "passed": 1526,
       "failed": 0,
       "skipped": 0,
       "status": "PASS"
     },
     {
       "kind": "ci_workflow_observation",
-      "runId": 51776754465,
+      "runId": 51777811054,
       "node": "v22.24.0",
-      "tests": 1523,
-      "passed": 1487,
+      "tests": 1526,
+      "passed": 1490,
       "failed": 0,
       "skipped": 36,
       "typecheck": "PASS",
@@ -51,24 +53,44 @@
       "status": "PASS"
     },
     {
-      "kind": "kratt_core_ci_observation",
-      "runId": 51776754496,
+      "kind": "kratt_prime_ci_observation",
+      "runId": 51777811013,
       "node": "v22.24.0",
-      "tests": 1523,
-      "passed": 1487,
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36,
+      "status": "PASS"
+    },
+    {
+      "kind": "push_ci_observation",
+      "runId": 51777807654,
+      "node": "v22.24.0",
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36,
+      "status": "PASS"
+    },
+    {
+      "kind": "push_kratt_ci_observation",
+      "runId": 51777807665,
+      "node": "v22.24.0",
+      "tests": 1526,
+      "passed": 1490,
       "failed": 0,
       "skipped": 36,
       "status": "PASS"
     },
     {
       "kind": "sandbox_workflow_observation",
-      "runId": 51776754461,
-      "jobId": 160066576783,
+      "runId": 51777810976,
+      "jobId": 160069982704,
       "status": "PASS"
     },
     {
       "kind": "tw4_durability_evidence",
-      "runId": 51776754485,
+      "runId": 51777811115,
       "tests": 19,
       "passed": 19,
       "failed": 0,
@@ -80,7 +102,7 @@
     },
     {
       "kind": "postgresql_integration_evidence",
-      "runId": 51776754485,
+      "runId": 51777811115,
       "total": 57,
       "passed": 57,
       "failed": 0,
@@ -89,18 +111,29 @@
     },
     {
       "kind": "offline_audit_cli",
-      "runId": 51776754496,
-      "testId": 934,
-      "detail": "npm run kratt:oidc:audit invoked with fake token/proxy env; output remains scoped, file bytes unchanged",
+      "runId": 51777811013,
+      "testId": 937,
+      "detail": "npm run kratt:oidc:audit invoked with fake token/proxy env; output scoped and journal byte-identical",
+      "status": "PASS"
+    },
+    {
+      "kind": "public_signature_canonicalization",
+      "runId": 51777807665,
+      "tests": [
+        139,
+        140,
+        141
+      ],
+      "detail": "Canonical Ed25519 base64url signature permitted only in signature field; credential-like values elsewhere remain rejected",
       "status": "PASS"
     },
     {
       "kind": "outer_build_zip",
-      "artifactId": 17844993684,
-      "runId": 51776754485,
-      "sizeBytes": 78331,
-      "providerDigest": "sha256:15ac1bfcc8724aaa41851ae7dc4f5b777f10160a5209f2cdddc5ee851c09d608",
-      "computedDigest": "sha256:15ac1bfcc8724aaa41851ae7dc4f5b777f10160a5209f2cdddc5ee851c09d608",
+      "artifactId": 17845616345,
+      "runId": 51777811115,
+      "sizeBytes": 78333,
+      "providerDigest": "sha256:7cd0f3d968eab1805216f7b30ebd0f05fbc3d67bc1a95994bbacbbac5e6d535a",
+      "computedDigest": "sha256:7cd0f3d968eab1805216f7b30ebd0f05fbc3d67bc1a95994bbacbbac5e6d535a",
       "status": "PASS"
     },
     {
@@ -111,25 +144,33 @@
       "status": "PASS"
     },
     {
+      "kind": "build_manifest",
+      "file": "manifest.json",
+      "computedDigest": "sha256:1beb5913e397fe69372377993472210155755ac3d2f1de06170b0026d33bf8a1",
+      "status": "PASS"
+    },
+    {
       "kind": "external_provider_evidence",
       "detail": "GitHub Actions workflow runs and artifact metadata verified on exact code candidate SHA",
       "status": "PASS"
     },
     {
       "kind": "verified_oidc_claims",
-      "detail": "V26.8 candidate is not an OIDC provenance proof producer; dedicated proof job skipped by its V26.1-only condition",
+      "detail": "V26.8 does not produce OIDC identity attestations; V26.1-only proof condition is skipped",
       "status": "NOT_APPLICABLE"
     },
     {
       "kind": "local_primestore_integrity",
-      "detail": "PrimeStore writer and offline audit CLI adversarial tests executed in GitHub Actions; no direct user-local machine execution",
+      "detail": "Writer and offline audit CLI tests run in GitHub Actions; no direct user-local machine execution",
       "status": "PASS"
     }
   ],
-  "artifactScope": "The ZIP contains manifest.json and kratt-dist.tar.gz. Provider outer digest and independently computed outer digest match. Inner tar digest matches manifest.json. The manifest states WORKFLOW_OBSERVATION and authority NONE. This is not a cryptographic attestation.",
+  "artifactScope": "ZIP contains manifest.json and kratt-dist.tar.gz. Outer provider and computed ZIP digests match. Inner tar digest matches manifest.json. Manifest classification is WORKFLOW_OBSERVATION and authority NONE; this is not a cryptographic attestation.",
   "openLimitations": [
-    "Node path-based unlink has no atomic compare-and-unlink primitive; writer lock removal still has a narrowed path substitution race.",
-    "Windows/macOS filesystem behavior was not executed in this Linux-only CI run.",
-    "V26.8 OIDC proof job remains out of scope and is skipped under the existing V26.1-only condition."
+    "Node path-based unlink has no atomic inode-conditional removal; a narrowed lock path substitution race remains.",
+    "Parent path components are checked but not kernel-pinned through openat/openat2; a concurrent directory replacement race is not claimed impossible.",
+    "Partial short-write/fsync and power-loss fault injection was not run.",
+    "Windows/macOS filesystem behavior was not run.",
+    "V26.8 OIDC proof job remains V26.1-scoped."
   ]
 }
