@@ -205,7 +205,7 @@ const DEFAULT_CONNECTIONS = Object.freeze([
     apiOrigin: "https://gitlab.com",
     state: "DISCOVERED",
     readCapabilities: [
-      "gitlab.identity.read", "gitlab.project.read", "gitlab.branches.read", "gitlab.commits.read", "gitlab.merge-requests.read", "gitlab.pipelines.read",
+      "gitlab.identity.read", "gitlab.project.read", "gitlab.branches.read", "gitlab.merge-requests.read", "gitlab.pipelines.read",
     ],
     writeCapabilities: [],
     credentialRef: null,
@@ -264,22 +264,6 @@ const DEFAULT_BINDINGS = Object.freeze([
     requiredScopes: ["github.repository.read", "github.branches.read", "github.commits.read", "github.pull-requests.read", "github.workflow-runs.read"],
     state: "WAITING_FOR_CONNECTION_VERIFICATION",
   },
-  {
-    bindingId: "gitlab-goliath-to-jackbot",
-    connectionId: "gitlab-arhidekt",
-    sourceRef: "gitlab:86121543/goliath-os1/goliath-os",
-    targetRef: "jackbot:scm-activity",
-    eventTypes: ["scm.branch.updated", "scm.commit.created", "scm.merge_request.updated", "scm.pipeline.updated"],
-    transport: "POLL",
-    cursorStrategy: "provider_updated_at+immutable_id",
-    correlationKey: "provider+target+event_id",
-    dedupeKey: "provider+target+event_id+event_type",
-    schemaVersion: "kratt-scm-event/v1",
-    deliveryMode: "AT_LEAST_ONCE",
-    pollIntervalMs: 60_000,
-    requiredScopes: ["gitlab.project.read", "gitlab.branches.read", "gitlab.commits.read", "gitlab.merge-requests.read", "gitlab.pipelines.read"],
-    state: "WAITING_FOR_CONNECTION_VERIFICATION",
-  },
 ]);
 
 function initialSnapshot(now) {
@@ -332,12 +316,8 @@ function validatePersistedSnapshot(value) {
     }
     if (item.connectionId === "gitlab-arhidekt" && item.provider === "gitlab") {
       const existingCapabilities = Array.isArray(item.readCapabilities) ? item.readCapabilities : [];
-      if (!existingCapabilities.includes("gitlab.pipelines.read") ||
-          !existingCapabilities.includes("gitlab.commits.read")) migrationRequired = true;
-      upgraded.readCapabilities = [...new Set([
-        ...existingCapabilities,
-        "gitlab.pipelines.read", "gitlab.commits.read",
-      ])];
+      if (!existingCapabilities.includes("gitlab.pipelines.read")) migrationRequired = true;
+      upgraded.readCapabilities = [...new Set([...existingCapabilities, "gitlab.pipelines.read"])];
       const existingTargets = Array.isArray(item.targets) ? item.targets : [];
       const targets = new Map(existingTargets.map(target => [target.targetRef, target]));
       for (const target of GITLAB_PROJECT_TARGETS) {
@@ -381,25 +361,6 @@ function validatePersistedSnapshot(value) {
     }
     return normalizeBinding(upgraded, connection);
   });
-
-  // Add the canonical GOLIATH OS event binding to older journals without
-  // changing any existing disabled/manual binding. It remains inactive until
-  // independent GitLab connection and source evidence have been verified.
-  const goliathBindingId = "gitlab-goliath-to-jackbot";
-  if (!bindings.some(item => item.bindingId === goliathBindingId)) {
-    const gitlabConnection = byId.get("gitlab-arhidekt");
-    if (gitlabConnection?.targets.some(item =>
-      item.targetRef === "gitlab:86121543/goliath-os1/goliath-os")) {
-      bindings = [
-        ...bindings,
-        normalizeBinding(
-          DEFAULT_BINDINGS.find(item => item.bindingId === goliathBindingId),
-          gitlabConnection,
-        ),
-      ];
-      migrationRequired = true;
-    }
-  }
 
   const bindingIds = new Set();
   for (const binding of bindings) {
