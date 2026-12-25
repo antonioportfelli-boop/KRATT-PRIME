@@ -453,7 +453,8 @@ test("GOLIATH registry writer uses only parameterized registration functions and
     identityAssertionId: null,
   });
   assert.equal(gitlab.status, "ACCEPTED");
-  const gitlabRecord = JSON.parse(observationCalls[1].params[0]);
+  const gitlabCall = calls.filter(call => Array.isArray(call.params))[1];
+  const gitlabRecord = JSON.parse(gitlabCall.params[0]);
   assert.equal(gitlabRecord.pipeline_job_id, "19301625134");
   assert.equal(gitlabRecord.pipeline_sha, gl.candidate.sha);
   assert.equal(gitlabRecord.verification_status, "PINNED_UNVERIFIED");
