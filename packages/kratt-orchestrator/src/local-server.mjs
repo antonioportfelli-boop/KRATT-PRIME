@@ -170,6 +170,7 @@ export function createLocalServer({
   federationStore = createInMemoryFederationEvidenceStore(),
   federationProviders = null,
   verifyFederationObservation = null,
+  federationRegistryWriter = null,
   federatedRepositoryBridge: injectedFederatedRepositoryBridge = null,
   authorizeRuntimeControl = null,
   orchestrator: injectedOrchestrator = null,
@@ -254,6 +255,7 @@ export function createLocalServer({
       store: federationStore,
       providers: federationProviders,
       verifyObservation: verifyFederationObservation,
+      registryWriter: federationRegistryWriter,
     });
   if (!federatedRepositoryBridge ||
       typeof federatedRepositoryBridge.open !== "function" ||
