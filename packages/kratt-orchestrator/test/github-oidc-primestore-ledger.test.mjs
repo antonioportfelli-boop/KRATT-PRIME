@@ -137,7 +137,7 @@ test("append failure cannot produce a success receipt",async()=>{
  };
  const ledger=createGitHubOidcPrimeStoreLedger({store,now:()=>now});
  await ledger.open();
- await assert.rejects(ledger.record(input()),/disk unavailable/);
+ await assert.rejects(ledger.record(input()),/STORE_APPEND_FAILED/);
  assert.equal((await ledger.verify()).ledgerReceipts,0);
 });
 
