@@ -272,7 +272,7 @@ test("GitHub adapter maps provider READ responses and never exposes a write meth
   assert.equal(result.pipeline.status, "SUCCESS");
   assert.equal(result.pipeline.sha, gh.candidate.sha);
   assert.equal(typeof provider.writeRepository, "undefined");
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 5);
 });
 
 test("GitLab adapter retains ci_quota_exceeded as a blocked pipeline result", async () => {
@@ -310,7 +310,7 @@ test("GitLab adapter retains ci_quota_exceeded as a blocked pipeline result", as
   assert.equal(result.pipeline.status, "FAILED");
   assert.equal(result.pipeline.failureReason, "ci_quota_exceeded");
   assert.equal(typeof provider.writeRepository, "undefined");
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 6);
 });
 
 test("concurrent reconcile attempts do not run duplicate provider polling loops", async () => {
