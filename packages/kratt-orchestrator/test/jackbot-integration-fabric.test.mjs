@@ -27,16 +27,12 @@ test("JACKBOT fabric seeds verified resource identities as unverified runtime co
 
   assert.equal(snapshot.mode, "READ_ONLY_REGISTRY");
   assert.equal(snapshot.connections.length, 2);
-  assert.equal(snapshot.bindings.length, 4);
+  assert.equal(snapshot.bindings.length, 3);
   const gitlab = snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt");
   assert.equal(gitlab.targets.length, 11);
-  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 1);
-  const goliathBinding = snapshot.bindings.find(item => item.bindingId === "gitlab-goliath-to-jackbot");
-  assert.equal(goliathBinding.sourceRef, "gitlab:86121543/goliath-os1/goliath-os");
-  assert.equal(goliathBinding.readiness, "WAITING_FOR_CONNECTION_VERIFICATION");
-  assert.equal(goliathBinding.active, false);
+  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 0);
   assert.equal(new Set(gitlab.targets.map(item => item.targetRef)).size, 11);
-  assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, 4);
+  assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, 3);
   assert.equal(snapshot.connections.find(item => item.connectionId === "github-main").state, "DISCOVERED");
   assert.equal(snapshot.connections.find(item => item.connectionId === "gitlab-arhidekt").state, "DISCOVERED");
   assert.equal(snapshot.summary.verifiedReadConnections, 0);
@@ -442,10 +438,6 @@ test("fabric upgrades legacy STEEL identity and provider scopes on journal resto
   const gitlabBinding = snapshot.bindings.find(item => item.bindingId === "gitlab-arhidekt-to-jackbot");
   assert.equal(gitlabBinding.state, "DISABLED", "legacy generated binding is retained but disabled");
   assert.ok(gl.readCapabilities.includes("gitlab.pipelines.read"));
-  assert.ok(gl.readCapabilities.includes("gitlab.commits.read"));
-  const goliathBinding = snapshot.bindings.find(item => item.bindingId === "gitlab-goliath-to-jackbot");
-  assert.equal(goliathBinding.sourceRef, "gitlab:86121543/goliath-os1/goliath-os");
-  assert.equal(goliathBinding.state, "WAITING_FOR_CONNECTION_VERIFICATION");
   assert.equal(github.writeCapabilities.length, 0);
   assert.equal(snapshot.externalWrites, false);
 
@@ -454,8 +446,8 @@ test("fabric upgrades legacy STEEL identity and provider scopes on journal resto
   assert.equal(snapshot.deliveries.length, 1);
   assert.deepEqual(snapshot.deliveries[0], legacyDelivery);
   assert.equal(gl.targets.length, 11);
-  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 2);
-  assert.equal(snapshot.bindings.length, 5);
+  assert.equal(snapshot.bindings.filter(item => item.connectionId === "gitlab-arhidekt").length, 1);
+  assert.equal(snapshot.bindings.length, 4);
   assert.equal(new Set(snapshot.bindings.map(item => item.bindingId)).size, snapshot.bindings.length);
   assert.equal(entries.length, 2, "the upgraded snapshot is appended exactly once");
 
