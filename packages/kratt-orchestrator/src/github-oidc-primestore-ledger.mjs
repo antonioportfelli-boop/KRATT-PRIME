@@ -154,11 +154,12 @@ function buildIndexes(receipts) {
  */
 export function createGitHubOidcPrimeStoreLedger({
   store,
+  readOnly = false,
   now = () => new Date().toISOString(),
   maxEvidenceAgeMs = 24 * 60 * 60 * 1000,
 } = {}) {
-  if (!store || typeof store.open !== "function" ||
-      typeof store.readAll !== "function" || typeof store.put !== "function" ||
+  if (typeof readOnly !== "boolean" || !store || typeof store.open !== "function" ||
+      typeof store.readAll !== "function" || (!readOnly && typeof store.put !== "function") ||
       typeof store.verify !== "function") {
     throw new TypeError("GITHUB_OIDC_PRIMESTORE_CONTRACT_REQUIRED");
   }
@@ -223,6 +224,7 @@ export function createGitHubOidcPrimeStoreLedger({
   }
 
   async function record(input) {
+    if (readOnly) fail("READ_ONLY_MODE");
     const operation = async () => {
       if (!opened) throw new Error("GITHUB_OIDC_PRIMESTORE_NOT_OPEN");
       if (!isRecord(input) ||
