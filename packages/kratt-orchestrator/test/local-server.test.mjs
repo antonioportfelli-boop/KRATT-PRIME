@@ -461,3 +461,36 @@ test("candidate review endpoint denies failed authorization, malformed IDs and o
     } finally { await invalidPacketApp.close(); }
   } finally { await app.close(); }
 });
+
+
+test("federation API exposes read-only candidate pins and blocks unauthenticated refresh", async () => {
+  const app = createLocalServer({ port: 0, host: "127.0.0.1" });
+  const address = await app.listen();
+  const origin = "http://127.0.0.1:" + address.port;
+  try {
+    const response = await fetch(origin + "/api/jackbot/federation/v25.6");
+    assert.equal(response.status, 200);
+    const snapshot = await response.json();
+    assert.equal(snapshot.mode, "READ_ONLY_EVIDENCE_RECONCILIATION");
+    assert.equal(snapshot.externalWrites, false);
+    assert.equal(snapshot.runtimeAuthority, "NONE");
+    assert.equal(snapshot.productionAdmission, "DENY");
+    assert.equal(snapshot.pins.repositories.github.repositoryId, "1440426380");
+    assert.equal(snapshot.pins.repositories.gitlab.repositoryId, "86121543");
+    assert.equal(snapshot.summary.verifiedProviderObservations, 0);
+
+    const blocked = await fetch(origin + "/api/jackbot/federation/v25.6/reconcile", {
+      method: "POST",
+    });
+    assert.equal(blocked.status, 403);
+    assert.equal((await blocked.json()).reason, "FEDERATION_RECONCILIATION_UNAUTHORIZED");
+
+    const mutation = await fetch(origin + "/api/jackbot/federation/v25.6", {
+      method: "POST",
+    });
+    assert.equal(mutation.status, 405);
+    assert.equal((await mutation.json()).reason, "READ_ONLY_ROUTE");
+  } finally {
+    await app.close();
+  }
+});
