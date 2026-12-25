@@ -12,6 +12,9 @@ const evidence = () => ({
   verification:"PROVIDER_VERIFIED", identityAssertionId:"github-oidc:"+"a".repeat(64),
   tokenSha256:"b".repeat(64), repository:"antonioportfelli-boop/KRATT-PRIME",
   repositoryId:"1440426380", repositoryOwnerId:"301587961",
+  audiencePolicy:"3xtrinity://kratt-prime/federation/v26.1",
+  evidenceScope:"GITHUB_ACTIONS_OIDC_PROOF_ONLY",
+  remoteRegistryWrite:false, secretMaterialPersisted:false, exactRepositoryPin:"1440426380",
   issuer:"https://token.actions.githubusercontent.com",
   audience:"3xtrinity://kratt-prime/federation/v26.1",
   eventName:"pull_request", workflow:"CI",
@@ -32,21 +35,21 @@ const evidence = () => ({
 const run = () => ({
   id:51733606479, run_attempt:1, status:"completed", conclusion:"success",
   event:"pull_request", head_branch:"work/v26.1/github-oidc-provenance-20261225",
-  head_sha:"c".repeat(40), path:".github/workflows/ci.yml", name:"CI",
+  head_sha:"3c20adb5c175ef61b581baf0c7b7085d65e9a080", path:".github/workflows/ci.yml", name:"CI",
   repository:{id:1440426380,full_name:"antonioportfelli-boop/KRATT-PRIME"},
   head_repository:{id:1440426380,full_name:"antonioportfelli-boop/KRATT-PRIME"},
 });
 const job = () => ({
   id:159928079684,run_id:51733606479,
   name:"GitHub Actions OIDC source identity proof",
-  status:"completed",conclusion:"success",head_sha:"c".repeat(40),
+  status:"completed",conclusion:"success",head_sha:"3c20adb5c175ef61b581baf0c7b7085d65e9a080",
 });
 const artifact = () => ({
   id:17828122903,name:"github-oidc-provenance-51733606479",
   expired:false,digest:"sha256:"+"d".repeat(64),
   workflow_run:{
     id:51733606479,repository_id:1440426380,head_repository_id:1440426380,
-    head_branch:"work/v26.1/github-oidc-provenance-20261225",head_sha:"c".repeat(40),
+    head_branch:"work/v26.1/github-oidc-provenance-20261225",head_sha:"3c20adb5c175ef61b581baf0c7b7085d65e9a080",
   },
 });
 function input() { return {evidence:evidence(),run:run(),job:job(),artifact:artifact()}; }
