@@ -341,44 +341,53 @@ test('NEXUS writer and reader roles have disjoint least-privilege grants', {
   const receipt = makeReceipt();
   const stored = await recordSourceGenomeReceipt(pool, receipt);
 
-  const writer = await pool.connect();
-  let writerTransactionOpen = false;
-  try {
-    await writer.query('BEGIN');
-    writerTransactionOpen = true;
-    await writer.query('SET LOCAL ROLE nexus_source_ledger_writer');
-    const header = await writer.query(
-      'SELECT snapshot_id FROM source_genome_snapshots WHERE snapshot_id=$1',
-      [stored.snapshotId],
-    );
-    assert.equal(header.rowCount, 1);
-    await assert.rejects(
-      writer.query('UPDATE source_genome_snapshots SET refs=$1::jsonb WHERE snapshot_id=$2', ['[]', stored.snapshotId]),
-      error => error.code === '42501',
-    );
-    await assert.rejects(
-      writer.query('DELETE FROM source_genome_snapshot_files WHERE snapshot_id=$1', [stored.snapshotId]),
-      error => error.code === '42501',
-    );
-    await assert.rejects(
-      writer.query('TRUNCATE source_genome_integrity_events'),
-      error => error.code === '42501',
-    );
-    await writer.query('COMMIT');
-    writerTransactionOpen = false;
-  } finally {
-    if (writerTransactionOpen) {
-      try { await writer.query('ROLLBACK'); } catch { /* preserve test failure */ }
+  // The writer can read and append, but all mutation attempts run in separate
+  // transactions so one expected permission error cannot mask the next test.
+  {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE nexus_source_ledger_writer');
+      const header = await client.query(
+        'SELECT snapshot_id FROM source_genome_snapshots WHERE snapshot_id=$1',
+        [stored.snapshotId],
+      );
+      assert.equal(header.rowCount, 1);
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
     }
-    writer.release();
+  }
+
+  for (const statement of [
+    {
+      sql: 'UPDATE source_genome_snapshots SET refs=$1::jsonb WHERE snapshot_id=$2',
+      params: ['[]', stored.snapshotId],
+    },
+    {
+      sql: 'DELETE FROM source_genome_snapshot_files WHERE snapshot_id=$1',
+      params: [stored.snapshotId],
+    },
+    { sql: 'TRUNCATE source_genome_integrity_events', params: [] },
+  ]) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE nexus_source_ledger_writer');
+      await assert.rejects(
+        client.query(statement.sql, statement.params),
+        error => error.code === '42501',
+      );
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
   }
 
   const reader = poolFor(schema);
   const readerClient = await reader.connect();
-  let readerTransactionOpen = false;
   try {
     await readerClient.query('BEGIN');
-    readerTransactionOpen = true;
     await readerClient.query('SET LOCAL ROLE nexus_source_ledger_reader');
     const readback = await readerClient.query(
       'SELECT count(*)::int AS file_count FROM source_genome_snapshot_files WHERE snapshot_id=$1',
@@ -393,12 +402,8 @@ test('NEXUS writer and reader roles have disjoint least-privilege grants', {
       ),
       error => error.code === '42501',
     );
-    await readerClient.query('COMMIT');
-    readerTransactionOpen = false;
+    await readerClient.query('ROLLBACK');
   } finally {
-    if (readerTransactionOpen) {
-      try { await readerClient.query('ROLLBACK'); } catch { /* preserve test failure */ }
-    }
     readerClient.release();
     await reader.end();
   }

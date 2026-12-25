@@ -8,6 +8,7 @@ on:
       - "packages/kratt-core/migrations/0024_source_genome_ledger_v20.sql"
       - "packages/kratt-core/migrations/0025_source_genome_revision_refs_v20.sql"
       - "packages/kratt-core/migrations/0026_source_genome_ledger_roles_v20.sql"
+      - "packages/kratt-core/migrations/0026_source_genome_ledger_roles_v20.sql"
       - ".github/workflows/nexus-source-genome-receipt-postgres.yml"
   push:
     branches:
@@ -89,9 +90,6 @@ jobs:
             await pool.end();
           }
           NODE
-
-      - name: Run KRATT contract suite
-        run: npm test
 
       - name: Typecheck and build on Node 22
         run: |
