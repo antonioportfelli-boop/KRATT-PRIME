@@ -571,7 +571,7 @@ test("GOLIATH PostgreSQL sink requires explicit TLS and verifies a least-privile
   assert.equal(disabled, null);
   assert.equal(constructed, 0);
 
-  const missingTls = await assert.rejects(() =>
+  await assert.rejects(() =>
     createGoliathFederationRegistryWriterFromEnvironment({
       env: {
         KRATT_ENABLE_GOLIATH_EVIDENCE_SINK: "true",
@@ -579,8 +579,7 @@ test("GOLIATH PostgreSQL sink requires explicit TLS and verifies a least-privile
       },
       Pool: MockPool,
     }),
-  );
-  assert.equal(missingTls, undefined);
+  /GOLIATH_FEDERATION_DB_ENVIRONMENT_INVALID/);
   assert.equal(constructed, 0);
 
   const writer = await createGoliathFederationRegistryWriterFromEnvironment({
