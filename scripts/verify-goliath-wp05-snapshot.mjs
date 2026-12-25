@@ -28,7 +28,7 @@ async function main() {
       bundle.source?.projectId !== "86121543" ||
       bundle.source?.projectPath !== "goliath-os1/goliath-os" ||
       bundle.source?.branch !== "work/v25.6/wp05-authenticated-caller-revocation-20261225" ||
-      bundle.source?.commitSha !== "7cfea0b60c85ebd00dba3f43ac896d760b03c033" ||
+      bundle.source?.commitSha !== "b52f5b1aaf40daf33ef6c037ac98348af997df7b" ||
       bundle.source?.authority !== "GITLAB_SOURCE_OF_TRUTH" ||
       bundle.writePolicy?.repositorySourceMutations !== false ||
       bundle.writePolicy?.productionDatabase !== false ||
