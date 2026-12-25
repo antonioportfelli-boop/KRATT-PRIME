@@ -27,7 +27,7 @@ The optional \`createGoliathFederationRegistryWriter({ pool })\` writes through 
 
 GitHub is intentionally \`PINNED_UNVERIFIED\` until a separate GitHub OIDC issuer/audience/claim adapter is accepted. Its detailed Actions run/job receipt remains in the local PrimeStore, while the GOLIATH SQL registry receives \`pipeline_status=NOT_OBSERVED\` with empty pipeline/job IDs for GitHub. A readable GitHub Actions run must not be promoted to authenticated provider evidence.
 
-GitLab pipeline/job metadata can be recorded with \`PROVIDER_VERIFIED\` only when the independent verifier returns an unrevoked GitLab identity assertion ID bound to that exact pipeline, job and candidate SHA. Without the optional writer, no remote PostgreSQL write is attempted.
+GitLab pipeline/job metadata can be recorded with \`PROVIDER_VERIFIED\` only when the independent verifier returns an unrevoked GitLab identity assertion ID bound to that exact pipeline, job and candidate SHA. For this GOLIATH candidate, the bound job is specifically \\`wp05_v256_live_oidc_identity\\`, because that is the job that receives the GitLab OIDC token. The PostgreSQL validation job is a separate CI signal and must never be substituted as the OIDC assertion's job identity. When the designated OIDC job is absent, the adapter emits \\`NOT_OBSERVED\\` with null pipeline/job identity rather than binding evidence to another job. Without the optional writer, no remote PostgreSQL write is attempted.
 
 ## Local API
 
