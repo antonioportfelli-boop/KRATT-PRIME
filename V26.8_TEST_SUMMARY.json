@@ -1,0 +1,56 @@
+{
+  "schema": "3xtrinity.omega.v26.8.test-summary/v1",
+  "baselineSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+  "node": "v22.24.0",
+  "v26_7Baseline": {
+    "ci": {
+      "run": 51774743723,
+      "total": 1505,
+      "passed": 1469,
+      "failed": 0,
+      "skipped": 36,
+      "typecheck": "PASS",
+      "build": "PASS",
+      "npmAuditVulnerabilities": 0
+    },
+    "durability": {
+      "run": 51774743747,
+      "total": 1505,
+      "passed": 1505,
+      "failed": 0,
+      "skipped": 0,
+      "tw4": {
+        "total": 19,
+        "passed": 19,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "postgres": {
+      "total": 57,
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0
+    },
+    "sandbox": {
+      "run": 51774743719,
+      "job": 160060190955,
+      "status": "PASS"
+    },
+    "offlineAuditCli": "PASS"
+  },
+  "v26_8": {
+    "planned": [
+      "prime-store-writer-hardening.test.mjs",
+      "prime-store-integrity.test.mjs",
+      "github-oidc-offline-ledger-audit.test.mjs",
+      "github-oidc-offline-ledger-audit-adversarial.test.mjs",
+      "npm test",
+      "npm run typecheck",
+      "npm run build",
+      "durability",
+      "sandbox"
+    ],
+    "status": "NOT_RUN"
+  }
+}

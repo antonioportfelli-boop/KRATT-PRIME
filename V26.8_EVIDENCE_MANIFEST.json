@@ -1,0 +1,81 @@
+{
+  "schema": "3xtrinity.omega.v26.8.evidence-manifest/v1",
+  "repository": {
+    "id": 1440426380,
+    "fullName": "antonioportfelli-boop/KRATT-PRIME"
+  },
+  "candidate": {
+    "branch": "work/v26.8/primestore-integrity-fabric-20261225",
+    "baseSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+    "baseTreeSha": "7d06b9055bf256764b8c309713a4e5c5d0d87f3c"
+  },
+  "evidence": [
+    {
+      "kind": "source_code",
+      "sourceSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+      "classification": "V26.7 predecessor source",
+      "status": "PASS"
+    },
+    {
+      "kind": "unit_tests",
+      "runId": 51774743747,
+      "summary": "1505 passed; 0 failed; 0 skipped",
+      "status": "PASS"
+    },
+    {
+      "kind": "ci_workflow_observation",
+      "runId": 51774743723,
+      "node": "v22.24.0",
+      "summary": "1469 passed; 0 failed; 36 PostgreSQL skips; typecheck/build/npm audit pass",
+      "status": "PASS"
+    },
+    {
+      "kind": "sandbox_workflow_observation",
+      "runId": 51774743719,
+      "jobId": 160060190955,
+      "status": "PASS"
+    },
+    {
+      "kind": "postgresql_integration",
+      "runId": 51774743747,
+      "total": 57,
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    {
+      "kind": "outer_build_zip",
+      "artifactId": 17843787961,
+      "runId": 51774743747,
+      "sizeBytes": 78334,
+      "providerDigest": "sha256:cc02b36e58e6947167a91c0c22ff373268102968acb4f34324a5fa7811922ef4",
+      "computedDigest": "sha256:cc02b36e58e6947167a91c0c22ff373268102968acb4f34324a5fa7811922ef4",
+      "status": "PASS"
+    },
+    {
+      "kind": "inner_build_payload",
+      "file": "kratt-dist.tar.gz",
+      "manifestDigest": "sha256:2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+      "computedDigest": "sha256:2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+      "status": "PASS"
+    },
+    {
+      "kind": "external_provider_evidence",
+      "detail": "Actions run and artifact metadata observed; OIDC identity proof job skipped on V26.7 head",
+      "status": "PASS"
+    },
+    {
+      "kind": "verified_oidc_claims",
+      "detail": "No V26.7-head OIDC claims asserted",
+      "status": "NOT_APPLICABLE"
+    },
+    {
+      "kind": "local_primestore",
+      "detail": "Audit invocation and read-only checks executed within GitHub Actions; no user-local machine execution",
+      "status": "PASS"
+    }
+  ],
+  "classification": "WORKFLOW_OBSERVATION_NOT_ATTESTATION",
+  "authority": "NONE"
+}

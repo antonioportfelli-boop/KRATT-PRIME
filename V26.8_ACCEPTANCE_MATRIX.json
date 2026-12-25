@@ -1,0 +1,121 @@
+{
+  "schema": "3xtrinity.omega.v26.8.acceptance-matrix/v1",
+  "candidateSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+  "allowedStatuses": [
+    "PASS",
+    "FAIL",
+    "BLOCKED",
+    "NOT_RUN",
+    "NOT_APPLICABLE"
+  ],
+  "gates": [
+    {
+      "id": "G0-01",
+      "gate": "Repository identity and protected main snapshot",
+      "status": "PASS",
+      "evidence": "Repository ID 1440426380; main e8ecbf3ebc3d704b7d3b2f0a508c9962b2b6bc1e"
+    },
+    {
+      "id": "G0-02",
+      "gate": "PR chain #203-#209 reconciled",
+      "status": "PASS",
+      "evidence": "All seven open Draft, unmerged, mergeable; base/head pairs recorded in INITIAL_BASELINE"
+    },
+    {
+      "id": "V267-01",
+      "gate": "V26.7 exact-head CI",
+      "status": "PASS",
+      "evidence": "51774743723; Node 22.24.0; typecheck/build pass; 1469 pass, 0 fail, 36 PG skips"
+    },
+    {
+      "id": "V267-02",
+      "gate": "V26.7 exact-head full test run",
+      "status": "PASS",
+      "evidence": "51774743747; 1505/1505 pass; 0 fail; 0 skipped; TW4 19/19"
+    },
+    {
+      "id": "V267-03",
+      "gate": "V26.7 exact-head sandbox",
+      "status": "PASS",
+      "evidence": "51774743719; job 160060190955 all steps pass"
+    },
+    {
+      "id": "V267-04",
+      "gate": "V26.7 PostgreSQL integration suites",
+      "status": "PASS",
+      "evidence": "57/57 across OpenAI, OMEGA/lease, roles/delivery, benchmark, GEB, RAC and DRC mTLS"
+    },
+    {
+      "id": "V267-05",
+      "gate": "Offline audit CLI hostile environment check",
+      "status": "PASS",
+      "evidence": "Test 916 invokes npm run kratt:oidc:audit with fake token/proxy and verifies no journal mutation"
+    },
+    {
+      "id": "V267-06",
+      "gate": "Outer artifact ZIP digest",
+      "status": "PASS",
+      "evidence": "Computed SHA256 equals provider digest cc02b36e58e6947167a91c0c22ff373268102968acb4f34324a5fa7811922ef4"
+    },
+    {
+      "id": "V267-07",
+      "gate": "Inner build tar digest",
+      "status": "PASS",
+      "evidence": "Computed SHA256 equals manifest 2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d"
+    },
+    {
+      "id": "V267-08",
+      "gate": "V26.7 OIDC identity proof job",
+      "status": "NOT_APPLICABLE",
+      "evidence": "Skipped by V26.1-only workflow condition; not counted as a pass"
+    },
+    {
+      "id": "V267-09",
+      "gate": "Direct local machine test run",
+      "status": "NOT_RUN",
+      "evidence": "No connected user-machine session or local checkout was used"
+    },
+    {
+      "id": "V268-01",
+      "gate": "Descriptor-bound PrimeStore writer",
+      "status": "NOT_RUN",
+      "evidence": "Implementation pending"
+    },
+    {
+      "id": "V268-02",
+      "gate": "Ownership-safe writer-lock cleanup",
+      "status": "NOT_RUN",
+      "evidence": "Implementation pending"
+    },
+    {
+      "id": "V268-03",
+      "gate": "Symlink/inode replacement adversarial suite",
+      "status": "NOT_RUN",
+      "evidence": "Implementation pending"
+    },
+    {
+      "id": "V268-04",
+      "gate": "Concurrent writer/idempotency suite",
+      "status": "NOT_RUN",
+      "evidence": "Implementation pending"
+    },
+    {
+      "id": "V268-05",
+      "gate": "V26.8 workflow trigger coverage",
+      "status": "NOT_RUN",
+      "evidence": "Workflow review and branch additions pending"
+    },
+    {
+      "id": "V268-06",
+      "gate": "V26.8 exact-head CI/sandbox/durability",
+      "status": "NOT_RUN",
+      "evidence": "No V26.8 source commit at this initial baseline"
+    },
+    {
+      "id": "V268-07",
+      "gate": "Runtime authority / production admission",
+      "status": "BLOCKED",
+      "evidence": "Hard governance remains NONE / DENY"
+    }
+  ]
+}
