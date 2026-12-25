@@ -240,3 +240,43 @@ test("simultaneous independent writers cannot fork the journal hash chain", asyn
   assert.deepEqual(entries.map(entry => entry.id), ["seed", winner]);
   assert.equal((await verifier.verify()).ok, true);
 });
+
+
+test("eight independent writers starting from one snapshot produce exactly one append", async t => {
+  const f = await fixture(t);
+  await append(f.path, "seed", { sequence: 1 });
+  const writers = Array.from({ length: 8 }, (_, index) => new PrimeStore({ path: f.path }));
+  await Promise.all(writers.map(writer => writer.open()));
+  const outcomes = await Promise.allSettled(writers.map((writer, index) =>
+    writer.put({
+      idempotencyKey: "parallel-" + index,
+      key: "test.record",
+      value: { writer: index },
+    })
+  ));
+  const successes = outcomes.filter(outcome => outcome.status === "fulfilled");
+  const failures = outcomes.filter(outcome => outcome.status === "rejected");
+  assert.equal(successes.length, 1);
+  assert.equal(failures.length, 7);
+  for (const failure of failures) {
+    assert.match(failure.reason.message, /STORE_WRITER_LOCKED|STORE_JOURNAL_CHANGED/);
+  }
+  const verifier = new PrimeStore({ path: f.path });
+  const entries = await verifier.readAll();
+  assert.equal(entries.length, 2);
+  assert.equal(new Set(entries.map(entry => entry.sequence)).size, 2);
+  assert.equal(new Set(entries.map(entry => entry.hash)).size, 2);
+  assert.equal((await verifier.verify()).ok, true);
+});
+
+test("writer removes only its valid owner-token lock after a pre-append size denial", async t => {
+  const f = await fixture(t);
+  const store = new PrimeStore({ path: f.path, limits: { maxRecordBytes: 16 } });
+  await assert.rejects(store.put({
+    idempotencyKey: "too-large",
+    key: "test.record",
+    value: { payload: "this record is deliberately larger than the configured test limit" },
+  }), /STORE_JOURNAL_RECORD_SIZE_LIMIT/);
+  await assert.rejects(lstat(f.path + ".writer-lock"), { code: "ENOENT" });
+  await assert.rejects(lstat(f.path), { code: "ENOENT" });
+});

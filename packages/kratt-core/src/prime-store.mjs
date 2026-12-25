@@ -2,7 +2,7 @@
 import { constants } from "node:fs";
 import { open as openFile, mkdir, unlink, lstat } from "node:fs/promises";
 import { dirname, parse, resolve, join, sep } from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { TextDecoder } from "node:util";
 
 const digest = value => createHash("sha256").update(value).digest("hex");
@@ -96,24 +96,61 @@ async function assertSafeDirectoryPath(directory) {
     }
   }
 }
-async function releaseOwnedLock(lockPath, lock) {
-  let opened;
+async function releaseOwnedLock(lockPath, lock, ownerToken) {
+  // Keep the original descriptor open until after unlink so its inode cannot be
+  // recycled between the ownership check and pathname removal.
   try {
-    opened = await lock.stat({ bigint: true });
+    const opened = await lock.stat({ bigint: true });
+    if (!opened.isFile() || opened.size > 2048n) {
+      fail("STORE_WRITER_LOCK_IDENTITY_CHANGED");
+    }
+
+    await assertSafeDirectoryPath(dirname(lockPath));
+    let current;
+    try { current = await lstat(lockPath); }
+    catch { fail("STORE_WRITER_LOCK_IDENTITY_CHANGED"); }
+    if (current.isSymbolicLink() || !current.isFile() ||
+        !sameIdentity(identityOf(opened), identityOf(current))) {
+      fail("STORE_WRITER_LOCK_IDENTITY_CHANGED");
+    }
+
+    let verifyFlags = constants.O_RDONLY;
+    if (typeof constants.O_NOFOLLOW === "number") verifyFlags |= constants.O_NOFOLLOW;
+    if (typeof constants.O_NONBLOCK === "number") verifyFlags |= constants.O_NONBLOCK;
+    let verifier;
+    try { verifier = await openFile(lockPath, verifyFlags); }
+    catch { fail("STORE_WRITER_LOCK_IDENTITY_CHANGED"); }
+    try {
+      const verifierStat = await verifier.stat({ bigint: true });
+      if (!verifierStat.isFile() ||
+          !sameIdentity(identityOf(opened), identityOf(verifierStat)) ||
+          verifierStat.size > 2048n) {
+        fail("STORE_WRITER_LOCK_IDENTITY_CHANGED");
+      }
+      const bytes = await readDescriptor(verifier, Number(verifierStat.size));
+      const metadata = JSON.parse(bytes.toString("utf8"));
+      if (metadata.ownerToken !== ownerToken) fail("STORE_WRITER_LOCK_IDENTITY_CHANGED");
+      const afterRead = await verifier.stat({ bigint: true });
+      if (!sameVersion(verifierStat, afterRead)) fail("STORE_WRITER_LOCK_IDENTITY_CHANGED");
+    } catch (error) {
+      if (error?.message === "STORE_WRITER_LOCK_IDENTITY_CHANGED") throw error;
+      fail("STORE_WRITER_LOCK_IDENTITY_CHANGED");
+    } finally {
+      await verifier.close();
+    }
+
+    await assertSafeDirectoryPath(dirname(lockPath));
+    let finalPathInfo;
+    try { finalPathInfo = await lstat(lockPath); }
+    catch { fail("STORE_WRITER_LOCK_IDENTITY_CHANGED"); }
+    if (finalPathInfo.isSymbolicLink() || !finalPathInfo.isFile() ||
+        !sameIdentity(identityOf(opened), identityOf(finalPathInfo))) {
+      fail("STORE_WRITER_LOCK_IDENTITY_CHANGED");
+    }
+    await unlink(lockPath);
   } finally {
     await lock.close();
   }
-  let current;
-  try { current = await lstat(lockPath); }
-  catch (error) {
-    if (error?.code === "ENOENT") return;
-    throw error;
-  }
-  if (current.isSymbolicLink() || !current.isFile() ||
-      !sameIdentity(identityOf(opened), identityOf(current))) {
-    fail("STORE_WRITER_LOCK_IDENTITY_CHANGED");
-  }
-  await unlink(lockPath);
 }
 
 function verifyJournal(raw, limits) {
@@ -303,14 +340,25 @@ export class PrimeStore {
       await mkdir(dirname(this.#path), { recursive: true });
       await assertSafeDirectoryPath(dirname(this.#path));
       const lockPath = this.#path + ".writer-lock";
+      const lockOwnerToken = randomUUID();
       let lock;
-      try { lock = await openFile(lockPath, "wx", 0o600); }
-      catch (error) {
-        if (error?.code === "EEXIST") throw new Error("STORE_WRITER_LOCKED");
+      try {
+        let lockFlags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL;
+        if (typeof constants.O_NOFOLLOW === "number") lockFlags |= constants.O_NOFOLLOW;
+        if (typeof constants.O_NONBLOCK === "number") lockFlags |= constants.O_NONBLOCK;
+        lock = await openFile(lockPath, lockFlags, 0o600);
+      } catch (error) {
+        if (error?.code === "EEXIST" || error?.code === "ELOOP") {
+          throw new Error("STORE_WRITER_LOCKED");
+        }
         throw error;
       }
       try {
-        await lock.writeFile(canonical({ pid: process.pid, acquiredAt: new Date().toISOString() }) + "\n", "utf8");
+        await lock.writeFile(canonical({
+          pid: process.pid,
+          acquiredAt: new Date().toISOString(),
+          ownerToken: lockOwnerToken,
+        }) + "\n", "utf8");
         await lock.sync();
         await this.#readVerifiedEntries();
         if (this.#ids.has(idempotencyKey)) {
@@ -393,7 +441,7 @@ export class PrimeStore {
         this.#ids.add(idempotencyKey);
         return Object.freeze({ ok: true, duplicate: false, sequence: next, hash: entry.hash });
       } finally {
-        await releaseOwnedLock(lockPath, lock);
+        await releaseOwnedLock(lockPath, lock, lockOwnerToken);
       }
     });
     this.#tail = task.catch(() => {});
