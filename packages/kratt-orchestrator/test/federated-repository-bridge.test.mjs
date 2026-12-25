@@ -462,3 +462,44 @@ test("GOLIATH registry writer fails closed when provider pipeline job ID is abse
     verifier: "HOST_VERIFIER_V26",
   }), /GOLIATH_FEDERATION_PIPELINE_JOB_BINDING_REQUIRED/);
 });
+
+
+test("bridge writes exact provider observations and a pair through an injected GOLIATH registry writer", async () => {
+  const calls = [];
+  const registryWriter = {
+    async recordObservation(input) {
+      calls.push({ type: "observation", ...input });
+      return {
+        status: "ACCEPTED",
+        observationId: "obs:" + input.provider + ":" + input.observationDigest,
+      };
+    },
+    async recordPair(input) {
+      calls.push({ type: "pair", ...input });
+      return {
+        status: "ACCEPTED",
+        pairId: "pair:v26:" + "f".repeat(64),
+        pairStatus: "GITLAB_VERIFIED_GITHUB_PINNED_UNVERIFIED",
+      };
+    },
+  };
+  const bridge = makeBridge({
+    providers: providerHost(),
+    verifyObservation: async ({ provider }) => provider === "gitlab"
+      ? { verified: true, provider: "gitlab", identityAssertionId: "oidc:fixture-v26" }
+      : { verified: true, provider: "github" },
+    registryWriter,
+  });
+  const opened = await bridge.open();
+  assert.equal(opened.goliathRegistryConfigured, true);
+  assert.equal(opened.externalEvidenceRegistryWrites, true);
+  assert.equal(opened.externalWrites, false);
+  await bridge.reconcile();
+  const observations = calls.filter(item => item.type === "observation");
+  const pair = calls.find(item => item.type === "pair");
+  assert.equal(observations.length, 2);
+  assert.equal(observations.find(item => item.provider === "github").identityAssertionId, null);
+  assert.equal(observations.find(item => item.provider === "gitlab").identityAssertionId, "oidc:fixture-v26");
+  assert.ok(pair.githubObservationId.startsWith("obs:github:"));
+  assert.ok(pair.gitlabObservationId.startsWith("obs:gitlab:"));
+});
