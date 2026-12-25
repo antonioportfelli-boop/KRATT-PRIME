@@ -690,14 +690,18 @@ function normalizeGitLabPipeline(pipeline, candidateSha, jobs = []) {
   if (!NUMERIC_ID.test(id) || !usableJobs.length ||
       (pipeline.sha ?? candidateSha) !== candidateSha) return notObserved;
 
+  // The GOLIATH GitLab identity assertion is issued inside this exact job.
+  // Never bind a provider assertion to the PostgreSQL test job (or to whichever
+  // failed job happens to appear first in the provider response).
+  const identityJob = usableJobs.find(job =>
+    job.name === "wp05_v256_live_oidc_identity"
+  );
+  if (!identityJob) return notObserved;
+
   const quotaJob = usableJobs.find(job =>
     job.failure_reason === "ci_quota_exceeded" || job.failureReason === "ci_quota_exceeded"
   );
-  const failedJob = usableJobs.find(job => job.status === "failed" ||
-    job.conclusion === "failure" || job.failure_reason || job.failureReason);
-  const selected = quotaJob ?? failedJob ?? usableJobs.find(job =>
-    ["running", "pending", "created"].includes(job.status)
-  ) ?? usableJobs[0];
+  const selected = identityJob;
   const statusMap = {
     success: "SUCCESS", failed: "FAILED", failure: "FAILED",
     canceled: "CANCELED", cancelled: "CANCELED", skipped: "SKIPPED",
@@ -710,7 +714,8 @@ function normalizeGitLabPipeline(pipeline, candidateSha, jobs = []) {
     jobId: String(selected.id),
     sha: pipeline.sha ?? candidateSha,
     status: statusMap[pipeline.status] ?? "BLOCKED",
-    failureReason: pipeline.failure_reason ?? pipeline.failureReason ??
+    failureReason: selected.failure_reason ?? selected.failureReason ??
+      pipeline.failure_reason ?? pipeline.failureReason ??
       (quotaJob ? "ci_quota_exceeded" : null),
   };
 }
