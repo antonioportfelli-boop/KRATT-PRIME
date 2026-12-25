@@ -1,9 +1,11 @@
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile, symlink, lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { PrimeStore } from "../../kratt-core/src/prime-store.mjs";
 import { createGitHubOidcPrimeStoreLedger } from "../src/github-oidc-primestore-ledger.mjs";
 import { runGitHubOidcOfflineLedgerAudit } from "../src/github-oidc-offline-ledger-audit.mjs";
@@ -12,6 +14,7 @@ import { verifyGitHubOidcArtifactBinding } from "../src/github-oidc-evidence-bin
 const RUN = "51733606479", JOB = "159928079684", ARTIFACT = "17828122903";
 const HEAD = "3c20adb5c175ef61b581baf0c7b7085d65e9a080";
 const MERGE = "739605394fd7d573c711a0a016e8473f505b9168";
+const REPOSITORY_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(), "kratt-offline-hostile-"));
@@ -336,4 +339,36 @@ test("missing parent directory is denied without creating it", async t => {
     repositoryRoot: f.checkout,
   }), /STORE_PARENT_DIRECTORY_NOT_FOUND/);
   await assert.rejects(lstat(join(f.root, "missing")), { code: "ENOENT" });
+});
+
+
+test("npm run kratt:oidc:audit verifies an existing journal with tokens and proxy variables present", async t => {
+  const f = await setup(t);
+  await appendValid(f.path);
+  const before = await readFile(f.path);
+  const child = spawnSync("npm", ["--silent", "run", "kratt:oidc:audit"], {
+    cwd: REPOSITORY_ROOT,
+    env: {
+      ...process.env,
+      KRATT_OIDC_PRIMESTORE_PATH: f.path,
+      GITHUB_TOKEN: "fixture-not-a-secret",
+      GH_TOKEN: "fixture-not-a-secret",
+      HTTPS_PROXY: "http://127.0.0.1:9",
+    },
+    encoding: "utf8",
+    timeout: 30000,
+  });
+  assert.equal(child.error, undefined, child.error?.message);
+  assert.equal(child.status, 0, child.stderr);
+  const result = JSON.parse(child.stdout.trim());
+  assert.equal(result.schema, "3xtrinity.github-oidc-offline-ledger-audit/v1");
+  assert.equal(result.status, "VERIFIED");
+  assert.equal(result.networkAccess, false);
+  assert.equal(result.externalWrites, false);
+  assert.equal(result.registryWrites, false);
+  assert.equal(result.journalWrites, false);
+  assert.equal(result.runtimeAuthority, "NONE");
+  assert.equal(result.productionAdmission, "DENY");
+  assert.equal(child.stdout.includes("fixture-not-a-secret"), false);
+  assert.deepEqual(await readFile(f.path), before);
 });
