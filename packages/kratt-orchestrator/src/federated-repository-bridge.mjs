@@ -896,9 +896,16 @@ export function createGoliathFederationRegistryWriter({
         typeof verifier !== "string" || !/^[A-Za-z0-9._:/-]{3,512}$/.test(verifier)) {
       throw new TypeError("GOLIATH_FEDERATION_OBSERVATION_INPUT_INVALID");
     }
-    const pipeline = observation.pipeline;
+    // GitHub is deliberately PINNED_UNVERIFIED in the GOLIATH registry
+    // until its OIDC issuer/audience/claim adapter is separately accepted.
+    // Preserve its full workflow/job receipt in the local PrimeStore, but do
+    // not claim that GitHub pipeline metadata is provider-authenticated in
+    // the GOLIATH SQL registry.
+    const pipeline = provider === "github"
+      ? { id: null, jobId: null, sha: null, status: "NOT_OBSERVED", failureReason: null }
+      : observation.pipeline;
     const notObserved = pipeline.status === "NOT_OBSERVED";
-    if (!notObserved &&
+    if (provider === "gitlab" && !notObserved &&
         (!NUMERIC_ID.test(pipeline.id ?? "") || !NUMERIC_ID.test(pipeline.jobId ?? "") ||
          pipeline.sha !== pin.candidate.sha)) {
       throw new TypeError("GOLIATH_FEDERATION_PIPELINE_JOB_BINDING_REQUIRED");
