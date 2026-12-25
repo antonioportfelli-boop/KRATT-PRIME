@@ -313,8 +313,14 @@ test("GitLab adapter retains ci_quota_exceeded as a blocked pipeline result", as
       return { id, sha: gl.candidate.sha, status: "failed" };
     },
     async readPipelineJobs() {
-      return [{ id: 19302293800, name: "wp05_authority_pg17", status: "failed",
-        failure_reason: "ci_quota_exceeded", allow_failure: false }];
+      // Deliberately put the PostgreSQL job first: provider response ordering
+      // must not change which job is bound to the GitLab OIDC assertion.
+      return [
+        { id: 19302293799, name: "wp05_authority_pg17", status: "failed",
+          failure_reason: "ci_quota_exceeded", allow_failure: false },
+        { id: 19302293800, name: "wp05_v256_live_oidc_identity", status: "failed",
+          failure_reason: "ci_quota_exceeded", allow_failure: false },
+      ];
     },
   });
   const result = await provider.readCandidate(gl);
@@ -325,6 +331,39 @@ test("GitLab adapter retains ci_quota_exceeded as a blocked pipeline result", as
   assert.equal(result.pipeline.failureReason, "ci_quota_exceeded");
   assert.equal(typeof provider.writeRepository, "undefined");
   assert.equal(calls.length, 6);
+});
+
+
+test("GitLab adapter fails closed when the pinned OIDC identity job is absent", async () => {
+  const provider = createGitLabReadOnlyCandidateProvider({
+    async readProject(id) {
+      return { id: Number(id), path_with_namespace: gl.repositoryPath, default_branch: "main" };
+    },
+    async readBranch(name) {
+      const sha = name === "main" ? gl.protectedMainSha
+        : name === gl.candidate.branch ? gl.candidate.sha : gl.candidate.baseSha;
+      return { name, commit: { id: sha } };
+    },
+    async readMergeRequest(iid) {
+      return {
+        iid, state: "opened", draft: true, merged_at: null,
+        source_branch: gl.candidate.branch, target_branch: gl.candidate.baseBranch,
+        sha: gl.candidate.sha,
+        head_pipeline: { id: 3245597803, sha: gl.candidate.sha, status: "failed" },
+      };
+    },
+    async readPipeline(id) {
+      return { id, sha: gl.candidate.sha, status: "failed" };
+    },
+    async readPipelineJobs() {
+      return [{ id: 19302293799, name: "wp05_authority_pg17", status: "failed",
+        failure_reason: "ci_quota_exceeded", allow_failure: false }];
+    },
+  });
+  const result = await provider.readCandidate(gl);
+  assert.deepEqual(result.pipeline, {
+    id: null, jobId: null, sha: null, status: "NOT_OBSERVED", failureReason: null,
+  });
 });
 
 test("concurrent reconcile attempts do not run duplicate provider polling loops", async () => {
