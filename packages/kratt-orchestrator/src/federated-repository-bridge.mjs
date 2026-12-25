@@ -785,7 +785,97 @@ export function createGoliathFederationRegistryWriter({
     throw new TypeError("GOLIATH_FEDERATION_REGISTERED_BY_INVALID");
   }
 
+  let contractPromise = null;
+
+  async function verifyConnection() {
+    if (!contractPromise) {
+      contractPromise = (async () => {
+        const response = await pool.query(`
+          SELECT
+            session_user::text AS session_user,
+            current_user::text AS current_user,
+            current_setting('server_version_num')::integer AS server_version_num,
+            COALESCE((
+              SELECT ssl FROM pg_catalog.pg_stat_ssl WHERE pid=pg_backend_pid()
+            ),false) AS tls_enabled,
+            role_row.rolcanlogin AS can_login,
+            role_row.rolsuper AS is_superuser,
+            role_row.rolcreatedb AS can_createdb,
+            role_row.rolcreaterole AS can_createrole,
+            role_row.rolinherit AS can_inherit,
+            pg_catalog.pg_has_role(
+              session_user,'goliath_trust_gateway'::name,'MEMBER'
+            ) AS trust_gateway_member,
+            pg_catalog.has_function_privilege(
+              session_user,
+              'goliath_control.register_federated_repository_observation_v1(jsonb)',
+              'EXECUTE'
+            ) AS can_register_observation,
+            pg_catalog.has_function_privilege(
+              session_user,
+              'goliath_control.register_federated_repository_pair_v1(jsonb)',
+              'EXECUTE'
+            ) AS can_register_pair,
+            NOT pg_catalog.has_table_privilege(
+              session_user,'goliath_control.federated_repository_observations','SELECT'
+            ) AS no_observation_table_read,
+            NOT pg_catalog.has_table_privilege(
+              session_user,'goliath_control.federated_repository_observations','INSERT'
+            ) AS no_observation_table_insert,
+            NOT pg_catalog.has_table_privilege(
+              session_user,'goliath_control.federated_repository_pairs','SELECT'
+            ) AS no_pair_table_read,
+            NOT pg_catalog.has_table_privilege(
+              session_user,'goliath_control.federated_repository_pairs','INSERT'
+            ) AS no_pair_table_insert
+          FROM pg_catalog.pg_roles AS role_row
+          WHERE role_row.rolname=session_user
+        `);
+        const row = response?.rows?.[0];
+        const safeLogin = row &&
+          typeof row.session_user === "string" &&
+          row.session_user === row.current_user &&
+          row.can_login === true &&
+          row.is_superuser === false &&
+          row.can_createdb === false &&
+          row.can_createrole === false &&
+          row.can_inherit === true;
+        const safeDatabase = row &&
+          Number.isInteger(Number(row.server_version_num)) &&
+          Number(row.server_version_num) >= 170000 &&
+          Number(row.server_version_num) < 180000 &&
+          row.tls_enabled === true;
+        const safeCapability = row &&
+          row.trust_gateway_member === true &&
+          row.can_register_observation === true &&
+          row.can_register_pair === true;
+        const noDirectTableAccess = row &&
+          row.no_observation_table_read === true &&
+          row.no_observation_table_insert === true &&
+          row.no_pair_table_read === true &&
+          row.no_pair_table_insert === true;
+        if (!safeLogin || !safeDatabase || !safeCapability || !noDirectTableAccess) {
+          throw new Error("GOLIATH_FEDERATION_DB_CONTRACT_INVALID");
+        }
+        return Object.freeze({
+          verified: true,
+          sessionUser: row.session_user,
+          postgresMajor: 17,
+          tlsEnabled: true,
+          capabilityRole: "goliath_trust_gateway",
+          directTableAccess: false,
+        });
+      })().catch(error => {
+        contractPromise = null;
+        throw error?.message === "GOLIATH_FEDERATION_DB_CONTRACT_INVALID"
+          ? error : new Error("GOLIATH_FEDERATION_DB_CONTRACT_CHECK_FAILED");
+      });
+    }
+    return contractPromise;
+  }
+
   async function queryJson(sql, record) {
+    await verifyConnection();
     const response = await pool.query(sql, [JSON.stringify(record)]);
     const row = response?.rows?.[0];
     const value = row?.result ?? row?.register_federated_repository_observation_v1 ??
@@ -892,5 +982,66 @@ export function createGoliathFederationRegistryWriter({
     };
   }
 
-  return Object.freeze({ recordObservation, recordPair });
+  return Object.freeze({ recordObservation, recordPair, verifyConnection });
+}
+
+ /**
+  * Creates the PostgreSQL 17 evidence sink only when an operator explicitly
+  * enables it. Connection material is read from the process environment and is
+  * never returned, logged, copied into evidence or stored in PrimeStore.
+  *
+  * Required environment:
+  *   KRATT_ENABLE_GOLIATH_EVIDENCE_SINK=true
+  *   GOLIATH_DATABASE_URL=postgresql://...
+  *   GOLIATH_DATABASE_TLS=require
+  *
+  * The login must be a restricted LOGIN role with inherited membership in the
+  * NOLOGIN goliath_trust_gateway role and no direct table privileges.
+  */
+export async function createGoliathFederationRegistryWriterFromEnvironment({
+  env = process.env,
+  Pool = null,
+  registeredBy = "KRATT_PRIME_FEDERATION_BRIDGE",
+} = {}) {
+  if (env.KRATT_ENABLE_GOLIATH_EVIDENCE_SINK !== "true") return null;
+  const connectionString = env.GOLIATH_DATABASE_URL;
+  if (typeof connectionString !== "string" ||
+      !/^postgres(?:ql)?:\/\//i.test(connectionString) ||
+      env.GOLIATH_DATABASE_TLS !== "require") {
+    throw new TypeError("GOLIATH_FEDERATION_DB_ENVIRONMENT_INVALID");
+  }
+
+  let PoolConstructor = Pool;
+  if (PoolConstructor === null) {
+    const postgres = await import("pg");
+    PoolConstructor = postgres.Pool;
+  }
+  if (typeof PoolConstructor !== "function") {
+    throw new TypeError("GOLIATH_FEDERATION_PG_POOL_CONSTRUCTOR_INVALID");
+  }
+
+  const pool = new PoolConstructor({
+    connectionString,
+    ssl: { rejectUnauthorized: true },
+    max: 2,
+    connectionTimeoutMillis: 5_000,
+    idleTimeoutMillis: 30_000,
+    application_name: "kratt-prime-federation-evidence",
+  });
+  const writer = createGoliathFederationRegistryWriter({ pool, registeredBy });
+  try {
+    const connection = await writer.verifyConnection();
+    return Object.freeze({
+      recordObservation: writer.recordObservation,
+      recordPair: writer.recordPair,
+      verifyConnection: writer.verifyConnection,
+      connection,
+      async close() {
+        await pool.end();
+      },
+    });
+  } catch {
+    try { await pool.end(); } catch { /* do not expose connection details */ }
+    throw new Error("GOLIATH_FEDERATION_DB_BOOTSTRAP_FAILED");
+  }
 }
