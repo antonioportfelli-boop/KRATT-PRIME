@@ -5,6 +5,7 @@ import {
   createInMemoryFederationEvidenceStore,
   createGitHubReadOnlyCandidateProvider,
   createGitLabReadOnlyCandidateProvider,
+  createGoliathFederationRegistryWriter,
   DEFAULT_FEDERATED_PINS,
 } from "../src/federated-repository-bridge.mjs";
 
@@ -25,7 +26,7 @@ function githubObservation({ candidate = {}, pipeline = {}, observedAt = stamp, 
       branch: gh.candidate.branch, headSha: gh.candidate.sha,
       baseBranch: "main", baseSha: gh.candidate.baseSha, ...candidate,
     },
-    pipeline: { id: null, sha: null, status: "NOT_OBSERVED", failureReason: null, ...pipeline },
+    pipeline: { id: null, jobId: null, sha: null, status: "NOT_OBSERVED", failureReason: null, ...pipeline },
     observedAt,
     ...identity,
   };
@@ -45,7 +46,7 @@ function gitlabObservation({ candidate = {}, pipeline = {}, observedAt = stamp, 
       baseBranch: gl.candidate.baseBranch, baseSha: gl.candidate.baseSha, ...candidate,
     },
     pipeline: {
-      id: "3245478694", sha: gl.candidate.sha, status: "FAILED",
+      id: "3245478694", jobId: "19301625134", sha: gl.candidate.sha, status: "FAILED",
       failureReason: "ci_quota_exceeded", ...pipeline,
     },
     observedAt,
@@ -266,13 +267,22 @@ test("GitHub adapter maps provider READ responses and never exposes a write meth
         conclusion: "success", updated_at: stamp,
       }] };
     },
+    async readWorkflowRunJobs(runId) {
+      calls.push(["workflow-jobs", runId]);
+      return { jobs: [{
+        id: 7002, name: "test-and-build", status: "completed",
+        conclusion: "success", allow_failure: false,
+      }] };
+    },
   });
   const result = await provider.readCandidate(gh);
   assert.equal(result.protectedMainSha, gh.protectedMainSha);
   assert.equal(result.pipeline.status, "SUCCESS");
+  assert.equal(result.pipeline.id, "7001");
+  assert.equal(result.pipeline.jobId, "7002");
   assert.equal(result.pipeline.sha, gh.candidate.sha);
   assert.equal(typeof provider.writeRepository, "undefined");
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
 });
 
 test("GitLab adapter retains ci_quota_exceeded as a blocked pipeline result", async () => {
@@ -302,12 +312,15 @@ test("GitLab adapter retains ci_quota_exceeded as a blocked pipeline result", as
       return { id, sha: gl.candidate.sha, status: "failed" };
     },
     async readPipelineJobs() {
-      return [{ failure_reason: "ci_quota_exceeded" }];
+      return [{ id: 19301625134, name: "wp05_authority_pg17", status: "failed",
+        failure_reason: "ci_quota_exceeded", allow_failure: false }];
     },
   });
   const result = await provider.readCandidate(gl);
   assert.equal(result.protectedMainSha, gl.protectedMainSha);
   assert.equal(result.pipeline.status, "FAILED");
+  assert.equal(result.pipeline.id, "3245478694");
+  assert.equal(result.pipeline.jobId, "19301625134");
   assert.equal(result.pipeline.failureReason, "ci_quota_exceeded");
   assert.equal(typeof provider.writeRepository, "undefined");
   assert.equal(calls.length, 6);
@@ -365,4 +378,87 @@ test("PrimeStore restores the append-only cross-provider receipt checkpoint", as
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+
+test("GOLIATH registry writer uses only parameterized registration functions and pins GitHub unverified", async () => {
+  const calls = [];
+  const pool = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      const record = JSON.parse(params[0]);
+      if (sql.includes("register_federated_repository_observation_v1")) {
+        return { rows: [{ result: {
+          verdict: "ACCEPTED",
+          verification_status: record.verification_status,
+          pipeline_status: record.pipeline_status,
+          idempotent: true,
+        } }] };
+      }
+      return { rows: [{ result: {
+        verdict: "ACCEPTED",
+        pair_status: "GITLAB_VERIFIED_GITHUB_PINNED_UNVERIFIED",
+        idempotent: true,
+      } }] };
+    },
+  };
+  const writer = createGoliathFederationRegistryWriter({ pool });
+  const sha = "a".repeat(64);
+  const github = await writer.recordObservation({
+    provider: "github",
+    pin: gh,
+    observation: githubObservation(),
+    observationDigest: sha,
+    receiptId: "b".repeat(64),
+    verifier: "HOST_VERIFIER_V26",
+    identityAssertionId: "oidc:should-not-be-used",
+  });
+  assert.equal(github.status, "ACCEPTED");
+  const githubRecord = JSON.parse(calls[0].params[0]);
+  assert.equal(githubRecord.verification_status, "PINNED_UNVERIFIED");
+  assert.equal(githubRecord.identity_assertion_id, "");
+  assert.equal(githubRecord.pipeline_status, "NOT_OBSERVED");
+
+  const gitlab = await writer.recordObservation({
+    provider: "gitlab",
+    pin: gl,
+    observation: gitlabObservation(),
+    observationDigest: "c".repeat(64),
+    receiptId: "d".repeat(64),
+    verifier: "HOST_VERIFIER_V26",
+    identityAssertionId: null,
+  });
+  assert.equal(gitlab.status, "ACCEPTED");
+  const gitlabRecord = JSON.parse(calls[1].params[0]);
+  assert.equal(gitlabRecord.pipeline_job_id, "19301625134");
+  assert.equal(gitlabRecord.pipeline_sha, gl.candidate.sha);
+  assert.equal(gitlabRecord.verification_status, "PINNED_UNVERIFIED");
+
+  await writer.recordPair({
+    checkpoint: "OMEGA-V25.6",
+    githubObservationId: github.observationId,
+    gitlabObservationId: gitlab.observationId,
+    githubReceiptId: "b".repeat(64),
+    gitlabReceiptId: "d".repeat(64),
+    verifier: "HOST_VERIFIER_V26",
+  });
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(call => call.sql.includes("$1::jsonb")));
+  assert.ok(calls[2].sql.includes("register_federated_repository_pair_v1"));
+});
+
+test("GOLIATH registry writer fails closed when provider pipeline job ID is absent", async () => {
+  const writer = createGoliathFederationRegistryWriter({
+    pool: { async query() { throw new Error("must not query"); } },
+  });
+  await assert.rejects(() => writer.recordObservation({
+    provider: "gitlab",
+    pin: gl,
+    observation: gitlabObservation({
+      pipeline: { jobId: null },
+    }),
+    observationDigest: "a".repeat(64),
+    receiptId: "b".repeat(64),
+    verifier: "HOST_VERIFIER_V26",
+  }), /GOLIATH_FEDERATION_PIPELINE_JOB_BINDING_REQUIRED/);
 });
