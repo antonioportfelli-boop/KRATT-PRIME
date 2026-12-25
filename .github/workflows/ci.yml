@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/kratt-governed-execution-bridge-v1, feature/governed-readonly-provider-adapters-2026-12-02, work/v26/federated-repository-evidence-20261225, work/v26.2/github-oidc-evidence-binding-20261225, work/v26.3/github-oidc-primestore-ledger-20261225, work/v26.4/github-oidc-host-evidence-reader-20261225, work/v26.5/github-actions-rest-read-adapter-20261225, work/v26.6/github-oidc-operator-ingestion-20261225, work/v26.7/github-oidc-offline-ledger-audit-20261225]
+    branches: [main, feature/kratt-governed-execution-bridge-v1, feature/governed-readonly-provider-adapters-2026-12-02, work/v26/federated-repository-evidence-20261225, work/v26.2/github-oidc-evidence-binding-20261225, work/v26.3/github-oidc-primestore-ledger-20261225, work/v26.4/github-oidc-host-evidence-reader-20261225, work/v26.5/github-actions-rest-read-adapter-20261225, work/v26.6/github-oidc-operator-ingestion-20261225, work/v26.7/github-oidc-offline-ledger-audit-20261225, work/v26.8/primestore-integrity-fabric-20261225]
   pull_request:
-    branches: [main, repair/main-package-manifest-2026-11-29, work/v25/nexus-source-genome-receipt-persistence-20261225, work/v26/federated-repository-evidence-20261225, work/v26.1/github-oidc-provenance-20261225, work/v26.2/github-oidc-evidence-binding-20261225, work/v26.3/github-oidc-primestore-ledger-20261225, work/v26.4/github-oidc-host-evidence-reader-20261225, work/v26.5/github-actions-rest-read-adapter-20261225, work/v26.6/github-oidc-operator-ingestion-20261225]
+    branches: [main, repair/main-package-manifest-2026-11-29, work/v25/nexus-source-genome-receipt-persistence-20261225, work/v26/federated-repository-evidence-20261225, work/v26.1/github-oidc-provenance-20261225, work/v26.2/github-oidc-evidence-binding-20261225, work/v26.3/github-oidc-primestore-ledger-20261225, work/v26.4/github-oidc-host-evidence-reader-20261225, work/v26.5/github-actions-rest-read-adapter-20261225, work/v26.6/github-oidc-operator-ingestion-20261225, work/v26.7/github-oidc-offline-ledger-audit-20261225]
 
 permissions:
   contents: read

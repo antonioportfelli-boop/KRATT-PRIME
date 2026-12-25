@@ -5,10 +5,12 @@ on:
     branches:
       - integration/source-reconciliation-2026-10
       - feature/governed-readonly-provider-adapters-2026-12-02
+      - work/v26.8/primestore-integrity-fabric-20261225
   pull_request:
     branches:
       - main
       - repair/main-package-manifest-2026-11-29
+      - work/v26.7/github-oidc-offline-ledger-audit-20261225
 
 permissions:
   contents: read
