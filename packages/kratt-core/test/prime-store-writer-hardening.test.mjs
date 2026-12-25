@@ -158,3 +158,36 @@ test("new journal creation does not follow an externally created file after the 
   }), /STORE_FILE_IDENTITY_CHANGED/);
   assert.deepEqual(await readFile(f.path), before);
 });
+
+
+test("writer rejects symlinked parent directories before creating a journal", async t => {
+  const f = await fixture(t);
+  const targetDir = join(f.root, "actual-state");
+  const linkedDir = join(f.root, "linked-state");
+  await mkdir(targetDir);
+  await symlink(targetDir, linkedDir);
+  const journal = join(linkedDir, "journal.ndjson");
+  const store = new PrimeStore({ path: journal });
+  await assert.rejects(store.put({
+    idempotencyKey: "blocked", key: "test.record", value: { blocked: true },
+  }), /STORE_PARENT_DIRECTORY_TYPE_REJECTED/);
+  await assert.rejects(lstat(join(targetDir, "journal.ndjson")), { code: "ENOENT" });
+});
+
+test("writer preserves a symlinked lock path and does not follow or unlink it", async t => {
+  const f = await fixture(t);
+  await append(f.path);
+  const journalBefore = await readFile(f.path);
+  const lockTarget = join(f.root, "external-lock-target");
+  const lockContents = Buffer.from("foreign-lock-remains-owned-by-other-process");
+  await writeFile(lockTarget, lockContents);
+  const lockPath = f.path + ".writer-lock";
+  await symlink(lockTarget, lockPath);
+  const store = new PrimeStore({ path: f.path });
+  await assert.rejects(store.put({
+    idempotencyKey: "blocked", key: "test.record", value: { blocked: true },
+  }), /STORE_WRITER_LOCKED/);
+  assert.deepEqual(await readFile(f.path), journalBefore);
+  assert.deepEqual(await readFile(lockTarget), lockContents);
+  assert.equal((await lstat(lockPath)).isSymbolicLink(), true);
+});

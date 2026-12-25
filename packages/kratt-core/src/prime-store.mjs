@@ -1,7 +1,7 @@
 /** PrimeStore v1: append-only, hash-chained local journal. Hash chaining is tamper evidence, not a signature or encryption. */
 import { constants } from "node:fs";
 import { open as openFile, mkdir, unlink, lstat } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, parse, resolve, join, sep } from "node:path";
 import { createHash } from "node:crypto";
 import { TextDecoder } from "node:util";
 
@@ -77,6 +77,24 @@ async function readDescriptor(handle, length) {
     offset += bytesRead;
   }
   return bytes;
+}
+async function assertSafeDirectoryPath(directory) {
+  const absolute = resolve(directory);
+  const root = parse(absolute).root;
+  let current = root;
+  const parts = absolute.slice(root.length).split(sep).filter(Boolean);
+  for (const part of parts) {
+    current = join(current, part);
+    let info;
+    try { info = await lstat(current); }
+    catch (error) {
+      if (error?.code === "ENOENT") return;
+      throw error;
+    }
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      fail("STORE_PARENT_DIRECTORY_TYPE_REJECTED");
+    }
+  }
 }
 async function releaseOwnedLock(lockPath, lock) {
   let opened;
@@ -279,7 +297,9 @@ export class PrimeStore {
       assertValueDepth(value, this.#limits.maxValueDepth);
       const valueJson = canonical(value);
       if (typeof valueJson !== "string") throw new TypeError("STORE_VALUE_NOT_JSON_SERIALIZABLE");
+      await assertSafeDirectoryPath(dirname(this.#path));
       await mkdir(dirname(this.#path), { recursive: true });
+      await assertSafeDirectoryPath(dirname(this.#path));
       const lockPath = this.#path + ".writer-lock";
       let lock;
       try { lock = await openFile(lockPath, "wx", 0o600); }
