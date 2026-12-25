@@ -158,7 +158,7 @@ export function createGitHubOidcPrimeStoreLedger({
   now = () => new Date().toISOString(),
   maxEvidenceAgeMs = 24 * 60 * 60 * 1000,
 } = {}) {
-  if (!store || typeof store.open !== "function" ||
+  if (typeof readOnly !== "boolean" || !store || typeof store.open !== "function" ||
       typeof store.readAll !== "function" || (!readOnly && typeof store.put !== "function") ||
       typeof store.verify !== "function") {
     throw new TypeError("GITHUB_OIDC_PRIMESTORE_CONTRACT_REQUIRED");

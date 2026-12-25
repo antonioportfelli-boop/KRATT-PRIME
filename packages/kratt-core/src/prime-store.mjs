@@ -23,12 +23,23 @@ function exactKeys(value, expected) {
   return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
 }
 function assertValueDepth(value, maximum) {
-  const pending = [[value, 0]];
+  const ancestors = new WeakSet();
+  const pending = [{ current: value, depth: 0, leaving: false }];
   while (pending.length) {
-    const [current, depth] = pending.pop();
-    if (depth > maximum) fail("STORE_VALUE_DEPTH_LIMIT");
+    const item = pending.pop();
+    const current = item.current;
+    if (item.leaving) {
+      ancestors.delete(current);
+      continue;
+    }
+    if (item.depth > maximum) fail("STORE_VALUE_DEPTH_LIMIT");
     if (current && typeof current === "object") {
-      for (const child of Object.values(current)) pending.push([child, depth + 1]);
+      if (ancestors.has(current)) fail("STORE_VALUE_CYCLE");
+      ancestors.add(current);
+      pending.push({ current, depth: item.depth, leaving: true });
+      for (const child of Object.values(current)) {
+        pending.push({ current: child, depth: item.depth + 1, leaving: false });
+      }
     }
   }
 }

@@ -155,3 +155,14 @@ test("rejects reordered envelope fields", async t => {
   await writeFile(f.path, reordered);
   await assertJournalRejected(f.path, /STORE_JOURNAL_INTEGRITY_FAILURE/);
 });
+
+test("rejects cyclic values without recursing indefinitely or appending", async t => {
+  const f = await fixture(t);
+  const value = {};
+  value.self = value;
+  await assert.rejects(
+    f.store.put({ idempotencyKey: "cycle", key: "test.value", value }),
+    /STORE_VALUE_CYCLE/
+  );
+  await assert.rejects(readFile(f.path), { code: "ENOENT" });
+});
