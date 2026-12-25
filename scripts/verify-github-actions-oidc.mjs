@@ -19,6 +19,9 @@ async function main() {
   if (process.env.GITHUB_ACTIONS !== "true") {
     throw new Error("GITHUB_OIDC_RUNNER_CONTEXT_REQUIRED");
   }
+  const requestUrl = required("ACTIONS_ID_TOKEN_REQUEST_URL");
+  const endpoint = new URL(requestUrl);
+  console.log("GITHUB_OIDC_REQUEST_ENDPOINT=" + endpoint.protocol + "//" + endpoint.hostname);
   const eventPath = required("GITHUB_EVENT_PATH");
   const event = JSON.parse(await readFile(eventPath, "utf8"));
   const context = {
