@@ -28,7 +28,8 @@
     "kratt:console": "node packages/kratt-orchestrator/src/local-server.mjs",
     "kratt:console:static": "python3 -m http.server 4173 --directory products/kratt-prime-console",
     "kratt:bench:throughput": "node packages/kratt-core/bench/throughput.mjs",
-    "kratt:bench:end-to-end": "node packages/kratt-core/bench/end-to-end.mjs"
+    "kratt:bench:end-to-end": "node packages/kratt-core/bench/end-to-end.mjs",
+    "kratt:oidc:ingest": "node scripts/ingest-github-oidc-evidence.mjs"
   },
   "dependencies": {
     "react": "^19.2.8",
