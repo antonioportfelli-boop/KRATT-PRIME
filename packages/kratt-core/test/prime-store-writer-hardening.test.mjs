@@ -1,4 +1,5 @@
 import test from "node:test";
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import {
   mkdtemp, mkdir, readFile, rm, symlink, rename, writeFile, lstat,
@@ -190,4 +191,26 @@ test("writer preserves a symlinked lock path and does not follow or unlink it", 
   assert.deepEqual(await readFile(f.path), journalBefore);
   assert.deepEqual(await readFile(lockTarget), lockContents);
   assert.equal((await lstat(lockPath)).isSymbolicLink(), true);
+});
+
+
+test("non-regular FIFO journal target is rejected without blocking the audit/writer process", async t => {
+  if (process.platform !== "linux") return t.skip("FIFO non-blocking semantics are validated on Linux");
+  const f = await fixture(t);
+  const fifo = join(f.root, "journal.fifo");
+  const created = spawnSync("mkfifo", [fifo], { encoding: "utf8" });
+  assert.equal(created.status, 0, created.stderr || created.error?.message);
+  const moduleUrl = new URL("../src/prime-store.mjs", import.meta.url).href;
+  const script = [
+    'import { PrimeStore } from ' + JSON.stringify(moduleUrl) + ';',
+    'const store = new PrimeStore({ path: ' + JSON.stringify(fifo) + ' });',
+    'try { await store.open(); process.exitCode = 2; }',
+    'catch (error) { process.exitCode = error.message === "STORE_FILE_TYPE_REJECTED" ? 0 : 3; }',
+  ].join("\\n");
+  const child = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    encoding: "utf8",
+    timeout: 2000,
+  });
+  assert.equal(child.error, undefined, child.error?.message);
+  assert.equal(child.status, 0, child.stderr || child.stdout);
 });

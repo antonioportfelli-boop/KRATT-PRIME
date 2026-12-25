@@ -196,6 +196,7 @@ export class PrimeStore {
     if (!this.#fileHandle) {
       let flags = constants.O_RDONLY;
       if (typeof constants.O_NOFOLLOW === "number") flags |= constants.O_NOFOLLOW;
+      if (typeof constants.O_NONBLOCK === "number") flags |= constants.O_NONBLOCK;
       try { this.#fileHandle = await openFile(this.#path, flags); }
       catch (error) {
         if (error?.code === "ENOENT") fail("STORE_FILE_NOT_FOUND");
@@ -233,6 +234,7 @@ export class PrimeStore {
     let handle;
     let flags = constants.O_RDONLY;
     if (typeof constants.O_NOFOLLOW === "number") flags |= constants.O_NOFOLLOW;
+    if (typeof constants.O_NONBLOCK === "number") flags |= constants.O_NONBLOCK;
     try { handle = await openFile(this.#path, flags); }
     catch (error) {
       if (error?.code === "ENOENT") {
@@ -335,6 +337,7 @@ export class PrimeStore {
         let appendFlags = constants.O_RDWR | constants.O_APPEND;
         if (this.#identity === null) appendFlags |= constants.O_CREAT | constants.O_EXCL;
         if (typeof constants.O_NOFOLLOW === "number") appendFlags |= constants.O_NOFOLLOW;
+        if (typeof constants.O_NONBLOCK === "number") appendFlags |= constants.O_NONBLOCK;
         let file;
         try { file = await openFile(this.#path, appendFlags, 0o600); }
         catch (error) {
