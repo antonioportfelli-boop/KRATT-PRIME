@@ -146,7 +146,6 @@ export function createGitHubOidcPrimeStoreLedger({
   store,
   now = () => new Date().toISOString(),
   maxEvidenceAgeMs = 24 * 60 * 60 * 1000,
-  policy,
 } = {}) {
   if (!store || typeof store.open !== "function" ||
       typeof store.readAll !== "function" || typeof store.put !== "function" ||
@@ -229,7 +228,6 @@ export function createGitHubOidcPrimeStoreLedger({
             : typeof value === "number" ? value : Date.parse(value);
         },
         maxEvidenceAgeMs,
-        ...(policy ? { policy } : {}),
       });
       const normalized = validateBinding(binding);
       const existingAssertion = indexes.assertions.get(normalized.identityAssertionId);
@@ -250,22 +248,28 @@ export function createGitHubOidcPrimeStoreLedger({
       });
 
       const clock = now();
-      const recordedAt = new Date(clock instanceof Date ? clock.getTime()
-        : typeof clock === "number" ? clock : Date.parse(clock)).toISOString();
-      if (!ISO(recordedAt)) fail("CLOCK_INVALID");
+      const clockMs = clock instanceof Date ? clock.getTime()
+        : typeof clock === "number" ? clock : Date.parse(clock);
+      if (!Number.isFinite(clockMs)) fail("CLOCK_INVALID");
+      const recordedAt = new Date(clockMs).toISOString();
       const receipt = receiptFor(normalized, recordedAt);
-      const result = await store.put({
-        idempotencyKey: "github-oidc-binding:" + receipt.receiptId,
-        key: STORE_KEY,
-        value: receipt,
-      });
+      let result;
+      try {
+        result = await store.put({
+          idempotencyKey: "github-oidc-binding:" + receipt.receiptId,
+          key: STORE_KEY,
+          value: receipt,
+        });
+      } catch {
+        fail("STORE_APPEND_FAILED");
+      }
       if (!result || result.ok !== true) fail("STORE_APPEND_FAILED");
       // Verify the actual persisted record, including a possible idempotency
       // collision from another writer, before updating the in-memory indexes.
       const verified = await loadAndVerify();
       const persisted = receipts.find(item => item.receiptId === receipt.receiptId);
       if (!persisted || persisted.bindingDigest !== receipt.bindingDigest ||
-          persisted.recordedAt !== receipt.recordedAt) fail("STORE_READBACK_MISMATCH");
+          !ISO(persisted.recordedAt)) fail("STORE_READBACK_MISMATCH");
       return Object.freeze({
         status: result.duplicate === true ? "DUPLICATE" : "RECORDED",
         duplicate: result.duplicate === true,
