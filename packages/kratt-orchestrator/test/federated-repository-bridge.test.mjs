@@ -47,7 +47,7 @@ function gitlabObservation({ candidate = {}, pipeline = {}, observedAt = stamp, 
       baseBranch: gl.candidate.baseBranch, baseSha: gl.candidate.baseSha, ...candidate,
     },
     pipeline: {
-      id: "3245478694", jobId: "19301625134", sha: gl.candidate.sha, status: "FAILED",
+      id: "3245597803", jobId: "19302293800", sha: gl.candidate.sha, status: "FAILED",
       failureReason: "ci_quota_exceeded", ...pipeline,
     },
     observedAt,
@@ -305,7 +305,7 @@ test("GitLab adapter retains ci_quota_exceeded as a blocked pipeline result", as
         iid, state: "opened", draft: true, merged_at: null,
         source_branch: gl.candidate.branch, target_branch: gl.candidate.baseBranch,
         sha: gl.candidate.sha,
-        head_pipeline: { id: 3245478694, sha: gl.candidate.sha, status: "failed" },
+        head_pipeline: { id: 3245597803, sha: gl.candidate.sha, status: "failed" },
       };
     },
     async readPipeline(id) {
@@ -313,15 +313,15 @@ test("GitLab adapter retains ci_quota_exceeded as a blocked pipeline result", as
       return { id, sha: gl.candidate.sha, status: "failed" };
     },
     async readPipelineJobs() {
-      return [{ id: 19301625134, name: "wp05_authority_pg17", status: "failed",
+      return [{ id: 19302293800, name: "wp05_authority_pg17", status: "failed",
         failure_reason: "ci_quota_exceeded", allow_failure: false }];
     },
   });
   const result = await provider.readCandidate(gl);
   assert.equal(result.protectedMainSha, gl.protectedMainSha);
   assert.equal(result.pipeline.status, "FAILED");
-  assert.equal(result.pipeline.id, "3245478694");
-  assert.equal(result.pipeline.jobId, "19301625134");
+  assert.equal(result.pipeline.id, "3245597803");
+  assert.equal(result.pipeline.jobId, "19302293800");
   assert.equal(result.pipeline.failureReason, "ci_quota_exceeded");
   assert.equal(typeof provider.writeRepository, "undefined");
   assert.equal(calls.length, 6);
@@ -455,7 +455,7 @@ test("GOLIATH registry writer uses only parameterized registration functions and
   assert.equal(gitlab.status, "ACCEPTED");
   const gitlabCall = calls.filter(call => Array.isArray(call.params))[1];
   const gitlabRecord = JSON.parse(gitlabCall.params[0]);
-  assert.equal(gitlabRecord.pipeline_job_id, "19301625134");
+  assert.equal(gitlabRecord.pipeline_job_id, "19302293800");
   assert.equal(gitlabRecord.pipeline_sha, gl.candidate.sha);
   assert.equal(gitlabRecord.verification_status, "PINNED_UNVERIFIED");
 
