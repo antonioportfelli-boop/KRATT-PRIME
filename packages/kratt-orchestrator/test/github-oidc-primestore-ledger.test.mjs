@@ -55,12 +55,13 @@ const artifact = () => ({
 function input() { return {evidence:evidence(),run:run(),job:job(),artifact:artifact()}; }
 async function withLedger(fn) {
   const directory=await mkdtemp(join(tmpdir(),"github-oidc-primestore-"));
+  let clock=now;
   try {
     const path=join(directory,"evidence.ndjson");
     const store=new PrimeStore({path});
-    const ledger=createGitHubOidcPrimeStoreLedger({store,now:()=>now});
+    const ledger=createGitHubOidcPrimeStoreLedger({store,now:()=>clock});
     await ledger.open();
-    await fn({ledger,path,directory});
+    await fn({ledger,path,directory,setNow(value){clock=value;}});
   } finally { await rm(directory,{recursive:true,force:true}); }
 }
 
@@ -89,13 +90,15 @@ test("restores receipt and verifies PrimeStore hash chain after restart",async()
  });
 });
 
-test("identical provider evidence is idempotent and does not append twice",async()=>{
- await withLedger(async({ledger})=>{
+test("identical provider evidence is idempotent across separate verification timestamps",async()=>{
+ await withLedger(async({ledger,setNow})=>{
   const a=await ledger.record(input());
+  setNow(now+60_000);
   const b=await ledger.record(input());
   assert.equal(a.duplicate,false);
   assert.equal(b.duplicate,true);
   assert.equal(b.receipt.receiptId,a.receipt.receiptId);
+  assert.equal(b.receipt.binding.boundAt,a.receipt.binding.boundAt);
   assert.equal((await ledger.verify()).ledgerReceipts,1);
  });
 });
