@@ -18,6 +18,7 @@ import {
 import {
   createInMemoryFederationEvidenceStore,
   createFederatedRepositoryBridge,
+  createGoliathFederationRegistryWriterFromEnvironment,
 } from "./federated-repository-bridge.mjs";
 
 const UI_ROOT = fileURLToPath(new URL("../../../products/kratt-prime-console/", import.meta.url));
@@ -565,18 +566,49 @@ if (invokedPath === import.meta.url) {
     join(homedir(), ".kratt-prime", "jackbot-fabric.journal");
   const federationStorePath = process.env.KRATT_FEDERATION_STORE_PATH ??
     join(homedir(), ".kratt-prime", "federated-repository-evidence.journal");
-  const app = createLocalServer({
-    port,
-    jackbotFabricStore: new PrimeStore({ path: storePath }),
-    federationStore: new PrimeStore({ path: federationStorePath }),
-  });
-  app.listen().then(address => {
+
+  let federationRegistryWriter = null;
+  let app = null;
+  try {
+    federationRegistryWriter = await createGoliathFederationRegistryWriterFromEnvironment();
+    app = createLocalServer({
+      port,
+      jackbotFabricStore: new PrimeStore({ path: storePath }),
+      federationStore: new PrimeStore({ path: federationStorePath }),
+      federationRegistryWriter,
+    });
+    const address = await app.listen();
     process.stdout.write("KRATT PRIME local console listening on http://127.0.0.1:" + address.port + "\n");
     process.stdout.write("JACKBOT fabric journal: " + storePath + "\n");
     process.stdout.write("Federation evidence journal: " + federationStorePath + "\n");
-    process.stdout.write("Provider probes require a trusted host connector · external writes disabled\n");
-  }).catch(error => {
-    process.stderr.write("KRATT local server failed: " + error.message + "\n");
+    process.stdout.write("GOLIATH evidence registry: " +
+      (federationRegistryWriter ? "VERIFIED TLS / RESTRICTED PG17 ROLE" : "DISABLED") + "\n");
+    process.stdout.write("Provider reads still require an injected authenticated host connector and independent verifier\n");
+
+    let shutdownPromise = null;
+    const shutdown = () => {
+      if (shutdownPromise) return shutdownPromise;
+      shutdownPromise = (async () => {
+        try {
+          await app.close();
+        } finally {
+          if (federationRegistryWriter?.close) {
+            await federationRegistryWriter.close();
+          }
+        }
+      })().catch(() => {
+        process.stderr.write("KRATT local shutdown encountered a resource cleanup error\n");
+        process.exitCode = 1;
+      });
+      return shutdownPromise;
+    };
+    process.once("SIGINT", () => { void shutdown(); });
+    process.once("SIGTERM", () => { void shutdown(); });
+  } catch {
+    if (federationRegistryWriter?.close) {
+      try { await federationRegistryWriter.close(); } catch { /* do not expose connection details */ }
+    }
+    process.stderr.write("KRATT local server bootstrap failed; GOLIATH evidence sink remains closed\n");
     process.exitCode = 1;
-  });
+  }
 }
