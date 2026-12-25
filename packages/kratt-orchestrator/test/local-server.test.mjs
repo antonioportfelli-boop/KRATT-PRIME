@@ -494,3 +494,31 @@ test("federation API exposes read-only candidate pins and blocks unauthenticated
     await app.close();
   }
 });
+
+
+test("GOLIATH registry sink opt-in is distinct from verified GitHub/GitLab provider connectivity", async () => {
+  const registryWriter = {
+    async recordObservation() { throw new Error("no provider observations expected"); },
+    async recordPair() { throw new Error("no provider pair expected"); },
+  };
+  const app = createLocalServer({
+    port: 0,
+    host: "127.0.0.1",
+    federationRegistryWriter: registryWriter,
+  });
+  const address = await app.listen();
+  try {
+    const response = await fetch("http://127.0.0.1:" + address.port + "/api/jackbot/federation/v25.6");
+    assert.equal(response.status, 200);
+    const snapshot = await response.json();
+    assert.equal(snapshot.goliathRegistryConfigured, true);
+    assert.equal(snapshot.externalEvidenceRegistryWrites, true);
+    assert.equal(snapshot.externalConnections, false);
+    assert.equal(snapshot.status, "UNCONFIGURED");
+    assert.equal(snapshot.externalWrites, false);
+    assert.equal(snapshot.runtimeAuthority, "NONE");
+    assert.equal(snapshot.productionAdmission, "DENY");
+  } finally {
+    await app.close();
+  }
+});
