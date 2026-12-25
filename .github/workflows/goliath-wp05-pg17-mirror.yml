@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: goliath-wp05-pg17-\${{ github.ref }}
+  group: goliath-wp05-pg17-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   goliath-wp05-pg17:
@@ -106,11 +106,11 @@ jobs:
           cat > artifacts/goliath-wp05/run-evidence.json <<EOF
           {
             "schema": "3xtrinity.goliath-wp05-github-mirror-evidence/v1",
-            "githubRunId": "\${GITHUB_RUN_ID}",
-            "githubRunAttempt": "\${GITHUB_RUN_ATTEMPT}",
-            "githubCommitSha": "\${GITHUB_SHA}",
-            "gitlabSourceCommitSha": "\${SOURCE_SHA}",
-            "sourceSnapshotSha256": "\${SNAPSHOT_SHA}",
+            "githubRunId": "${GITHUB_RUN_ID}",
+            "githubRunAttempt": "${GITHUB_RUN_ATTEMPT}",
+            "githubCommitSha": "${GITHUB_SHA}",
+            "gitlabSourceCommitSha": "${SOURCE_SHA}",
+            "sourceSnapshotSha256": "${SNAPSHOT_SHA}",
             "postgresService": "postgres:17.12",
             "databaseScope": "DISPOSABLE_CI_ONLY",
             "runtimeAuthority": "NONE",
@@ -122,7 +122,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: goliath-wp05-pg17-\${{ github.run_id }}
+          name: goliath-wp05-pg17-${{ github.run_id }}
           path: artifacts/goliath-wp05/
           if-no-files-found: warn
           retention-days: 14
