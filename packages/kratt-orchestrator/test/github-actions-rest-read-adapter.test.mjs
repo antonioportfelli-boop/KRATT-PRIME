@@ -53,7 +53,7 @@ test("reads every page of jobs and artifacts and rejects duplicate or missing pa
     const u=new URL(String(url));calls.push(u.toString());
     if(u.pathname===JOBS_PATH && !u.searchParams.has("page")){
       return response(JSON.stringify({total_count:2,jobs:[job(1)]}),200,{
-        link:'<"+API+JOBS_PATH+"?per_page=100&page=2>; rel="next"',
+        link: `<${API}${JOBS_PATH}?per_page=100&page=2>; rel="next"`,
       });
     }
     if(u.pathname===JOBS_PATH && u.searchParams.get("page")==="2"){
@@ -136,9 +136,9 @@ test("rejects wrong repository identity and unsafe workflow run ids",async()=>{
 
 test("rejects cross-origin or path-swapped pagination links",async()=>{
  for(const link of [
-  '<https://evil.invalid/jobs?page=2&per_page=100>; rel="next"',
-  '<"+API+"/repos/attacker/repo/actions/runs/"+RUN_ID+"/jobs?page=2&per_page=100>; rel="next"',
-  '<"+API+JOBS_PATH+"?page=9&per_page=100>; rel="next"',
+  `<https://evil.invalid/jobs?page=2&per_page=100>; rel="next"`,
+  `<${API}/repos/attacker/repo/actions/runs/${RUN_ID}/jobs?page=2&per_page=100>; rel="next"`,
+  `<${API}${JOBS_PATH}?page=9&per_page=100>; rel="next"`,
  ]) {
   const adapter=makeAdapter(async()=>response(JSON.stringify({total_count:2,jobs:[job(1)]}),200,{link}));
   await assert.rejects(adapter.readWorkflowRunJobs(RUN_ID),/PAGINATION_LINK_NOT_PINNED|API_URL_NOT_PINNED/);
@@ -151,11 +151,11 @@ test("rejects collection count mismatch, duplicate identifiers and pagination lo
  const duplicate=makeAdapter(async()=>response(JSON.stringify({total_count:2,jobs:[job(1),job(1)]})));
  await assert.rejects(duplicate.readWorkflowRunJobs(RUN_ID),/JOB_COLLECTION_IDENTITY_INVALID/);
  const loop=makeAdapter(async()=>response(JSON.stringify({total_count:2,jobs:[job(1)]}),200,{
-  link:'<"+API+JOBS_PATH+"?page=2&per_page=100>; rel="next"',
+  link: `<${API}${JOBS_PATH}?page=2&per_page=100>; rel="next"`,
  }));
  const original=loop.readWorkflowRunJobs;
  const noNext=makeAdapter(async(url)=>response(JSON.stringify({total_count:2,jobs:[job(1)]}),200,{
-  link:'<"+API+JOBS_PATH+"?page=2&per_page=100>; rel="next"',
+  link: `<${API}${JOBS_PATH}?page=2&per_page=100>; rel="next"`,
  }));
  await assert.rejects(noNext.readWorkflowRunJobs(RUN_ID),/PAGINATION_LINK_NOT_PINNED|API_COLLECTION_INCOMPLETE/);
 });
