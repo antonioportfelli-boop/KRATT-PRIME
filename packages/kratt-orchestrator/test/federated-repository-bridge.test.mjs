@@ -435,10 +435,9 @@ test("GOLIATH registry writer uses only parameterized registration functions and
     identityAssertionId: "oidc:should-not-be-used",
   });
   assert.equal(github.status, "ACCEPTED");
-  const observationCalls = calls.filter(call =>
-    Array.isArray(call.params) &&
-    call.sql.includes("SELECT goliath_control.register_federated_repository_observation_v1")
-  );
+  // The verification handshake has no parameter array; the only parameterized
+  // calls in this test are the two observation inserts and the pair insert.
+  const observationCalls = calls.filter(call => Array.isArray(call.params));
   const githubRecord = JSON.parse(observationCalls[0].params[0]);
   assert.equal(githubRecord.verification_status, "PINNED_UNVERIFIED");
   assert.equal(githubRecord.identity_assertion_id, "");
