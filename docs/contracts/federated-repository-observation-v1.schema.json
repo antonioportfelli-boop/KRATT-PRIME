@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://3xtrinity.dev/schemas/federated-repository-observation-v1.json",
+  "title": "3XTRINITY Federated Repository Observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "provider", "repositoryId", "repositoryPath",
+    "defaultBranch", "protectedMainSha", "candidate", "pipeline", "observedAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "3xtrinity.federated-repository-observation/v1" },
+    "provider": { "enum": ["github", "gitlab"] },
+    "repositoryId": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" },
+    "repositoryPath": { "type": "string", "minLength": 3, "maxLength": 255 },
+    "defaultBranch": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "protectedMainSha": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "number", "state", "draft", "merged", "branch", "headSha", "baseBranch", "baseSha"],
+      "properties": {
+        "kind": { "enum": ["pull_request", "merge_request"] },
+        "number": { "type": "integer", "minimum": 1 },
+        "state": { "const": "open" },
+        "draft": { "const": true },
+        "merged": { "const": false },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "headSha": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+        "baseBranch": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "baseSha": { "type": "string", "pattern": "^[a-f0-9]{40}$" }
+      }
+    },
+    "pipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sha", "status", "failureReason"],
+      "properties": {
+        "id": { "type": ["string", "null"], "pattern": "^[1-9][0-9]{0,19}$" },
+        "sha": { "type": ["string", "null"], "pattern": "^[a-f0-9]{40}$" },
+        "status": {
+          "enum": ["NOT_OBSERVED", "CREATED", "PENDING", "RUNNING", "SUCCESS", "FAILED", "CANCELED", "SKIPPED", "BLOCKED"]
+        },
+        "failureReason": { "type": ["string", "null"], "maxLength": 96 }
+      }
+    },
+    "observedAt": { "type": "string", "format": "date-time" }
+  }
+}
