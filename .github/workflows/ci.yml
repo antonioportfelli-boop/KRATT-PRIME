@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feature/kratt-governed-execution-bridge-v1, feature/governed-readonly-provider-adapters-2026-12-02, work/v26/federated-repository-evidence-20261225]
   pull_request:
-    branches: [main, repair/main-package-manifest-2026-11-29, work/v25/nexus-source-genome-receipt-persistence-20261225]
+    branches: [main, repair/main-package-manifest-2026-11-29, work/v25/nexus-source-genome-receipt-persistence-20261225, work/v26/federated-repository-evidence-20261225]
 
 permissions:
   contents: read
@@ -54,3 +54,41 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+
+  github-oidc-provenance:
+    name: GitHub Actions OIDC source identity proof
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'work/v26.1/github-oidc-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify live GitHub Actions OIDC identity and candidate binding
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ${{ env.ACTIONS_ID_TOKEN_REQUEST_URL }}
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ${{ env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+          GITHUB_WORKFLOW: ${{ github.workflow }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_RUNNER_ENVIRONMENT: github-hosted
+        run: node scripts/verify-github-actions-oidc.mjs
+      - name: Upload safe OIDC evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-oidc-provenance-${{ github.run_id }}
+          path: artifacts/github-oidc/evidence.json
+          if-no-files-found: warn
+          retention-days: 14
