@@ -1,6 +1,6 @@
 {
   "schema": "3xtrinity.omega.v26.8.acceptance-matrix/v1",
-  "candidateSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+  "sourceCandidateSha": "af1e7d98d8e8dc091ad57ea99e093464f950bbaa",
   "allowedStatuses": [
     "PASS",
     "FAIL",
@@ -11,111 +11,165 @@
   "gates": [
     {
       "id": "G0-01",
-      "gate": "Repository identity and protected main snapshot",
+      "gate": "Repository identity and default-branch snapshot",
       "status": "PASS",
-      "evidence": "Repository ID 1440426380; main e8ecbf3ebc3d704b7d3b2f0a508c9962b2b6bc1e"
+      "evidence": "Repository ID 1440426380; antonioportfelli-boop/KRATT-PRIME; main remained e8ecbf3ebc3d704b7d3b2f0a508c9962b2b6bc1e during reconciliation."
     },
     {
       "id": "G0-02",
-      "gate": "PR chain #203-#209 reconciled",
+      "gate": "V26.7 predecessor PR and exact source identity",
       "status": "PASS",
-      "evidence": "All seven open Draft, unmerged, mergeable; base/head pairs recorded in INITIAL_BASELINE"
-    },
-    {
-      "id": "V267-01",
-      "gate": "V26.7 exact-head CI",
-      "status": "PASS",
-      "evidence": "51774743723; Node 22.24.0; typecheck/build pass; 1469 pass, 0 fail, 36 PG skips"
-    },
-    {
-      "id": "V267-02",
-      "gate": "V26.7 exact-head full test run",
-      "status": "PASS",
-      "evidence": "51774743747; 1505/1505 pass; 0 fail; 0 skipped; TW4 19/19"
-    },
-    {
-      "id": "V267-03",
-      "gate": "V26.7 exact-head sandbox",
-      "status": "PASS",
-      "evidence": "51774743719; job 160060190955 all steps pass"
-    },
-    {
-      "id": "V267-04",
-      "gate": "V26.7 PostgreSQL integration suites",
-      "status": "PASS",
-      "evidence": "57/57 across OpenAI, OMEGA/lease, roles/delivery, benchmark, GEB, RAC and DRC mTLS"
-    },
-    {
-      "id": "V267-05",
-      "gate": "Offline audit CLI hostile environment check",
-      "status": "PASS",
-      "evidence": "Test 916 invokes npm run kratt:oidc:audit with fake token/proxy and verifies no journal mutation"
-    },
-    {
-      "id": "V267-06",
-      "gate": "Outer artifact ZIP digest",
-      "status": "PASS",
-      "evidence": "Computed SHA256 equals provider digest cc02b36e58e6947167a91c0c22ff373268102968acb4f34324a5fa7811922ef4"
-    },
-    {
-      "id": "V267-07",
-      "gate": "Inner build tar digest",
-      "status": "PASS",
-      "evidence": "Computed SHA256 equals manifest 2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d"
-    },
-    {
-      "id": "V267-08",
-      "gate": "V26.7 OIDC identity proof job",
-      "status": "NOT_APPLICABLE",
-      "evidence": "Skipped by V26.1-only workflow condition; not counted as a pass"
-    },
-    {
-      "id": "V267-09",
-      "gate": "Direct local machine test run",
-      "status": "NOT_RUN",
-      "evidence": "No connected user-machine session or local checkout was used"
+      "evidence": "PR #209 open Draft unmerged; head a437b218b33ac4a745940a566a81ed4795a45c0f; base 35f82f0e420267bc54d0f971a561d8fe6da2b24."
     },
     {
       "id": "V268-01",
-      "gate": "Descriptor-bound PrimeStore writer",
-      "status": "NOT_RUN",
-      "evidence": "Implementation pending"
+      "gate": "V26.8 Draft PR exists on intended stacked base",
+      "status": "PASS",
+      "evidence": "PR #210 open Draft unmerged; base V26.7 head a437b218...; V26.8 candidate af1e7d98d8e8dc091ad57ea99e093464f950bbaa."
     },
     {
       "id": "V268-02",
-      "gate": "Ownership-safe writer-lock cleanup",
-      "status": "NOT_RUN",
-      "evidence": "Implementation pending"
+      "gate": "Strict PrimeStore v1 journal envelope compatibility preserved",
+      "status": "PASS",
+      "evidence": "The six v1 fields and hash payload remain unchanged; strict parser and historical LF/CRLF tests retained."
     },
     {
       "id": "V268-03",
-      "gate": "Symlink/inode replacement adversarial suite",
-      "status": "NOT_RUN",
-      "evidence": "Implementation pending"
+      "gate": "Descriptor-bound journal read and append path",
+      "status": "PASS",
+      "evidence": "O_APPEND/O_NOFOLLOW/O_NONBLOCK where supported; opened descriptor and lstat device/inode checks; pre-append byte equality; fsync and exact post-append read-back."
     },
     {
       "id": "V268-04",
-      "gate": "Concurrent writer/idempotency suite",
-      "status": "NOT_RUN",
-      "evidence": "Implementation pending"
+      "gate": "Symlink and non-regular journal targets fail closed",
+      "status": "PASS",
+      "evidence": "Symlink journal, symlink parent, path replacement and Linux FIFO nonblocking regression tests passed."
     },
     {
       "id": "V268-05",
-      "gate": "V26.8 workflow trigger coverage",
-      "status": "NOT_RUN",
-      "evidence": "Workflow review and branch additions pending"
+      "gate": "Writer detects same-content inode replacement",
+      "status": "PASS",
+      "evidence": "PrimeStore writer test rejects an inode-replaced journal while preserving original and replacement bytes."
     },
     {
       "id": "V268-06",
-      "gate": "V26.8 exact-head CI/sandbox/durability",
-      "status": "NOT_RUN",
-      "evidence": "No V26.8 source commit at this initial baseline"
+      "gate": "Writer lock ownership validation and stale-lock fail-closed behavior",
+      "status": "PASS",
+      "evidence": "Unique random owner token, descriptor identity, no-follow verifier descriptor, metadata check and pathname identity rechecks; malformed/stale/symlink lock tests preserve foreign bytes."
     },
     {
       "id": "V268-07",
-      "gate": "Runtime authority / production admission",
+      "gate": "Atomic compare-and-unlink against concurrent pathname substitution",
       "status": "BLOCKED",
-      "evidence": "Hard governance remains NONE / DENY"
+      "evidence": "Node.js exposes path-based unlink but no atomic inode-conditional unlinkat API. Cleanup narrows the race with multiple no-follow/identity/owner-token checks while retaining the original descriptor. It is not claimed to be kernel-atomic."
+    },
+    {
+      "id": "V268-08",
+      "gate": "Eight independent writer instances do not fork the chain",
+      "status": "PASS",
+      "evidence": "Exactly one writer appends from a shared stale snapshot; seven fail locked or stale-head; resulting journal verifies."
+    },
+    {
+      "id": "V268-09",
+      "gate": "Single-instance concurrent append serialization",
+      "status": "PASS",
+      "evidence": "Twelve concurrent puts persist in call order with contiguous sequences and verified hash links."
+    },
+    {
+      "id": "V268-10",
+      "gate": "Concurrent duplicate idempotency",
+      "status": "PASS",
+      "evidence": "Ten concurrent same-key puts create exactly one journal entry and nine duplicates."
+    },
+    {
+      "id": "V268-11",
+      "gate": "PrimeStore writer adversarial suite and full generic CI",
+      "status": "PASS",
+      "evidence": "Workflow 51776754465 and 51776754496; Node v22.24.0; 1523 tests, 1487 passed, 0 failed, 36 PostgreSQL-dependent skipped; typecheck/build/npm audit pass."
+    },
+    {
+      "id": "V268-12",
+      "gate": "Full project tests with PostgreSQL-enabled durability environment",
+      "status": "PASS",
+      "evidence": "Workflow 51776754485; 1523/1523 passed, 0 failed, 0 skipped."
+    },
+    {
+      "id": "V268-13",
+      "gate": "TW4 governed durability/replay suite",
+      "status": "PASS",
+      "evidence": "19/19 passed; PostgreSQL concurrency contenders=24 consumed=1 and process-restart marker present."
+    },
+    {
+      "id": "V268-14",
+      "gate": "Dedicated PostgreSQL integration gates",
+      "status": "PASS",
+      "evidence": "57/57 tests across OpenAI 19, OMEGA 8, OMEGA lease 11, roles/delivery 5, benchmark 1, GEB restart 8, RAC ACK/revocation 4 and DRC mTLS 1."
+    },
+    {
+      "id": "V268-15",
+      "gate": "Sovereign governed execution sandbox",
+      "status": "PASS",
+      "evidence": "Workflow 51776754461; all sandbox steps successful including GENOME, FTC/NFC, isolated PostgreSQL, CRF, DRC mTLS and restart/replay gates."
+    },
+    {
+      "id": "V268-16",
+      "gate": "Offline OIDC audit command in hostile environment",
+      "status": "PASS",
+      "evidence": "Test 934 executes npm run kratt:oidc:audit with fake GITHUB_TOKEN/GH_TOKEN and proxy environment; verifies output and byte-identical journal."
+    },
+    {
+      "id": "V268-17",
+      "gate": "Node 22 typecheck and build",
+      "status": "PASS",
+      "evidence": "Workflow 51776754465; Node v22.24.0; npm ci, typecheck and build steps succeeded."
+    },
+    {
+      "id": "V268-18",
+      "gate": "Exact-head build evidence ZIP digest",
+      "status": "PASS",
+      "evidence": "Artifact 17844993684, 78,331 bytes; computed ZIP SHA-256 equals provider digest 15ac1bfcc8724aaa41851ae7dc4f5b777f10160a5209f2cdddc5ee851c09d608."
+    },
+    {
+      "id": "V268-19",
+      "gate": "Inner build payload digest",
+      "status": "PASS",
+      "evidence": "manifest.json kratt-dist.tar.gz SHA-256 2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d equals computed payload digest."
+    },
+    {
+      "id": "V268-20",
+      "gate": "OIDC source identity proof on V26.8 head",
+      "status": "NOT_APPLICABLE",
+      "evidence": "Existing proof job runs only for V26.1 pull request heads. It is skipped on V26.8; no V26.8 OIDC claim/attestation is asserted."
+    },
+    {
+      "id": "V268-21",
+      "gate": "Windows PowerShell 5.1/7+ real-machine test",
+      "status": "NOT_RUN",
+      "evidence": "No connected local Windows machine was available/used; operator instructions exist but were not executed here."
+    },
+    {
+      "id": "V268-22",
+      "gate": "Non-Linux filesystem behavior",
+      "status": "NOT_RUN",
+      "evidence": "Linux GitHub-hosted runner validated symlink/FIFO behavior; Windows/macOS filesystem semantics were not run."
+    },
+    {
+      "id": "GOV-01",
+      "gate": "Protected main untouched; no merge/deploy/publish/secret/role/permission/registry changes",
+      "status": "PASS",
+      "evidence": "All commits target the isolated V26.8 branch; PR #210 remains Draft; no forbidden mutation was performed."
+    },
+    {
+      "id": "GOV-02",
+      "gate": "runtimeAuthority and productionAdmission",
+      "status": "BLOCKED",
+      "evidence": "Hard boundary remains runtimeAuthority NONE and productionAdmission DENY; human authorization is required for any promotion."
+    },
+    {
+      "id": "GOV-03",
+      "gate": "GitLab",
+      "status": "NOT_APPLICABLE",
+      "evidence": "GitLab work remains paused as directed."
     }
   ]
 }

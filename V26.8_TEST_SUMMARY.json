@@ -1,56 +1,142 @@
 {
   "schema": "3xtrinity.omega.v26.8.test-summary/v1",
-  "baselineSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+  "repository": {
+    "id": 1440426380,
+    "fullName": "antonioportfelli-boop/KRATT-PRIME"
+  },
+  "codeCandidateSha": "af1e7d98d8e8dc091ad57ea99e093464f950bbaa",
+  "pr": 210,
   "node": "v22.24.0",
-  "v26_7Baseline": {
+  "workflows": {
     "ci": {
-      "run": 51774743723,
-      "total": 1505,
-      "passed": 1469,
+      "runId": 51776754465,
+      "jobId": 160066577062,
+      "conclusion": "success",
+      "tests": 1523,
+      "passed": 1487,
       "failed": 0,
       "skipped": 36,
       "typecheck": "PASS",
       "build": "PASS",
       "npmAuditVulnerabilities": 0
     },
-    "durability": {
-      "run": 51774743747,
-      "total": 1505,
-      "passed": 1505,
+    "krattPrimeCi": {
+      "runId": 51776754496,
+      "jobId": 160066577139,
+      "conclusion": "success",
+      "tests": 1523,
+      "passed": 1487,
       "failed": 0,
-      "skipped": 0,
-      "tw4": {
-        "total": 19,
-        "passed": 19,
-        "failed": 0,
-        "skipped": 0
-      }
-    },
-    "postgres": {
-      "total": 57,
-      "passed": 57,
-      "failed": 0,
-      "skipped": 0
+      "skipped": 36,
+      "primeStoreWriterTests": "PASS"
     },
     "sandbox": {
-      "run": 51774743719,
-      "job": 160060190955,
-      "status": "PASS"
+      "runId": 51776754461,
+      "jobId": 160066576783,
+      "conclusion": "success",
+      "allSteps": "PASS"
     },
-    "offlineAuditCli": "PASS"
+    "durability": {
+      "runId": 51776754485,
+      "jobId": 160066576927,
+      "conclusion": "success",
+      "tests": 1523,
+      "passed": 1523,
+      "failed": 0,
+      "skipped": 0,
+      "build": "PASS"
+    }
   },
-  "v26_8": {
-    "planned": [
-      "prime-store-writer-hardening.test.mjs",
-      "prime-store-integrity.test.mjs",
-      "github-oidc-offline-ledger-audit.test.mjs",
-      "github-oidc-offline-ledger-audit-adversarial.test.mjs",
-      "npm test",
-      "npm run typecheck",
-      "npm run build",
-      "durability",
-      "sandbox"
-    ],
-    "status": "NOT_RUN"
+  "namedTests": {
+    "primeStoreWriterSuite": "PASS",
+    "descriptorReadback": "PASS",
+    "symlinkAndInodeReplacement": "PASS",
+    "linuxFifoNonBlocking": "PASS",
+    "concurrentIndependentWriters8": "PASS",
+    "sameInstanceConcurrentAppends12": "PASS",
+    "duplicateIdempotency10Requests": "PASS",
+    "offlineAuditCliTest934": "PASS"
+  },
+  "tw4": {
+    "tests": 19,
+    "passed": 19,
+    "failed": 0,
+    "skipped": 0,
+    "postgresConcurrency": "contenders=24 consumed=1",
+    "processRestart": "CONFIRMED"
+  },
+  "postgresql": {
+    "total": 57,
+    "passed": 57,
+    "failed": 0,
+    "skipped": 0,
+    "suites": [
+      {
+        "name": "OpenAI PostgreSQL",
+        "tests": 19,
+        "passed": 19
+      },
+      {
+        "name": "OMEGA PostgreSQL",
+        "tests": 8,
+        "passed": 8
+      },
+      {
+        "name": "OMEGA lease PostgreSQL",
+        "tests": 11,
+        "passed": 11
+      },
+      {
+        "name": "OMEGA roles + delivery PostgreSQL",
+        "tests": 5,
+        "passed": 5
+      },
+      {
+        "name": "OMEGA benchmark PostgreSQL",
+        "tests": 1,
+        "passed": 1
+      },
+      {
+        "name": "GEB PostgreSQL + restart",
+        "tests": 8,
+        "passed": 8
+      },
+      {
+        "name": "RAC ACK + revocation",
+        "tests": 4,
+        "passed": 4
+      },
+      {
+        "name": "DRC independent roles + mTLS",
+        "tests": 1,
+        "passed": 1
+      }
+    ]
+  },
+  "artifact": {
+    "workflowRunId": 51776754485,
+    "artifactId": 17844993684,
+    "fileName": "V26.8-af1e7-build-evidence.zip",
+    "sizeBytes": 78331,
+    "outerProviderDigest": "sha256:15ac1bfcc8724aaa41851ae7dc4f5b777f10160a5209f2cdddc5ee851c09d608",
+    "outerComputedDigest": "sha256:15ac1bfcc8724aaa41851ae7dc4f5b777f10160a5209f2cdddc5ee851c09d608",
+    "innerFile": "kratt-dist.tar.gz",
+    "innerManifestDigest": "sha256:2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+    "innerComputedDigest": "sha256:2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+    "manifestDigest": "sha256:392d4c02945f0ca2764f6e6c68c263b88c89780d1cb76b814e254b26f56972e1",
+    "classification": "WORKFLOW_OBSERVATION",
+    "authority": "NONE"
+  },
+  "residual": {
+    "lockPathCompareAndUnlink": "BLOCKED — Node path-based unlink is not an atomic inode-conditional operation.",
+    "windowsAndMacosFilesystemVerification": "NOT_RUN",
+    "githubOidcProofForV268Branch": "NOT_APPLICABLE — V26.1-only proof condition."
+  },
+  "governance": {
+    "runtimeAuthority": "NONE",
+    "productionAdmission": "DENY",
+    "externalWrites": false,
+    "registryWrites": false,
+    "gitlab": "PAUSED"
   }
 }

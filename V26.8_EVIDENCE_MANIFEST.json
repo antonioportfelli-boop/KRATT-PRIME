@@ -4,40 +4,83 @@
     "id": 1440426380,
     "fullName": "antonioportfelli-boop/KRATT-PRIME"
   },
-  "candidate": {
+  "source": {
     "branch": "work/v26.8/primestore-integrity-fabric-20261225",
-    "baseSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
-    "baseTreeSha": "7d06b9055bf256764b8c309713a4e5c5d0d87f3c"
+    "codeSha": "af1e7d98d8e8dc091ad57ea99e093464f950bbaa",
+    "treeSha": "2d3c34968e9522434968029c33726e9b193ccba4",
+    "baseSha": "a437b218b33ac4a745940a566a81ed4795a45c0f"
+  },
+  "classifications": {
+    "ci": "WORKFLOW_OBSERVATION",
+    "buildArtifact": "WORKFLOW_OBSERVATION_NOT_ATTESTATION",
+    "journalHashChain": "LOCAL_TAMPER_EVIDENCE_NOT_SIGNATURE",
+    "verifiedOidcClaims": "NOT_ASSERTED_FOR_V26.8_HEAD",
+    "authority": "NONE"
   },
   "evidence": [
     {
       "kind": "source_code",
-      "sourceSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
-      "classification": "V26.7 predecessor source",
+      "items": [
+        "packages/kratt-core/src/prime-store.mjs",
+        "packages/kratt-core/test/prime-store-writer-hardening.test.mjs",
+        ".github/workflows/ci.yml",
+        ".github/workflows/kratt-core-tests.yml"
+      ],
       "status": "PASS"
     },
     {
-      "kind": "unit_tests",
-      "runId": 51774743747,
-      "summary": "1505 passed; 0 failed; 0 skipped",
+      "kind": "unit_test_evidence",
+      "runId": 51776754485,
+      "tests": 1523,
+      "passed": 1523,
+      "failed": 0,
+      "skipped": 0,
       "status": "PASS"
     },
     {
       "kind": "ci_workflow_observation",
-      "runId": 51774743723,
+      "runId": 51776754465,
       "node": "v22.24.0",
-      "summary": "1469 passed; 0 failed; 36 PostgreSQL skips; typecheck/build/npm audit pass",
+      "tests": 1523,
+      "passed": 1487,
+      "failed": 0,
+      "skipped": 36,
+      "typecheck": "PASS",
+      "build": "PASS",
+      "npmAuditVulnerabilities": 0,
+      "status": "PASS"
+    },
+    {
+      "kind": "kratt_core_ci_observation",
+      "runId": 51776754496,
+      "node": "v22.24.0",
+      "tests": 1523,
+      "passed": 1487,
+      "failed": 0,
+      "skipped": 36,
       "status": "PASS"
     },
     {
       "kind": "sandbox_workflow_observation",
-      "runId": 51774743719,
-      "jobId": 160060190955,
+      "runId": 51776754461,
+      "jobId": 160066576783,
       "status": "PASS"
     },
     {
-      "kind": "postgresql_integration",
-      "runId": 51774743747,
+      "kind": "tw4_durability_evidence",
+      "runId": 51776754485,
+      "tests": 19,
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0,
+      "concurrencyContenders": 24,
+      "consumed": 1,
+      "processRestart": "CONFIRMED",
+      "status": "PASS"
+    },
+    {
+      "kind": "postgresql_integration_evidence",
+      "runId": 51776754485,
       "total": 57,
       "passed": 57,
       "failed": 0,
@@ -45,12 +88,19 @@
       "status": "PASS"
     },
     {
+      "kind": "offline_audit_cli",
+      "runId": 51776754496,
+      "testId": 934,
+      "detail": "npm run kratt:oidc:audit invoked with fake token/proxy env; output remains scoped, file bytes unchanged",
+      "status": "PASS"
+    },
+    {
       "kind": "outer_build_zip",
-      "artifactId": 17843787961,
-      "runId": 51774743747,
-      "sizeBytes": 78334,
-      "providerDigest": "sha256:cc02b36e58e6947167a91c0c22ff373268102968acb4f34324a5fa7811922ef4",
-      "computedDigest": "sha256:cc02b36e58e6947167a91c0c22ff373268102968acb4f34324a5fa7811922ef4",
+      "artifactId": 17844993684,
+      "runId": 51776754485,
+      "sizeBytes": 78331,
+      "providerDigest": "sha256:15ac1bfcc8724aaa41851ae7dc4f5b777f10160a5209f2cdddc5ee851c09d608",
+      "computedDigest": "sha256:15ac1bfcc8724aaa41851ae7dc4f5b777f10160a5209f2cdddc5ee851c09d608",
       "status": "PASS"
     },
     {
@@ -62,20 +112,24 @@
     },
     {
       "kind": "external_provider_evidence",
-      "detail": "Actions run and artifact metadata observed; OIDC identity proof job skipped on V26.7 head",
+      "detail": "GitHub Actions workflow runs and artifact metadata verified on exact code candidate SHA",
       "status": "PASS"
     },
     {
       "kind": "verified_oidc_claims",
-      "detail": "No V26.7-head OIDC claims asserted",
+      "detail": "V26.8 candidate is not an OIDC provenance proof producer; dedicated proof job skipped by its V26.1-only condition",
       "status": "NOT_APPLICABLE"
     },
     {
-      "kind": "local_primestore",
-      "detail": "Audit invocation and read-only checks executed within GitHub Actions; no user-local machine execution",
+      "kind": "local_primestore_integrity",
+      "detail": "PrimeStore writer and offline audit CLI adversarial tests executed in GitHub Actions; no direct user-local machine execution",
       "status": "PASS"
     }
   ],
-  "classification": "WORKFLOW_OBSERVATION_NOT_ATTESTATION",
-  "authority": "NONE"
+  "artifactScope": "The ZIP contains manifest.json and kratt-dist.tar.gz. Provider outer digest and independently computed outer digest match. Inner tar digest matches manifest.json. The manifest states WORKFLOW_OBSERVATION and authority NONE. This is not a cryptographic attestation.",
+  "openLimitations": [
+    "Node path-based unlink has no atomic compare-and-unlink primitive; writer lock removal still has a narrowed path substitution race.",
+    "Windows/macOS filesystem behavior was not executed in this Linux-only CI run.",
+    "V26.8 OIDC proof job remains out of scope and is skipped under the existing V26.1-only condition."
+  ]
 }
