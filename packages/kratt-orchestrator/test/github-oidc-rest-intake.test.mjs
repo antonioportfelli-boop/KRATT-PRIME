@@ -140,11 +140,15 @@ test("digest mismatch fails before any PrimeStore ledger append",async()=>{
  assert.equal(h.recordInput(),null);
 });
 
-test("does not accept caller-supplied parsed evidence or an arbitrary repository",async()=>{
+test("caller-supplied parsed evidence and repository overrides cannot alter pinned intake",async()=>{
  const h=harness();
- await assert.rejects(h.intake.recordFromRun({
-  runId:RUN_ID,runAttempt:"1",jobId:JOB_ID,evidence,
- }),/LOOKUP_ID_INVALID|INPUT_INVALID/);
+ const result=await h.intake.recordFromRun({
+  runId:RUN_ID,runAttempt:"1",jobId:JOB_ID,
+  evidence:{schema:"attacker-controlled"},repository:"evil/repo",
+ });
+ assert.equal(result.status,"RECORDED");
+ assert.deepEqual(h.recordInput().evidence,evidence);
+ assert.notEqual(h.recordInput().evidence,evidence);
  assert.equal(h.intake.repository,"antonioportfelli-boop/KRATT-PRIME");
  assert.equal(h.intake.externalWrites,false);
  assert.equal(h.intake.registryWrites,false);
