@@ -21,6 +21,14 @@ The provider adapters accept read methods only. They expose no push, merge, issu
 
 State is stored through the append-only \`PrimeStore\` journal. Duplicate observations are content-addressed and idempotent. Persisted observations are revalidated for schema and digest on restore; their historical timestamp is preserved rather than made artificially fresh.
 
+## GOLIATH PostgreSQL registry trust boundary
+
+The optional \`createGoliathFederationRegistryWriter({ pool })\` writes through parameterized calls to the GOLIATH SECURITY DEFINER registration functions. Its pool must be operator-injected and pass the TLS / PostgreSQL 17 / restricted \`goliath_trust_gateway\` session checks. The KRATT bridge does not create database users, passwords, memberships or policies.
+
+GitHub is intentionally \`PINNED_UNVERIFIED\` until a separate GitHub OIDC issuer/audience/claim adapter is accepted. Its detailed Actions run/job receipt remains in the local PrimeStore, while the GOLIATH SQL registry receives \`pipeline_status=NOT_OBSERVED\` with empty pipeline/job IDs for GitHub. A readable GitHub Actions run must not be promoted to authenticated provider evidence.
+
+GitLab pipeline/job metadata can be recorded with \`PROVIDER_VERIFIED\` only when the independent verifier returns an unrevoked GitLab identity assertion ID bound to that exact pipeline, job and candidate SHA. Without the optional writer, no remote PostgreSQL write is attempted.
+
 ## Local API
 
 - \`GET /api/jackbot/federation/v25.6\` returns the pinned identities, latest receipts, health summary and governance invariants.
