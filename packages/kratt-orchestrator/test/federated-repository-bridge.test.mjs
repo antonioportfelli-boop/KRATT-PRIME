@@ -6,6 +6,7 @@ import {
   createGitHubReadOnlyCandidateProvider,
   createGitLabReadOnlyCandidateProvider,
   createGoliathFederationRegistryWriter,
+  createGoliathFederationRegistryWriterFromEnvironment,
   DEFAULT_FEDERATED_PINS,
 } from "../src/federated-repository-bridge.mjs";
 
@@ -386,6 +387,26 @@ test("GOLIATH registry writer uses only parameterized registration functions and
   const pool = {
     async query(sql, params) {
       calls.push({ sql, params });
+      if (sql.includes("session_user::text AS session_user")) {
+        return { rows: [{
+          session_user: "kratt_federation_writer",
+          current_user: "kratt_federation_writer",
+          server_version_num: 170012,
+          tls_enabled: true,
+          can_login: true,
+          is_superuser: false,
+          can_createdb: false,
+          can_createrole: false,
+          can_inherit: true,
+          trust_gateway_member: true,
+          can_register_observation: true,
+          can_register_pair: true,
+          no_observation_table_read: true,
+          no_observation_table_insert: true,
+          no_pair_table_read: true,
+          no_pair_table_insert: true,
+        }] };
+      }
       const record = JSON.parse(params[0]);
       if (sql.includes("register_federated_repository_observation_v1")) {
         return { rows: [{ result: {
@@ -414,7 +435,9 @@ test("GOLIATH registry writer uses only parameterized registration functions and
     identityAssertionId: "oidc:should-not-be-used",
   });
   assert.equal(github.status, "ACCEPTED");
-  const githubRecord = JSON.parse(calls[0].params[0]);
+  const githubRecord = JSON.parse(calls.find(call =>
+    call.sql.includes("register_federated_repository_observation_v1")
+  ).params[0]);
   assert.equal(githubRecord.verification_status, "PINNED_UNVERIFIED");
   assert.equal(githubRecord.identity_assertion_id, "");
   assert.equal(githubRecord.pipeline_status, "NOT_OBSERVED");
@@ -429,7 +452,9 @@ test("GOLIATH registry writer uses only parameterized registration functions and
     identityAssertionId: null,
   });
   assert.equal(gitlab.status, "ACCEPTED");
-  const gitlabRecord = JSON.parse(calls[1].params[0]);
+  const gitlabRecord = JSON.parse(calls.filter(call =>
+    call.sql.includes("register_federated_repository_observation_v1")
+  )[1].params[0]);
   assert.equal(gitlabRecord.pipeline_job_id, "19301625134");
   assert.equal(gitlabRecord.pipeline_sha, gl.candidate.sha);
   assert.equal(gitlabRecord.verification_status, "PINNED_UNVERIFIED");
@@ -442,9 +467,10 @@ test("GOLIATH registry writer uses only parameterized registration functions and
     gitlabReceiptId: "d".repeat(64),
     verifier: "HOST_VERIFIER_V26",
   });
-  assert.equal(calls.length, 3);
-  assert.ok(calls.every(call => call.sql.includes("$1::jsonb")));
-  assert.ok(calls[2].sql.includes("register_federated_repository_pair_v1"));
+  const registrationCalls = calls.filter(call => call.sql.includes("$1::jsonb"));
+  assert.equal(registrationCalls.length, 3);
+  assert.ok(registrationCalls[2].sql.includes("register_federated_repository_pair_v1"));
+  assert.equal(calls.filter(call => call.sql.includes("session_user::text")).length, 1);
 });
 
 test("GOLIATH registry writer fails closed when provider pipeline job ID is absent", async () => {
@@ -502,4 +528,115 @@ test("bridge writes exact provider observations and a pair through an injected G
   assert.equal(observations.find(item => item.provider === "gitlab").identityAssertionId, "oidc:fixture-v26");
   assert.ok(pair.githubObservationId.startsWith("obs:github:"));
   assert.ok(pair.gitlabObservationId.startsWith("obs:gitlab:"));
+});
+
+
+test("GOLIATH PostgreSQL sink requires explicit TLS and verifies a least-privilege PG17 session", async () => {
+  let constructed = 0;
+  let closed = 0;
+  let poolOptions = null;
+  class MockPool {
+    constructor(options) {
+      constructed += 1;
+      poolOptions = options;
+    }
+    async query(sql) {
+      assert.ok(sql.includes("session_user::text"));
+      return { rows: [{
+        session_user: "kratt_federation_writer",
+        current_user: "kratt_federation_writer",
+        server_version_num: 170012,
+        tls_enabled: true,
+        can_login: true,
+        is_superuser: false,
+        can_createdb: false,
+        can_createrole: false,
+        can_inherit: true,
+        trust_gateway_member: true,
+        can_register_observation: true,
+        can_register_pair: true,
+        no_observation_table_read: true,
+        no_observation_table_insert: true,
+        no_pair_table_read: true,
+        no_pair_table_insert: true,
+      }] };
+    }
+    async end() { closed += 1; }
+  }
+
+  const disabled = await createGoliathFederationRegistryWriterFromEnvironment({
+    env: {},
+    Pool: MockPool,
+  });
+  assert.equal(disabled, null);
+  assert.equal(constructed, 0);
+
+  const missingTls = await assert.rejects(() =>
+    createGoliathFederationRegistryWriterFromEnvironment({
+      env: {
+        KRATT_ENABLE_GOLIATH_EVIDENCE_SINK: "true",
+        GOLIATH_DATABASE_URL: "postgresql://writer:secret@db.example.invalid/goliath",
+      },
+      Pool: MockPool,
+    }),
+  );
+  assert.equal(missingTls, undefined);
+  assert.equal(constructed, 0);
+
+  const writer = await createGoliathFederationRegistryWriterFromEnvironment({
+    env: {
+      KRATT_ENABLE_GOLIATH_EVIDENCE_SINK: "true",
+      GOLIATH_DATABASE_URL: "postgresql://writer:secret@db.example.invalid/goliath",
+      GOLIATH_DATABASE_TLS: "require",
+    },
+    Pool: MockPool,
+  });
+  assert.equal(writer.connection.verified, true);
+  assert.equal(writer.connection.postgresMajor, 17);
+  assert.equal(writer.connection.tlsEnabled, true);
+  assert.equal(writer.connection.directTableAccess, false);
+  assert.equal(poolOptions.ssl.rejectUnauthorized, true);
+  assert.equal(poolOptions.max, 2);
+  assert.equal(typeof writer.recordObservation, "function");
+  await writer.close();
+  assert.equal(closed, 1);
+});
+
+test("GOLIATH PostgreSQL sink rejects a broad database login and closes its pool", async () => {
+  let closed = 0;
+  class UnsafePool {
+    constructor() {}
+    async query() {
+      return { rows: [{
+        session_user: "postgres",
+        current_user: "postgres",
+        server_version_num: 170012,
+        tls_enabled: true,
+        can_login: true,
+        is_superuser: true,
+        can_createdb: true,
+        can_createrole: true,
+        can_inherit: true,
+        trust_gateway_member: false,
+        can_register_observation: true,
+        can_register_pair: true,
+        no_observation_table_read: false,
+        no_observation_table_insert: false,
+        no_pair_table_read: false,
+        no_pair_table_insert: false,
+      }] };
+    }
+    async end() { closed += 1; }
+  }
+  await assert.rejects(() =>
+    createGoliathFederationRegistryWriterFromEnvironment({
+      env: {
+        KRATT_ENABLE_GOLIATH_EVIDENCE_SINK: "true",
+        GOLIATH_DATABASE_URL: "postgresql://postgres:secret@db.example.invalid/goliath",
+        GOLIATH_DATABASE_TLS: "require",
+      },
+      Pool: UnsafePool,
+    }),
+  /GOLIATH_FEDERATION_DB_BOOTSTRAP_FAILED/);
+  assert.equal(closed, 1);
 });
