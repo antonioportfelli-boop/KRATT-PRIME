@@ -133,6 +133,27 @@ test("operator command reads pinned GitHub run and persists safe receipt outside
  });
 });
 
+test("repeat operator intake at a later time returns the first durable receipt without replay equivocation",async()=>{
+ await withFixture({},async f=>{
+  let clock=Date.parse("2026-12-25T06:00:00.000Z");
+  const first=await runGitHubOidcIngestion({
+   env:f.env,repositoryRoot:f.repositoryRoot,fetchImpl:f.fetchImpl,now:()=>clock,
+  });
+  const secondEnv={...f.env,GITHUB_TOKEN:TOKEN};
+  clock+=90_000;
+  const second=await runGitHubOidcIngestion({
+   env:secondEnv,repositoryRoot:f.repositoryRoot,fetchImpl:f.fetchImpl,now:()=>clock,
+  });
+  assert.equal(first.status,"RECORDED");
+  assert.equal(second.status,"DUPLICATE");
+  assert.equal(second.duplicate,true);
+  assert.equal(second.receiptId,first.receiptId);
+  assert.equal(second.bindingDigest,first.bindingDigest);
+  assert.equal(second.ledgerReceipts,1);
+  assert.equal(secondEnv.GITHUB_TOKEN,undefined);
+ });
+});
+
 test("rejects missing credentials and removes any supplied credential from env",async()=>{
  await withFixture({},async f=>{
   delete f.env.GITHUB_TOKEN;
