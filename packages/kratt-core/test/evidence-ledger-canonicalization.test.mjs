@@ -27,7 +27,7 @@ test("credential-like values remain rejected outside the dedicated Ed25519 signa
     metadata: { comment: signature },
   }), /SENSITIVE_VALUE/);
   assert.throws(() => canonicalEvidenceJson({
-    metadata: { statement: { signature: "sk-this-is-not-an-ed25519-signature" } },
+    metadata: { statement: { signature: "sk-" + "A".repeat(12) } },
   }), /SENSITIVE_VALUE/);
 });
 
