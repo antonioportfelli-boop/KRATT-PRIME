@@ -280,3 +280,39 @@ test("writer removes only its valid owner-token lock after a pre-append size den
   await assert.rejects(lstat(f.path + ".writer-lock"), { code: "ENOENT" });
   await assert.rejects(lstat(f.path), { code: "ENOENT" });
 });
+
+
+test("single writer serializes concurrent appends in call order and preserves every hash link", async t => {
+  const f = await fixture(t);
+  const store = new PrimeStore({ path: f.path });
+  const results = await Promise.all(Array.from({ length: 12 }, (_, index) =>
+    store.put({
+      idempotencyKey: "serial-" + index,
+      key: "test.record",
+      value: { index },
+    })
+  ));
+  assert.equal(results.every(result => result.ok && !result.duplicate), true);
+  assert.deepEqual(results.map(result => result.sequence), Array.from({ length: 12 }, (_, index) => index + 1));
+  const verifier = new PrimeStore({ path: f.path });
+  const entries = await verifier.readAll();
+  assert.equal(entries.length, 12);
+  assert.deepEqual(entries.map(entry => entry.id), Array.from({ length: 12 }, (_, index) => "serial-" + index));
+  assert.equal((await verifier.verify()).count, 12);
+  await assert.rejects(lstat(f.path + ".writer-lock"), { code: "ENOENT" });
+});
+
+test("same-instance concurrent duplicate idempotency requests append only one record", async t => {
+  const f = await fixture(t);
+  const store = new PrimeStore({ path: f.path });
+  const outcomes = await Promise.all(Array.from({ length: 10 }, () =>
+    store.put({
+      idempotencyKey: "one-idempotency-key",
+      key: "test.record",
+      value: { stable: true },
+    })
+  ));
+  assert.equal(outcomes.filter(result => !result.duplicate).length, 1);
+  assert.equal(outcomes.filter(result => result.duplicate).length, 9);
+  assert.equal((await new PrimeStore({ path: f.path }).verify()).count, 1);
+});
