@@ -1,4 +1,4 @@
-import { lstat, mkdir, realpath } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PrimeStore } from "../../kratt-core/src/prime-store.mjs";
@@ -27,16 +27,23 @@ async function resolveSafeStorePath(pathValue, repositoryRoot) {
   }
   const target = resolve(pathValue);
   const root = await realpath(repositoryRoot);
-  await mkdir(dirname(target), { recursive: true, mode: 0o700 });
-  const realDirectory = await realpath(dirname(target));
-  if (inside(root, realDirectory)) fail("STORE_PATH_MUST_BE_OUTSIDE_REPOSITORY");
+  if (inside(root, target)) fail("STORE_PATH_MUST_BE_OUTSIDE_REPOSITORY");
+  let realDirectory;
   try {
-    const fileInfo = await lstat(target);
+    realDirectory = await realpath(dirname(target));
+  } catch (error) {
+    if (error?.code === "ENOENT") fail("STORE_PARENT_DIRECTORY_REQUIRED");
+    throw error;
+  }
+  if (inside(root, realDirectory)) fail("STORE_PATH_MUST_BE_OUTSIDE_REPOSITORY");
+  const resolvedTarget = join(realDirectory, target.split(/[\\/]/).at(-1));
+  try {
+    const fileInfo = await lstat(resolvedTarget);
     if (fileInfo.isSymbolicLink() || !fileInfo.isFile()) fail("STORE_FILE_TYPE_REJECTED");
   } catch (error) {
     if (error?.code !== "ENOENT") throw error;
   }
-  return join(realDirectory, target.split(/[\\/]/).at(-1));
+  return resolvedTarget;
 }
 
 /**
