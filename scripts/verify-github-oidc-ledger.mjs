@@ -25,6 +25,8 @@ try{
   status:"DENY",
   code:safeCode(error),
   networkAccess:false,
+  externalWrites:false,
+  registryWrites:false,
   journalWrites:false,
   runtimeAuthority:"NONE",
   productionAdmission:"DENY",

@@ -103,6 +103,7 @@ test("offline audit uses no fetch, ignores inherited tokens and preserves bytes"
     assert.equal(first.networkAccess, false);
     assert.equal(first.journalWrites, false);
     assert.equal(first.externalWrites, false);
+    assert.equal(first.registryWrites, false);
     assert.equal(first.runtimeAuthority, "NONE");
     assert.equal(first.productionAdmission, "DENY");
     assert.deepEqual(await readFile(f.path), before);

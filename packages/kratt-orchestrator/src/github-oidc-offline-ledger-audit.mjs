@@ -76,6 +76,7 @@ export async function runGitHubOidcOfflineLedgerAudit({
       }) : null,
       networkAccess: false,
       externalWrites: false,
+      registryWrites: false,
       journalWrites: false,
       runtimeAuthority: "NONE",
       productionAdmission: "DENY",
