@@ -327,8 +327,10 @@ export async function requestGitHubActionsOidcToken({
   } catch {
     throw new Error("GITHUB_OIDC_REQUEST_URL_INVALID");
   }
-  if (url.protocol !== "https:" || url.hostname !== "pipelines.actions.githubusercontent.com" ||
-      url.username || url.password) {
+  const approvedActionsHost = url.hostname === "actions.githubusercontent.com" ||
+    url.hostname.endsWith(".actions.githubusercontent.com");
+  if (url.protocol !== "https:" || !approvedActionsHost ||
+      url.port !== "" || url.username || url.password) {
     throw new Error("GITHUB_OIDC_REQUEST_URL_INVALID");
   }
   url.searchParams.set("audience", audience);
