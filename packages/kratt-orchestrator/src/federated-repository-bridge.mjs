@@ -582,26 +582,53 @@ export function createInMemoryFederationEvidenceStore() {
   });
 }
 
-function normalizeGitHubPipeline(run, candidateSha) {
-  if (!run) return { id: null, sha: null, status: "NOT_OBSERVED", failureReason: null };
+function normalizeGitHubPipeline(run, candidateSha, jobs = []) {
+  const notObserved = { id: null, jobId: null, sha: null, status: "NOT_OBSERVED", failureReason: null };
+  if (!run || !Array.isArray(jobs)) return notObserved;
   const id = String(run.id ?? "");
-  if (!NUMERIC_ID.test(id)) return { id: null, sha: null, status: "NOT_OBSERVED", failureReason: null };
-  const result = run.status === "completed" ? run.conclusion : run.status;
-  const status = result === "success" ? "SUCCESS"
-    : result === "failure" ? "FAILED"
-      : result === "cancelled" ? "CANCELED"
-        : result === "skipped" ? "SKIPPED"
-          : result === "in_progress" ? "RUNNING"
-            : result === "queued" || result === "requested" ? "PENDING" : "CREATED";
-  return { id, sha: run.head_sha ?? candidateSha, status, failureReason: null };
+  const requiredJobs = jobs.filter(job => job && job.allow_failure !== true);
+  const candidates = requiredJobs.filter(job =>
+    NUMERIC_ID.test(String(job.id ?? "")) &&
+    typeof job.name === "string" && job.name.length > 0
+  );
+  if (!NUMERIC_ID.test(id) || !candidates.length ||
+      (run.head_sha ?? candidateSha) !== candidateSha) return notObserved;
+
+  const statusOf = job => {
+    const value = job.status === "completed" ? job.conclusion : job.status;
+    return value === "success" ? "SUCCESS"
+      : value === "failure" ? "FAILED"
+        : value === "cancelled" ? "CANCELED"
+          : value === "skipped" ? "SKIPPED"
+            : value === "in_progress" ? "RUNNING"
+              : value === "queued" || value === "requested" ? "PENDING" : "CREATED";
+  };
+  const ordered = [...candidates].sort((a, b) => {
+    const rank = value => value === "FAILED" ? 0
+      : value === "CANCELED" ? 1
+        : value === "PENDING" ? 2
+          : value === "RUNNING" ? 3
+            : value === "SKIPPED" ? 4 : 5;
+    return rank(statusOf(a)) - rank(statusOf(b)) || String(a.id).localeCompare(String(b.id));
+  });
+  const selected = ordered[0];
+  return {
+    id,
+    jobId: String(selected.id),
+    sha: run.head_sha ?? candidateSha,
+    status: statusOf(selected),
+    failureReason: null,
+  };
 }
 
 /** Wraps host-owned GitHub READ methods. No token or mutation method is accepted. */
 export function createGitHubReadOnlyCandidateProvider({
   readRepository, readBranch, readPullRequest, readWorkflowRuns = null,
+  readWorkflowRunJobs = null,
 } = {}) {
   if ([readRepository, readBranch, readPullRequest].some(fn => typeof fn !== "function") ||
-      (readWorkflowRuns !== null && typeof readWorkflowRuns !== "function")) {
+      (readWorkflowRuns !== null && typeof readWorkflowRuns !== "function") ||
+      (readWorkflowRunJobs !== null && typeof readWorkflowRunJobs !== "function")) {
     throw new TypeError("GITHUB_READ_ONLY_PROVIDER_CONTRACT_INVALID");
   }
   return Object.freeze({
@@ -621,6 +648,12 @@ export function createGitHubReadOnlyCandidateProvider({
       }
       const exactRuns = runs.filter(run => run?.head_sha === pin.candidate.sha);
       exactRuns.sort((a, b) => Date.parse(b.updated_at ?? 0) - Date.parse(a.updated_at ?? 0));
+      const selectedRun = exactRuns[0] ?? null;
+      let workflowJobs = [];
+      if (selectedRun && readWorkflowRunJobs) {
+        const response = await readWorkflowRunJobs(selectedRun.id);
+        workflowJobs = Array.isArray(response) ? response : response?.jobs ?? [];
+      }
       const pullBaseSha = pullRequest?.base?.sha ?? baseBranch?.commit?.sha ?? "";
       return {
         schemaVersion: SCHEMA,
@@ -640,27 +673,41 @@ export function createGitHubReadOnlyCandidateProvider({
           baseBranch: pullRequest?.base?.ref ?? "",
           baseSha: pullBaseSha,
         },
-        pipeline: normalizeGitHubPipeline(exactRuns[0] ?? null, pin.candidate.sha),
+        pipeline: normalizeGitHubPipeline(selectedRun, pin.candidate.sha, workflowJobs),
         observedAt: new Date().toISOString(),
       };
     },
   });
 }
 
-function normalizeGitLabPipeline(pipeline, candidateSha, failedJobs = []) {
-  if (!pipeline) return { id: null, sha: null, status: "NOT_OBSERVED", failureReason: null };
+function normalizeGitLabPipeline(pipeline, candidateSha, jobs = []) {
+  const notObserved = { id: null, jobId: null, sha: null, status: "NOT_OBSERVED", failureReason: null };
+  if (!pipeline || !Array.isArray(jobs)) return notObserved;
   const id = String(pipeline.id ?? "");
-  if (!NUMERIC_ID.test(id)) return { id: null, sha: null, status: "NOT_OBSERVED", failureReason: null };
-  const statusMap = {
-    success: "SUCCESS", failed: "FAILED", canceled: "CANCELED", skipped: "SKIPPED",
-    running: "RUNNING", pending: "PENDING", created: "CREATED", preparing: "PENDING",
-    scheduled: "PENDING", waiting_for_resource: "PENDING", manual: "PENDING",
-  };
-  const quotaJob = failedJobs.find(job =>
-    job?.failure_reason === "ci_quota_exceeded" || job?.failureReason === "ci_quota_exceeded"
+  const usableJobs = jobs.filter(job =>
+    job && job.allow_failure !== true && NUMERIC_ID.test(String(job.id ?? ""))
   );
+  if (!NUMERIC_ID.test(id) || !usableJobs.length ||
+      (pipeline.sha ?? candidateSha) !== candidateSha) return notObserved;
+
+  const quotaJob = usableJobs.find(job =>
+    job.failure_reason === "ci_quota_exceeded" || job.failureReason === "ci_quota_exceeded"
+  );
+  const failedJob = usableJobs.find(job => job.status === "failed" ||
+    job.conclusion === "failure" || job.failure_reason || job.failureReason);
+  const selected = quotaJob ?? failedJob ?? usableJobs.find(job =>
+    ["running", "pending", "created"].includes(job.status)
+  ) ?? usableJobs[0];
+  const statusMap = {
+    success: "SUCCESS", failed: "FAILED", failure: "FAILED",
+    canceled: "CANCELED", cancelled: "CANCELED", skipped: "SKIPPED",
+    running: "RUNNING", in_progress: "RUNNING", pending: "PENDING",
+    created: "CREATED", preparing: "PENDING", scheduled: "PENDING",
+    waiting_for_resource: "PENDING", manual: "PENDING",
+  };
   return {
     id,
+    jobId: String(selected.id),
     sha: pipeline.sha ?? candidateSha,
     status: statusMap[pipeline.status] ?? "BLOCKED",
     failureReason: pipeline.failure_reason ?? pipeline.failureReason ??
