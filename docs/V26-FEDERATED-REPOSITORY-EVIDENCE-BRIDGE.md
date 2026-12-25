@@ -9,7 +9,7 @@ This phase connects the KRATT PRIME GitHub candidate and GOLIATH OS GitLab candi
 | Provider | Repository ID | Repository | Protected main baseline | Candidate |
 |---|---:|---|---|---|
 | GitHub | \`1440426380\` | \`antonioportfelli-boop/KRATT-PRIME\` | \`8c4eb1e12a714dfaddcd78401116675842c8f9a9\` | PR #201, \`238dc1cbe004379101243e579932d6b5728037c7\` |
-| GitLab | \`86121543\` | \`goliath-os1/goliath-os\` | \`5a31451ce0a2257164cea234b17731a0e8c2ec84\` | MR !36, \`0c5a193c30d90aa02d336380f90f89e0e835c697\` |
+| GitLab | \`86121543\` | \`goliath-os1/goliath-os\` | \`5a31451ce0a2257164cea234b17731a0e8c2ec84\` | MR !36, \`bc3951e11a62effe1d17d09c76de50a996a2a252\` |
 
 GitLab MR !36 is stacked on the V25.5 trust-gateway candidate branch. The current head pipeline is blocked before runner execution with \`ci_quota_exceeded\`; the bridge preserves that state as \`CI_BLOCKED\`, never as a successful test.
 
