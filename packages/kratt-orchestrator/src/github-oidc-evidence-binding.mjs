@@ -8,6 +8,7 @@ export const GITHUB_OIDC_EVIDENCE_BINDING_POLICY = Object.freeze({
   issuer: "https://token.actions.githubusercontent.com",
   audience: "3xtrinity://kratt-prime/federation/v26.1",
   candidateBranch: "work/v26.1/github-oidc-provenance-20261225",
+  candidateHeadSha: "3c20adb5c175ef61b581baf0c7b7085d65e9a080",
   baseBranch: "work/v26/federated-repository-evidence-20261225",
   baseSha: "da95c9da369904249adbb770130fca5e4b9ce0ee",
 });
@@ -38,7 +39,7 @@ export function verifyGitHubOidcArtifactBinding({
     !NUMERIC.test(String(e.checkRunId))||!SHA256.test(e.tokenSha256??"")||
     !/^github-oidc:[a-f0-9]{64}$/.test(e.identityAssertionId??"")||
     !isRecord(pr)||!Number.isSafeInteger(pr.number)||pr.number<1||
-    pr.headBranch!==policy.candidateBranch||!SHA40.test(pr.headSha??"")||
+    pr.headBranch!==policy.candidateBranch||pr.headSha!==policy.candidateHeadSha||!SHA40.test(pr.headSha??"")||
     pr.baseBranch!==policy.baseBranch||pr.baseSha!==policy.baseSha||
     e.mergeRef!=="refs/pull/"+pr.number+"/merge"||!SHA40.test(e.mergeSha??"")) deny("EVIDENCE_SHAPE_OR_PIN_MISMATCH");
  if(!Number.isFinite(current)||!Number.isFinite(verifiedAt)||!Number.isFinite(issuedAt)||
