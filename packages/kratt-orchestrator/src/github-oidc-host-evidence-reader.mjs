@@ -156,7 +156,7 @@ export function extractGitHubOidcEvidenceJson(archiveInput, limits = DEFAULT_LIM
   if (localFlags !== flags || localMethod !== method ||
       localNameLength !== nameLength || localNameStart + localNameLength > archive.length ||
       safeUtf8(archive.subarray(localNameStart, localNameStart + localNameLength)) !== centralName ||
-      localExtraLength > 4096 || dataOffset > centralOffset || dataEnd > centralOffset ||
+      localExtraLength !== 0 || dataOffset > centralOffset || dataEnd > centralOffset ||
       (!(flags & 0x0008) &&
         (localCrc !== expectedCrc || localCompressedSize !== compressedSize ||
          localUncompressedSize !== uncompressedSize))) fail("ZIP_LOCAL_HEADER_MISMATCH");
