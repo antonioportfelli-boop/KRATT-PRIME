@@ -32,6 +32,8 @@ export function verifyGitHubOidcArtifactBinding({
     e.verification!=="PROVIDER_VERIFIED"||e.runtimeAuthority!=="NONE"||e.productionAdmission!=="DENY"||
     e.issuer!==policy.issuer||e.audience!==policy.audience||e.repository!==policy.repository||
     e.repositoryId!==policy.repositoryId||e.repositoryOwnerId!==policy.ownerId||
+    e.audiencePolicy!==policy.audience||e.evidenceScope!=="GITHUB_ACTIONS_OIDC_PROOF_ONLY"||
+    e.remoteRegistryWrite!==false||e.secretMaterialPersisted!==false||e.exactRepositoryPin!==policy.repositoryId||
     e.workflow!==policy.workflowName||typeof e.workflowRef!=="string"||
     !e.workflowRef.startsWith(policy.repository+"/"+policy.workflowPath+"@")||
     e.eventName!=="pull_request"||e.runnerEnvironment!=="github-hosted"||
@@ -47,17 +49,17 @@ export function verifyGitHubOidcArtifactBinding({
     verifiedAt>current+60000||current-verifiedAt>maxEvidenceAgeMs) deny("EVIDENCE_TIME_INVALID");
  if(String(run.id)!==e.runId||String(run.run_attempt)!==e.runAttempt||
     run.status!=="completed"||run.conclusion!=="success"||run.event!=="pull_request"||
-    run.head_branch!==pr.headBranch||run.head_sha!==e.mergeSha||
+    run.head_branch!==pr.headBranch||run.head_sha!==pr.headSha||
     run.path!==policy.workflowPath||run.name!==policy.workflowName||
     String(hostRepo?.id)!==policy.repositoryId||hostRepo?.full_name!==policy.repository||
     String(run.head_repository?.id)!==policy.repositoryId||
     run.head_repository?.full_name!==policy.repository||
     String(artifactRun?.id)!==e.runId||String(artifactRun?.repository_id)!==policy.repositoryId||
     String(artifactRun?.head_repository_id)!==policy.repositoryId||
-    artifactRun?.head_branch!==pr.headBranch||artifactRun?.head_sha!==e.mergeSha) deny("RUN_OR_ARTIFACT_ORIGIN_MISMATCH");
+    artifactRun?.head_branch!==pr.headBranch||artifactRun?.head_sha!==pr.headSha) deny("RUN_OR_ARTIFACT_ORIGIN_MISMATCH");
  if(String(job.run_id)!==e.runId||String(job.id)!==e.checkRunId||
     job.name!==policy.jobName||job.status!=="completed"||job.conclusion!=="success"||
-    (job.head_sha&&job.head_sha!==e.mergeSha)) deny("OIDC_JOB_MISMATCH");
+    (job.head_sha&&job.head_sha!==pr.headSha)) deny("OIDC_JOB_MISMATCH");
  if(artifact.expired!==false||artifact.name!=="github-oidc-provenance-"+e.runId||
     String(artifact.workflow_run?.id)!==e.runId||
     typeof artifact.digest!=="string"||!/^sha256:[a-f0-9]{64}$/.test(artifact.digest)) deny("ARTIFACT_METADATA_INVALID");
