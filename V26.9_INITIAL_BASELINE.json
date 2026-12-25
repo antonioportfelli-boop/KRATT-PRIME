@@ -1,0 +1,148 @@
+{
+  "schema": "3xtrinity.omega.v26.9.initial-baseline/v1",
+  "directiveId": "3X-OMEGA-V26.9-PRIMESTORE-NATIVE-DURABILITY",
+  "capturedAt": "2026-12-25T15:26:00+02:00",
+  "repository": {
+    "id": 1440426380,
+    "fullName": "antonioportfelli-boop/KRATT-PRIME",
+    "visibility": "public",
+    "defaultBranch": "main",
+    "defaultBranchSha": "e8ecbf3ebc3d704b7d3b2f0a508c9962b2b6bc1e",
+    "workingBranch": "work/v26.9/primestore-native-durability-20261225",
+    "workingBranchBaseSha": "4aebd01acbeada9ad9eddff02768ceb4b8d72b83",
+    "workingBranchCreatedFrom": "work/v26.8/primestore-integrity-fabric-20261225",
+    "workingBranchInitialHead": "4aebd01acbeada9ad9eddff02768ceb4b8d72b83",
+    "workingTree": "not locally mounted; source inspected through GitHub read API"
+  },
+  "sourceIdentity": {
+    "v26_8": {
+      "branch": "work/v26.8/primestore-integrity-fabric-20261225",
+      "verifiedHeadSha": "4aebd01acbeada9ad9eddff02768ceb4b8d72b83",
+      "implementationCommitSha": "09977b514a965fc70ca3302f85f18abf2ca70b08",
+      "pr": {
+        "number": 210,
+        "title": "V26.8 — PrimeStore Integrity Fabric: descriptor-bound journal writer",
+        "url": "https://github.com/antonioportfelli-boop/KRATT-PRIME/pull/210",
+        "state": "open",
+        "draft": true,
+        "merged": false,
+        "baseBranch": "work/v26.7/github-oidc-offline-ledger-audit-20261225",
+        "baseSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+        "headSha": "4aebd01acbeada9ad9eddff02768ceb4b8d72b83",
+        "headRepoId": 1440426380
+      },
+      "precedingCandidate": {
+        "pr": 209,
+        "branch": "work/v26.7/github-oidc-offline-ledger-audit-20261225",
+        "headSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+        "state": "open draft unmerged (reported in V26.8 baseline)"
+      }
+    },
+    "defaultBranchObservation": {
+      "branch": "main",
+      "sha": "e8ecbf3ebc3d704b7d3b2f0a508c9962b2b6bc1e",
+      "observedFrom": "GET /repos/antonioportfelli-boop/KRATT-PRIME/branches/main",
+      "mainMutationByThisPhase": false
+    }
+  },
+  "v26_8ExactHeadWorkflowEvidence": {
+    "headSha": "4aebd01acbeada9ad9eddff02768ceb4b8d72b83",
+    "pullRequestEvent": [
+      { "runId": 51778209935, "workflow": "CI", "runNumber": 1640, "conclusion": "success" },
+      { "runId": 51778209891, "workflow": "KRATT PRIME CI", "runNumber": 1083, "conclusion": "success" },
+      { "runId": 51778209880, "workflow": "Sovereign governed execution sandbox", "runNumber": 236, "conclusion": "success" },
+      { "runId": 51778209901, "workflow": "Governed inference durability", "runNumber": 285, "conclusion": "success" }
+    ],
+    "pushEvent": [
+      { "runId": 51778204326, "workflow": "CI", "runNumber": 1639, "conclusion": "success" },
+      { "runId": 51778204292, "workflow": "KRATT PRIME CI", "runNumber": 1082, "conclusion": "success" }
+    ],
+    "runtimeReportedByV26_8": "Node.js v22.24.0",
+    "evidenceClassification": "PREDECESSOR_OBSERVATION_NOT_V26_9_EXECUTION_EVIDENCE"
+  },
+  "v26_8ReportedTestBaseline": {
+    "genericCi": {
+      "total": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36,
+      "skipReason": "PostgreSQL-dependent tests unavailable in generic CI"
+    },
+    "durabilityRun": {
+      "total": 1526,
+      "passed": 1526,
+      "failed": 0,
+      "skipped": 0
+    },
+    "tw4": { "passed": 19, "total": 19 },
+    "dedicatedPostgresqlIntegration": { "passed": 57, "total": 57 },
+    "npmAuditReportedVulnerabilities": 0,
+    "limitations": [
+      "Short-write and fsync failure injection were not run.",
+      "Power-loss filesystem testing was not run.",
+      "Windows and macOS filesystem semantics were not run.",
+      "PowerShell 5.1 and PowerShell 7+ were not actually executed.",
+      "Node path-based unlink is not atomic inode-conditional deletion.",
+      "Parent path components are checked but not kernel-pinned through openat/openat2."
+    ],
+    "evidenceSource": "V26.8_EXECUTION_REPORT.md and V26.8_PRIMESTORE_INTEGRITY_REPORT.md at V26.8 head"
+  },
+  "existingWorkflowFiles": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/frame9-lock-diagnostic.yml",
+    ".github/workflows/goliath-kernel.yml",
+    ".github/workflows/goliath-wp05-pg17-mirror.yml",
+    ".github/workflows/governed-inference.yml",
+    ".github/workflows/kratt-core-tests.yml",
+    ".github/workflows/kratt-hardening.yml",
+    ".github/workflows/kratt-performance.yml",
+    ".github/workflows/kratt-prime-5x-runtime-v3.yml",
+    ".github/workflows/linux-operations-tests.yml",
+    ".github/workflows/nexus-source-genome-receipt-postgres.yml",
+    ".github/workflows/npm-audit-preview.yml",
+    ".github/workflows/omega-postgres-17-integration.yml",
+    ".github/workflows/sovereign-geb.yml",
+    ".github/workflows/sovereign-lrc.yml",
+    ".github/workflows/sovereign-uip.yml",
+    ".github/workflows/w03-frame9-manifest.yml",
+    ".github/workflows/wave8-p0-dependency-promotion.yml"
+  ],
+  "runtime": {
+    "requiredNodeRange": ">=22 <23",
+    "packageManager": "npm",
+    "moduleFormat": "ESM",
+    "projectTestCommand": "node --test packages/kratt-core/test/*.test.mjs packages/kratt-orchestrator/test/*.test.mjs"
+  },
+  "observedPrimeStoreImplementation": {
+    "source": "packages/kratt-core/src/prime-store.mjs",
+    "journalFormat": "PrimeStore v1 six-field hash-chained NDJSON envelope",
+    "locking": "O_CREAT | O_EXCL path lock with per-acquisition UUID ownerToken and unlink cleanup",
+    "journalWrite": "O_APPEND descriptor, pre-append snapshot comparison, fsync, exact descriptor read-back",
+    "pathChecks": "lstat parent traversal, O_NOFOLLOW/O_NONBLOCK where supported, device/inode checks",
+    "gapsConfirmedByV26_8": [
+      "O_EXCL lock sentinel is not an OS advisory lock and does not auto-release on process crash.",
+      "Lock cleanup retains a compare-to-unlink pathname race.",
+      "Parent directories are not atomically anchored to open directory handles.",
+      "Write short-write and fsync fault-injection adapters are not present in the inspected writer path."
+    ]
+  },
+  "governance": {
+    "executionMode": "GITHUB_FIRST_ISOLATED_ENGINEERING_EVIDENCE_DRIVEN",
+    "gitlab": "PAUSED",
+    "runtimeAuthority": "NONE",
+    "productionAdmission": "DENY",
+    "deployment": "PROHIBITED",
+    "merge": "PROHIBITED_WITHOUT_HUMAN_APPROVAL",
+    "release": "PROHIBITED",
+    "humanApproval": "PENDING",
+    "mainMustRemainUnchanged": true,
+    "pr210MustRemainUnmodified": true,
+    "noSecretsOrRolesOrPermissionsChanges": true
+  },
+  "baselineStatus": "FROZEN_ON_V26_9_BRANCH",
+  "notes": [
+    "All V26.8 figures are predecessor-reported evidence and are not credited as V26.9 test results.",
+    "V26.9 must rerun required checks against its own exact final HEAD.",
+    "No statement of production safety or cross-platform native-lock support is made by this baseline."
+  ]
+}
