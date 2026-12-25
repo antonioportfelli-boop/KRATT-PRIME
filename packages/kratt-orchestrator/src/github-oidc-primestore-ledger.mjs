@@ -107,6 +107,15 @@ function validateReceipt(entry) {
     recordedAt: value.recordedAt,
   });
 }
+function bindingIdentityDigest(binding) {
+  // boundAt is a local verification observation timestamp, not provider
+  // identity. Excluding only this field makes a repeated read of the same
+  // signed evidence/run/job/artifact idempotent across separate invocations.
+  const stable = Object.fromEntries(Object.entries(binding).filter(([key]) =>
+    key !== "boundAt" && key !== "bindingDigest"
+  ));
+  return hash(JSON.stringify(stable));
+}
 function replayKey(binding) {
   return binding.runId + ":" + binding.runAttempt + ":" + binding.jobId;
 }
@@ -117,16 +126,17 @@ function buildIndexes(receipts) {
   const receiptIds = new Set();
   for (const receipt of receipts) {
     const b = receipt.binding;
+    const identityDigest = bindingIdentityDigest(b);
     const existingAssertion = assertions.get(b.identityAssertionId);
-    if (existingAssertion && existingAssertion !== receipt.bindingDigest) fail("ASSERTION_EQUIVOCATION");
-    assertions.set(b.identityAssertionId, receipt.bindingDigest);
+    if (existingAssertion && existingAssertion !== identityDigest) fail("ASSERTION_EQUIVOCATION");
+    assertions.set(b.identityAssertionId, identityDigest);
     const runKey = replayKey(b);
     const existingRun = runs.get(runKey);
-    if (existingRun && existingRun !== receipt.bindingDigest) fail("RUN_REPLAY_EQUIVOCATION");
-    runs.set(runKey, receipt.bindingDigest);
+    if (existingRun && existingRun !== identityDigest) fail("RUN_REPLAY_EQUIVOCATION");
+    runs.set(runKey, identityDigest);
     const existingArtifact = artifacts.get(b.artifactId);
-    if (existingArtifact && existingArtifact !== receipt.bindingDigest) fail("ARTIFACT_EQUIVOCATION");
-    artifacts.set(b.artifactId, receipt.bindingDigest);
+    if (existingArtifact && existingArtifact !== identityDigest) fail("ARTIFACT_EQUIVOCATION");
+    artifacts.set(b.artifactId, identityDigest);
     if (receiptIds.has(receipt.receiptId)) fail("DUPLICATE_RECEIPT_ID");
     receiptIds.add(receipt.receiptId);
   }
@@ -230,16 +240,17 @@ export function createGitHubOidcPrimeStoreLedger({
         maxEvidenceAgeMs,
       });
       const normalized = validateBinding(binding);
+      const identityDigest = bindingIdentityDigest(normalized);
       const existingAssertion = indexes.assertions.get(normalized.identityAssertionId);
-      if (existingAssertion && existingAssertion !== normalized.bindingDigest) {
+      if (existingAssertion && existingAssertion !== identityDigest) {
         fail("ASSERTION_EQUIVOCATION");
       }
       const runKey = replayKey(normalized);
       const existingRun = indexes.runs.get(runKey);
-      if (existingRun && existingRun !== normalized.bindingDigest) fail("RUN_REPLAY_EQUIVOCATION");
+      if (existingRun && existingRun !== identityDigest) fail("RUN_REPLAY_EQUIVOCATION");
       const existingArtifact = indexes.artifacts.get(normalized.artifactId);
-      if (existingArtifact && existingArtifact !== normalized.bindingDigest) fail("ARTIFACT_EQUIVOCATION");
-      const prior = receipts.find(item => item.bindingDigest === normalized.bindingDigest);
+      if (existingArtifact && existingArtifact !== identityDigest) fail("ARTIFACT_EQUIVOCATION");
+      const prior = receipts.find(item => bindingIdentityDigest(item.binding) === identityDigest);
       if (prior) return Object.freeze({
         status: "DUPLICATE",
         duplicate: true,
