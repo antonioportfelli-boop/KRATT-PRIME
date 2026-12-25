@@ -1,0 +1,171 @@
+name: FRAME.9 signed observation PostgreSQL 17.12 integration
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/kratt-orchestrator/src/nexus/frame9-host-observation-v1.mjs"
+      - "packages/kratt-orchestrator/src/nexus/source-genome-frame-observation-v20.mjs"
+      - "packages/kratt-orchestrator/test/integration/frame9-observation-postgres.test.mjs"
+      - "packages/kratt-core/src/postgres-omega-journal.mjs"
+      - "packages/kratt-core/src/postgres-omega-lease.mjs"
+      - "packages/kratt-core/migrations/0005_omega_postgres_journal.sql"
+      - "packages/kratt-core/migrations/0006_omega_execution_lease.sql"
+      - ".github/workflows/frame9-observation-postgres.yml"
+  push:
+    branches:
+      - work/v25/frame9-signed-observation-federation-20261225
+    paths:
+      - "packages/kratt-orchestrator/src/nexus/frame9-host-observation-v1.mjs"
+      - "packages/kratt-orchestrator/src/nexus/source-genome-frame-observation-v20.mjs"
+      - "packages/kratt-orchestrator/test/integration/frame9-observation-postgres.test.mjs"
+      - "packages/kratt-core/src/postgres-omega-journal.mjs"
+      - "packages/kratt-core/src/postgres-omega-lease.mjs"
+      - "packages/kratt-core/migrations/0005_omega_postgres_journal.sql"
+      - "packages/kratt-core/migrations/0006_omega_execution_lease.sql"
+      - ".github/workflows/frame9-observation-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frame9-observation-pg17-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frame9-observation:
+    name: Node 22 + PostgreSQL 17.12 signed observation receipt
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_DB: kratt_inference_test
+          POSTGRES_USER: kratt_test
+          POSTGRES_PASSWORD: local_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kratt_test -d kratt_inference_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 24
+    steps:
+      - name: Checkout exact candidate head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Configure Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify the disposable PostgreSQL server is exactly 17.12
+        env:
+          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { Pool } from 'pg';
+          const pool = new Pool({ connectionString: process.env.KRATT_INFERENCE_TEST_DATABASE_URL });
+          try {
+            const { rows } = await pool.query(
+              "SELECT current_database() AS database_name, current_setting('server_version') AS server_version"
+            );
+            assert.equal(rows[0].database_name, 'kratt_inference_test');
+            assert.match(rows[0].server_version, /^17\.12(?:\s|$)/);
+            console.log(JSON.stringify(rows[0]));
+          } finally {
+            await pool.end();
+          }
+          NODE
+
+      - name: Run signed FRAME.9 observation integration tests
+        env:
+          KRATT_INFERENCE_TEST_DATABASE_URL: postgresql://kratt_test:local_ci_only@127.0.0.1:5432/kratt_inference_test
+        run: |
+          mkdir -p artifacts/frame9-observation
+          node --test \
+            --test-reporter=tap \
+            --test-reporter-destination=artifacts/frame9-observation/frame9-observation.tap \
+            packages/kratt-orchestrator/test/integration/frame9-observation-postgres.test.mjs
+          test -s artifacts/frame9-observation/frame9-observation.tap
+
+      - name: Require all four receipt and replay cases to execute
+        if: success()
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          const tap = await readFile('artifacts/frame9-observation/frame9-observation.tap', 'utf8');
+          const metric = name => {
+            const line = tap.split('\n').find(value => value.startsWith('# ' + name + ' '));
+            assert.ok(line, 'missing TAP metric: ' + name);
+            const value = Number(line.slice(name.length + 3));
+            assert.ok(Number.isSafeInteger(value), 'invalid TAP metric: ' + name);
+            return value;
+          };
+          assert.deepEqual({
+            tests: metric('tests'), passed: metric('pass'), failed: metric('fail'),
+            skipped: metric('skipped'), todo: metric('todo'),
+          }, { tests: 4, passed: 4, failed: 0, skipped: 0, todo: 0 });
+          NODE
+
+      - name: Write exact-head evidence on every exit path
+        if: always()
+        run: |
+          mkdir -p artifacts/frame9-observation
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { execFileSync } from 'node:child_process';
+          import { readFile, writeFile } from 'node:fs/promises';
+          const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+          const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const expected = event.pull_request?.head?.sha ?? process.env.GITHUB_SHA;
+          const report = {
+            schema: 'kratt-frame9-observation-pg17-evidence/v1',
+            repository: process.env.GITHUB_REPOSITORY,
+            commit_sha: head,
+            candidate_head_sha: expected,
+            exact_head_match: head === expected,
+            run_id: process.env.GITHUB_RUN_ID,
+            run_attempt: process.env.GITHUB_RUN_ATTEMPT,
+            node_version: process.version,
+            requested_postgres_version: '17.12',
+            production_database_used: false,
+            production_write_authority: false,
+            runtime_authority: 'NONE',
+            production_admission: 'DENY',
+            human_acceptance: 'REQUIRED'
+          };
+          try {
+            const bytes = await readFile('artifacts/frame9-observation/frame9-observation.tap');
+            report.tap = {
+              path: 'frame9-observation.tap',
+              sha256: createHash('sha256').update(bytes).digest('hex'),
+              bytes: bytes.length,
+              text: bytes.toString('utf8')
+            };
+          } catch (error) {
+            report.tap_error = String(error?.message ?? error);
+          }
+          await writeFile('artifacts/frame9-observation/evidence.json', JSON.stringify(report, null, 2) + '\n');
+          if (head !== expected) throw new Error('CHECKED_OUT_COMMIT_DOES_NOT_MATCH_CANDIDATE_HEAD');
+          NODE
+
+      - name: Upload signed observation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frame9-observation-pg17-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/frame9-observation/
+          if-no-files-found: warn
+          retention-days: 30
