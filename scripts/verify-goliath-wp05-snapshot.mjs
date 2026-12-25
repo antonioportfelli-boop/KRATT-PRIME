@@ -48,6 +48,10 @@ async function main() {
   const aggregate = createHash("sha256");
   for (const entry of bundle.files) {
     if (typeof entry.content !== "string" || entry.content.length === 0 ||
+        !Number.isSafeInteger(entry.gitlabSize) || entry.gitlabSize < 1 ||
+        entry.gitlabFileCommit !== bundle.source.commitSha ||
+        !/^[a-f0-9]{40}$/.test(entry.gitlabBlobId ?? "") ||
+        !/^[a-f0-9]{64}$/.test(entry.gitlabContentSha256 ?? "") ||
         entry.path.includes("..") || path.isAbsolute(entry.path)) {
       throw new Error("GOLIATH_SOURCE_BUNDLE_ENTRY_INVALID");
     }
@@ -57,6 +61,14 @@ async function main() {
     }
     const bytes = Buffer.from(entry.content, "utf8");
     const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const gitBlobSha = createHash("sha1")
+      .update("blob " + bytes.length + "\0")
+      .update(bytes)
+      .digest("hex");
+    if (bytes.length !== entry.gitlabSize || sha256 !== entry.gitlabContentSha256 ||
+        gitBlobSha !== entry.gitlabBlobId) {
+      throw new Error("GITLAB_SOURCE_BLOB_DIGEST_MISMATCH:" + entry.path);
+    }
     aggregate.update(entry.path).update("\0").update(bytes).update("\0");
     await mkdir(path.dirname(absolute), { recursive: true });
     await writeFile(absolute, bytes, { mode: 0o600 });
