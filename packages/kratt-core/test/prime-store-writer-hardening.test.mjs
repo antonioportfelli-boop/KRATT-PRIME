@@ -214,3 +214,29 @@ test("non-regular FIFO journal target is rejected without blocking the audit/wri
   assert.equal(child.error, undefined, child.error?.message);
   assert.equal(child.status, 0, child.stderr || child.stdout);
 });
+
+
+test("simultaneous independent writers cannot fork the journal hash chain", async t => {
+  const f = await fixture(t);
+  await append(f.path, "seed", { sequence: 1 });
+  const left = new PrimeStore({ path: f.path });
+  const right = new PrimeStore({ path: f.path });
+  await Promise.all([left.open(), right.open()]);
+
+  const attempts = await Promise.allSettled([
+    left.put({ idempotencyKey: "left", key: "test.record", value: { writer: "left" } }),
+    right.put({ idempotencyKey: "right", key: "test.record", value: { writer: "right" } }),
+  ]);
+  const successes = attempts.filter(result => result.status === "fulfilled");
+  const failures = attempts.filter(result => result.status === "rejected");
+  assert.equal(successes.length, 1, "only one writer using the same starting snapshot may append");
+  assert.equal(failures.length, 1, "the losing stale writer must fail closed");
+  assert.match(failures[0].reason.message, /STORE_WRITER_LOCKED|STORE_JOURNAL_CHANGED/);
+
+  const verifier = new PrimeStore({ path: f.path });
+  const entries = await verifier.readAll();
+  assert.equal(entries.length, 2);
+  const winner = attempts[0].status === "fulfilled" ? "left" : "right";
+  assert.deepEqual(entries.map(entry => entry.id), ["seed", winner]);
+  assert.equal((await verifier.verify()).ok, true);
+});
