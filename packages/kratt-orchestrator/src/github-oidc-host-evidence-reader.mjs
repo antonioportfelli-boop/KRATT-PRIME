@@ -11,7 +11,8 @@ const EVIDENCE_KEYS = [
   "repositoryOwnerId", "issuer", "audience", "subject", "eventName", "workflow",
   "workflowRef", "runId", "runAttempt", "checkRunId", "runnerEnvironment",
   "mergeRef", "mergeSha", "pullRequest", "issuedAt", "expiresAt", "verifiedAt",
-  "runtimeAuthority", "productionAdmission",
+  "runtimeAuthority", "productionAdmission", "audiencePolicy", "evidenceScope",
+  "remoteRegistryWrite", "secretMaterialPersisted", "exactRepositoryPin",
 ];
 const SECRET_KEY = /(^|[_-])(access.?token|refresh.?token|id.?token|password|secret|private.?key|authorization|client.?secret|cookie)$/i;
 const DEFAULT_LIMITS = Object.freeze({
@@ -198,8 +199,11 @@ export function extractGitHubOidcEvidenceJson(archiveInput, limits = DEFAULT_LIM
   } catch {
     fail("EVIDENCE_JSON_INVALID");
   }
-  if (!exactKeys(evidence, EVIDENCE_KEYS) || evidence.schema !== EVIDENCE_SCHEMA ||
-      containsSecretKey(evidence)) fail("EVIDENCE_SCHEMA_INVALID");
+  if (!exactKeys(evidence, EVIDENCE_KEYS) || evidence.schema !== EVIDENCE_SCHEMA || containsSecretKey(evidence) ||
+      evidence.audiencePolicy !== GITHUB_OIDC_EVIDENCE_BINDING_POLICY.audience ||
+      evidence.evidenceScope !== "GITHUB_ACTIONS_OIDC_PROOF_ONLY" ||
+      evidence.remoteRegistryWrite !== false || evidence.secretMaterialPersisted !== false ||
+      evidence.exactRepositoryPin !== GITHUB_OIDC_EVIDENCE_BINDING_POLICY.repositoryId) fail("EVIDENCE_SCHEMA_INVALID");
   return Object.freeze({
     evidence,
     evidenceSha256: sha256(evidenceBytes),
