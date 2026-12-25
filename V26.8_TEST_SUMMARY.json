@@ -1,0 +1,184 @@
+{
+  "schema": "3xtrinity.omega.v26.8.test-summary/v1",
+  "repository": {
+    "id": 1440426380,
+    "fullName": "antonioportfelli-boop/KRATT-PRIME"
+  },
+  "codeCandidateSha": "09977b514a965fc70ca3302f85f18abf2ca70b08",
+  "pr": 210,
+  "node": "v22.24.0",
+  "workflows": {
+    "ciPush": {
+      "runId": 51777807654,
+      "jobId": 160069971779,
+      "conclusion": "success",
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36,
+      "typecheck": "PASS",
+      "build": "PASS",
+      "npmAuditVulnerabilities": 0
+    },
+    "ciPullRequest": {
+      "runId": 51777811054,
+      "jobId": 160069983402,
+      "conclusion": "success",
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36,
+      "typecheck": "PASS",
+      "build": "PASS",
+      "npmAuditVulnerabilities": 0
+    },
+    "krattPrimeCiPush": {
+      "runId": 51777807665,
+      "jobId": 160069971897,
+      "conclusion": "success",
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36
+    },
+    "krattPrimeCiPullRequest": {
+      "runId": 51777811013,
+      "jobId": 160069983217,
+      "conclusion": "success",
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36
+    },
+    "sandbox": {
+      "runId": 51777810976,
+      "jobId": 160069982704,
+      "conclusion": "success",
+      "allSteps": "PASS"
+    },
+    "durability": {
+      "runId": 51777811115,
+      "jobId": 160069983827,
+      "conclusion": "success",
+      "tests": 1526,
+      "passed": 1526,
+      "failed": 0,
+      "skipped": 0,
+      "build": "PASS"
+    }
+  },
+  "namedTests": {
+    "primeStoreWriterSuite": "PASS",
+    "descriptorReadback": "PASS",
+    "symlinkParentAndLock": "PASS",
+    "sameContentInodeReplacement": "PASS",
+    "linuxFifoNonBlocking": "PASS",
+    "concurrentIndependentWriters8": "PASS",
+    "sameInstanceConcurrentAppends12": "PASS",
+    "duplicateIdempotency10Requests": "PASS",
+    "w03Ed25519SignatureCanonicalizationTests": {
+      "range": "139-141",
+      "status": "PASS"
+    },
+    "offlineAuditCli": {
+      "test": 937,
+      "status": "PASS"
+    }
+  },
+  "tw4": {
+    "tests": 19,
+    "passed": 19,
+    "failed": 0,
+    "skipped": 0,
+    "postgresConcurrency": "contenders=24 consumed=1",
+    "processRestart": "CONFIRMED"
+  },
+  "postgresql": {
+    "total": 57,
+    "passed": 57,
+    "failed": 0,
+    "skipped": 0,
+    "suites": [
+      {
+        "name": "OpenAI PostgreSQL",
+        "tests": 19,
+        "passed": 19
+      },
+      {
+        "name": "OMEGA PostgreSQL",
+        "tests": 8,
+        "passed": 8
+      },
+      {
+        "name": "OMEGA lease PostgreSQL",
+        "tests": 11,
+        "passed": 11
+      },
+      {
+        "name": "OMEGA roles + delivery PostgreSQL",
+        "tests": 5,
+        "passed": 5
+      },
+      {
+        "name": "OMEGA benchmark PostgreSQL",
+        "tests": 1,
+        "passed": 1
+      },
+      {
+        "name": "GEB PostgreSQL + restart",
+        "tests": 8,
+        "passed": 8
+      },
+      {
+        "name": "RAC ACK + revocation",
+        "tests": 4,
+        "passed": 4
+      },
+      {
+        "name": "DRC independent roles + mTLS",
+        "tests": 1,
+        "passed": 1
+      }
+    ]
+  },
+  "artifact": {
+    "workflowRunId": 51777811115,
+    "artifactId": 17845616345,
+    "fileName": "V26.8-09977-build-evidence.zip",
+    "sizeBytes": 78333,
+    "outerProviderDigest": "sha256:7cd0f3d968eab1805216f7b30ebd0f05fbc3d67bc1a95994bbacbbac5e6d535a",
+    "outerComputedDigest": "sha256:7cd0f3d968eab1805216f7b30ebd0f05fbc3d67bc1a95994bbacbbac5e6d535a",
+    "innerFile": "kratt-dist.tar.gz",
+    "innerManifestDigest": "sha256:2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+    "innerComputedDigest": "sha256:2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+    "manifestDigest": "sha256:1beb5913e397fe69372377993472210155755ac3d2f1de06170b0026d33bf8a1",
+    "classification": "WORKFLOW_OBSERVATION",
+    "authority": "NONE"
+  },
+  "historicalCiObservation": {
+    "sha": "92394a2e85fe84627026012def78a0165460fc1b",
+    "initialPushRun": 51777201375,
+    "initialAttempt": 1,
+    "conclusion": "failure",
+    "failingSubtest": "w03-nrc.test.mjs — signed evidence projection rejects changed history, truncated tail, revoked and stale records",
+    "sameShaPullRequestRun": 51777207442,
+    "sameShaPushRerunAttempt": 2,
+    "sameShaRerunConclusion": "success",
+    "remediationCommit": "09977b514a965fc70ca3302f85f18abf2ca70b08",
+    "remediation": "Dedicated public Ed25519 signature field accepts only a canonical 64-byte base64url signature; credential-like values elsewhere remain denied; deterministic regression tests 139-141 pass."
+  },
+  "residual": {
+    "lockPathCompareAndUnlink": "BLOCKED — Node path-based unlink does not offer atomic inode-conditional removal.",
+    "parentDirectorySwap": "BLOCKED — no path-component descriptor/openat binding guarantee in the Node-only implementation.",
+    "partialWriteFsyncFaultInjection": "NOT_RUN — no deliberate filesystem short-write or power-loss fault injected.",
+    "crossPlatformWindowsMac": "NOT_RUN",
+    "githubOidcProofForV268Branch": "NOT_APPLICABLE — existing proof condition is V26.1-specific."
+  },
+  "governance": {
+    "runtimeAuthority": "NONE",
+    "productionAdmission": "DENY",
+    "externalWrites": false,
+    "registryWrites": false,
+    "gitlab": "PAUSED"
+  }
+}

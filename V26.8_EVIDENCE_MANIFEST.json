@@ -1,0 +1,176 @@
+{
+  "schema": "3xtrinity.omega.v26.8.evidence-manifest/v1",
+  "repository": {
+    "id": 1440426380,
+    "fullName": "antonioportfelli-boop/KRATT-PRIME"
+  },
+  "source": {
+    "branch": "work/v26.8/primestore-integrity-fabric-20261225",
+    "codeSha": "09977b514a965fc70ca3302f85f18abf2ca70b08",
+    "treeSha": "0b5fb2a1ba96926cd54ccf98b5806ea482f039e5",
+    "baseSha": "a437b218b33ac4a745940a566a81ed4795a45c0f"
+  },
+  "classifications": {
+    "ci": "WORKFLOW_OBSERVATION",
+    "buildArtifact": "WORKFLOW_OBSERVATION_NOT_ATTESTATION",
+    "journalHashChain": "LOCAL_TAMPER_EVIDENCE_NOT_SIGNATURE",
+    "verifiedOidcClaims": "NOT_ASSERTED_FOR_V26.8_HEAD",
+    "authority": "NONE"
+  },
+  "evidence": [
+    {
+      "kind": "source_code",
+      "items": [
+        "packages/kratt-core/src/prime-store.mjs",
+        "packages/kratt-core/test/prime-store-writer-hardening.test.mjs",
+        "packages/kratt-core/src/evidence-ledger.mjs",
+        "packages/kratt-core/test/evidence-ledger-canonicalization.test.mjs",
+        ".github/workflows/ci.yml",
+        ".github/workflows/kratt-core-tests.yml"
+      ],
+      "status": "PASS"
+    },
+    {
+      "kind": "unit_test_evidence",
+      "runId": 51777811115,
+      "tests": 1526,
+      "passed": 1526,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    {
+      "kind": "ci_workflow_observation",
+      "runId": 51777811054,
+      "node": "v22.24.0",
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36,
+      "typecheck": "PASS",
+      "build": "PASS",
+      "npmAuditVulnerabilities": 0,
+      "status": "PASS"
+    },
+    {
+      "kind": "kratt_prime_ci_observation",
+      "runId": 51777811013,
+      "node": "v22.24.0",
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36,
+      "status": "PASS"
+    },
+    {
+      "kind": "push_ci_observation",
+      "runId": 51777807654,
+      "node": "v22.24.0",
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36,
+      "status": "PASS"
+    },
+    {
+      "kind": "push_kratt_ci_observation",
+      "runId": 51777807665,
+      "node": "v22.24.0",
+      "tests": 1526,
+      "passed": 1490,
+      "failed": 0,
+      "skipped": 36,
+      "status": "PASS"
+    },
+    {
+      "kind": "sandbox_workflow_observation",
+      "runId": 51777810976,
+      "jobId": 160069982704,
+      "status": "PASS"
+    },
+    {
+      "kind": "tw4_durability_evidence",
+      "runId": 51777811115,
+      "tests": 19,
+      "passed": 19,
+      "failed": 0,
+      "skipped": 0,
+      "concurrencyContenders": 24,
+      "consumed": 1,
+      "processRestart": "CONFIRMED",
+      "status": "PASS"
+    },
+    {
+      "kind": "postgresql_integration_evidence",
+      "runId": 51777811115,
+      "total": 57,
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0,
+      "status": "PASS"
+    },
+    {
+      "kind": "offline_audit_cli",
+      "runId": 51777811013,
+      "testId": 937,
+      "detail": "npm run kratt:oidc:audit invoked with fake token/proxy env; output scoped and journal byte-identical",
+      "status": "PASS"
+    },
+    {
+      "kind": "public_signature_canonicalization",
+      "runId": 51777807665,
+      "tests": [
+        139,
+        140,
+        141
+      ],
+      "detail": "Canonical Ed25519 base64url signature permitted only in signature field; credential-like values elsewhere remain rejected",
+      "status": "PASS"
+    },
+    {
+      "kind": "outer_build_zip",
+      "artifactId": 17845616345,
+      "runId": 51777811115,
+      "sizeBytes": 78333,
+      "providerDigest": "sha256:7cd0f3d968eab1805216f7b30ebd0f05fbc3d67bc1a95994bbacbbac5e6d535a",
+      "computedDigest": "sha256:7cd0f3d968eab1805216f7b30ebd0f05fbc3d67bc1a95994bbacbbac5e6d535a",
+      "status": "PASS"
+    },
+    {
+      "kind": "inner_build_payload",
+      "file": "kratt-dist.tar.gz",
+      "manifestDigest": "sha256:2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+      "computedDigest": "sha256:2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+      "status": "PASS"
+    },
+    {
+      "kind": "build_manifest",
+      "file": "manifest.json",
+      "computedDigest": "sha256:1beb5913e397fe69372377993472210155755ac3d2f1de06170b0026d33bf8a1",
+      "status": "PASS"
+    },
+    {
+      "kind": "external_provider_evidence",
+      "detail": "GitHub Actions workflow runs and artifact metadata verified on exact code candidate SHA",
+      "status": "PASS"
+    },
+    {
+      "kind": "verified_oidc_claims",
+      "detail": "V26.8 does not produce OIDC identity attestations; V26.1-only proof condition is skipped",
+      "status": "NOT_APPLICABLE"
+    },
+    {
+      "kind": "local_primestore_integrity",
+      "detail": "Writer and offline audit CLI tests run in GitHub Actions; no direct user-local machine execution",
+      "status": "PASS"
+    }
+  ],
+  "artifactScope": "ZIP contains manifest.json and kratt-dist.tar.gz. Outer provider and computed ZIP digests match. Inner tar digest matches manifest.json. Manifest classification is WORKFLOW_OBSERVATION and authority NONE; this is not a cryptographic attestation.",
+  "openLimitations": [
+    "Node path-based unlink has no atomic inode-conditional removal; a narrowed lock path substitution race remains.",
+    "Parent path components are checked but not kernel-pinned through openat/openat2; a concurrent directory replacement race is not claimed impossible.",
+    "Partial short-write/fsync and power-loss fault injection was not run.",
+    "Windows/macOS filesystem behavior was not run.",
+    "V26.8 OIDC proof job remains V26.1-scoped."
+  ]
+}

@@ -15,10 +15,20 @@ const SENSITIVE_VALUE = /(gh[pousr]_[A-Za-z0-9]{12,}|xai-[A-Za-z0-9]{12,}|sk-[A-
 const plain = v => v !== null && typeof v === "object" && !Array.isArray(v) &&
   (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
 
-function canonicalize(value,depth=0) {
+function isPublicEd25519Signature(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]{86}$/.test(value)) return false;
+  const bytes = Buffer.from(value, "base64url");
+  return bytes.length === 64 && bytes.toString("base64url") === value;
+}
+function canonicalize(value,depth=0,fieldName=null) {
   if(depth>12) throw new TypeError("CANONICAL_DEPTH_EXCEEDED");
   if(value===null || typeof value==="string" || typeof value==="boolean") {
-    if(typeof value==="string" && SENSITIVE_VALUE.test(value)) throw new TypeError("SENSITIVE_VALUE");
+    // Ed25519 signatures are public evidence, not credentials. The exact
+    // 64-byte base64url shape is exempt only in the dedicated signature field.
+    if(typeof value==="string" && SENSITIVE_VALUE.test(value) &&
+       !(fieldName === "signature" && isPublicEd25519Signature(value))) {
+      throw new TypeError("SENSITIVE_VALUE");
+    }
     return value;
   }
   if(typeof value==="number") {
@@ -38,7 +48,7 @@ function canonicalize(value,depth=0) {
     const descriptor=Object.getOwnPropertyDescriptor(value,key);
     if(!descriptor || !("value" in descriptor) || descriptor.get || descriptor.set)
       throw new TypeError("ACCESSOR_PROPERTY_REJECTED");
-    out[key]=canonicalize(descriptor.value,depth+1);
+    out[key]=canonicalize(descriptor.value,depth+1,key);
   }
   return out;
 }

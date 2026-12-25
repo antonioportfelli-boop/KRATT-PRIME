@@ -1,0 +1,267 @@
+{
+  "schema": "3xtrinity.omega.v26.8.initial-baseline/v1",
+  "capturedAt": "2026-12-25T11:07:23.848Z",
+  "directiveId": "3X-OMEGA-V26.8-CONTINUOUS-GITHUB-ENGINEERING",
+  "repository": {
+    "id": 1440426380,
+    "fullName": "antonioportfelli-boop/KRATT-PRIME",
+    "defaultBranch": "main",
+    "defaultBranchSha": "e8ecbf3ebc3d704b7d3b2f0a508c9962b2b6bc1e",
+    "private": false
+  },
+  "governance": {
+    "runtimeAuthority": "NONE",
+    "productionAdmission": "DENY",
+    "externalWrites": false,
+    "registryWrites": false,
+    "gitlab": "PAUSED",
+    "mergeAuthority": "HUMAN_ONLY"
+  },
+  "prChain": [
+    {
+      "number": 203,
+      "base": "work/v26/federated-repository-evidence-20261225",
+      "baseSha": "da95c9da369904249adbb770130fca5e4b9ce0ee",
+      "head": "work/v26.1/github-oidc-provenance-20261225",
+      "headSha": "3c20adb5c175ef61b581baf0c7b7085d65e9a080",
+      "runs": [
+        51733606479,
+        51733606421,
+        51733606499
+      ],
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "number": 204,
+      "base": "work/v26.1/github-oidc-provenance-20261225",
+      "baseSha": "3c20adb5c175ef61b581baf0c7b7085d65e9a080",
+      "head": "work/v26.2/github-oidc-evidence-binding-20261225",
+      "headSha": "c508ae7b3ef9a9182eaee60207d7a2fae50746a4",
+      "runs": [
+        51744707265,
+        51744707190,
+        51744707168
+      ],
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "number": 205,
+      "base": "work/v26.2/github-oidc-evidence-binding-20261225",
+      "baseSha": "c508ae7b3ef9a9182eaee60207d7a2fae50746a4",
+      "head": "work/v26.3/github-oidc-primestore-ledger-20261225",
+      "headSha": "997a728f155255fe2bc1010f6d33ea0b0335a63f",
+      "runs": [
+        51745516196,
+        51745516290,
+        51745516153
+      ],
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "number": 206,
+      "base": "work/v26.3/github-oidc-primestore-ledger-20261225",
+      "baseSha": "997a728f155255fe2bc1010f6d33ea0b0335a63f",
+      "head": "work/v26.4/github-oidc-host-evidence-reader-20261225",
+      "headSha": "4135189b3d322e08c708fbdb611e71b046590f03",
+      "runs": [
+        51745597769,
+        51745597767,
+        51745597814
+      ],
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "number": 207,
+      "base": "work/v26.4/github-oidc-host-evidence-reader-20261225",
+      "baseSha": "4135189b3d322e08c708fbdb611e71b046590f03",
+      "head": "work/v26.5/github-actions-rest-read-adapter-20261225",
+      "headSha": "2f134daa8fdcab8e6e85727760db1f001b2de383",
+      "runs": [
+        51746442492,
+        51746442501,
+        51746442474
+      ],
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "number": 208,
+      "base": "work/v26.5/github-actions-rest-read-adapter-20261225",
+      "baseSha": "2f134daa8fdcab8e6e85727760db1f001b2de383",
+      "head": "work/v26.6/github-oidc-operator-ingestion-20261225",
+      "headSha": "35f82f0e420267bc54d0f971a561d8fe6da2b24",
+      "runs": [],
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "number": 209,
+      "base": "work/v26.6/github-oidc-operator-ingestion-20261225",
+      "baseSha": "35f82f0e420267bc54d0f971a561d8fe6da2b24",
+      "head": "work/v26.7/github-oidc-offline-ledger-audit-20261225",
+      "headSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+      "runs": [
+        51774743723,
+        51774735202,
+        51774743719,
+        51774743747
+      ],
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true
+    }
+  ],
+  "v26_7": {
+    "validatedHeadSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+    "pr": 209,
+    "workflows": [
+      {
+        "runId": 51774743723,
+        "event": "pull_request",
+        "name": "CI",
+        "conclusion": "success",
+        "jobId": 160060191842,
+        "jobConclusion": "success"
+      },
+      {
+        "runId": 51774735202,
+        "event": "push",
+        "name": "CI",
+        "conclusion": "success",
+        "jobId": 160060165160,
+        "jobConclusion": "success"
+      },
+      {
+        "runId": 51774743719,
+        "event": "pull_request",
+        "name": "Sovereign governed execution sandbox",
+        "conclusion": "success",
+        "jobId": 160060190955
+      },
+      {
+        "runId": 51774743747,
+        "event": "pull_request",
+        "name": "Governed inference durability",
+        "conclusion": "success",
+        "jobId": 160060190817
+      }
+    ],
+    "oidcProof": {
+      "prJob": 160060194035,
+      "pushJob": 160060167031,
+      "status": "SKIPPED",
+      "classification": "NOT_APPLICABLE",
+      "reason": "CI workflow condition only runs this proof job for pull_request heads beginning work/v26.1/github-oidc-."
+    },
+    "node": "v22.24.0",
+    "ci": {
+      "total": 1505,
+      "passed": 1469,
+      "failed": 0,
+      "skipped": 36,
+      "typecheck": "PASS",
+      "build": "PASS",
+      "npmAuditVulnerabilities": 0
+    },
+    "durability": {
+      "total": 1505,
+      "passed": 1505,
+      "failed": 0,
+      "skipped": 0,
+      "tw4": {
+        "total": 19,
+        "passed": 19,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "postgresql": {
+      "total": 57,
+      "passed": 57,
+      "failed": 0,
+      "skipped": 0,
+      "suites": [
+        {
+          "name": "OpenAI PostgreSQL",
+          "tests": 19
+        },
+        {
+          "name": "OMEGA PostgreSQL",
+          "tests": 8
+        },
+        {
+          "name": "OMEGA lease",
+          "tests": 11
+        },
+        {
+          "name": "OMEGA roles + delivery",
+          "tests": 5
+        },
+        {
+          "name": "OMEGA benchmark",
+          "tests": 1
+        },
+        {
+          "name": "GEB PostgreSQL + restart",
+          "tests": 8
+        },
+        {
+          "name": "RAC ACK + revocation",
+          "tests": 4
+        },
+        {
+          "name": "DRC independent roles + mTLS",
+          "tests": 1
+        }
+      ]
+    },
+    "ciSkippedReason": "The 36 tests skipped by generic CI require disposable PostgreSQL; the governed-inference durability run executed the full suite with zero skips and separate PostgreSQL integration gates.",
+    "offlineAuditCli": "PASS — node child-process invoked npm run kratt:oidc:audit with fake GITHUB_TOKEN/GH_TOKEN and proxy; output sanitized and journal bytes unchanged.",
+    "sandbox": "PASS — every step success",
+    "artifact": {
+      "runId": 51774743747,
+      "artifactId": 17843787961,
+      "name": "kratt-build-evidence-a437b218b33ac4a745940a566a81ed4795a45c0f-attempt-1",
+      "sizeBytes": 78334,
+      "providerDigest": "sha256:cc02b36e58e6947167a91c0c22ff373268102968acb4f34324a5fa7811922ef4",
+      "computedOuterDigest": "sha256:cc02b36e58e6947167a91c0c22ff373268102968acb4f34324a5fa7811922ef4",
+      "innerFile": "kratt-dist.tar.gz",
+      "innerManifestSha256": "2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+      "computedInnerSha256": "2474a7a098ef2c586798bb267aba74f32f05e22d3e78067793e133d8ca68941d",
+      "manifestSha256": "8d653e35d9e84f1a0c5cc6348485cf3d21d5ed1e048d64b0875d6f17488eb40b",
+      "classification": "WORKFLOW_OBSERVATION",
+      "authority": "NONE",
+      "expiresAt": "2027-01-08T11:04:30Z"
+    }
+  },
+  "v26_8Start": {
+    "branch": "work/v26.8/primestore-integrity-fabric-20261225",
+    "baseSha": "a437b218b33ac4a745940a566a81ed4795a45c0f",
+    "baseTreeSha": "7d06b9055bf256764b8c309713a4e5c5d0d87f3c"
+  },
+  "outstandingGates": [
+    "Harden PrimeStore writer reads and append by verified file descriptor identity.",
+    "Reject symlink/non-regular paths and detect same-content inode replacement.",
+    "Make writer lock cleanup ownership-safe; never delete a lock not opened by this writer.",
+    "Add writer contention, idempotency, partial append and read-back adversarial tests.",
+    "Review and repair GitHub Actions branch trigger coverage for V26.8.",
+    "Run V26.8 exact-head CI, sandbox, durability and evidence packaging."
+  ]
+}
