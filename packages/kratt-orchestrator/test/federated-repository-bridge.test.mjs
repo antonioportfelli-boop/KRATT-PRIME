@@ -428,7 +428,15 @@ test("GOLIATH registry writer uses only parameterized registration functions and
   const github = await writer.recordObservation({
     provider: "github",
     pin: gh,
-    observation: githubObservation(),
+    observation: githubObservation({
+      pipeline: {
+        id: "7001",
+        jobId: "7002",
+        sha: gh.candidate.sha,
+        status: "SUCCESS",
+        failureReason: null,
+      },
+    }),
     observationDigest: sha,
     receiptId: "b".repeat(64),
     verifier: "HOST_VERIFIER_V26",
@@ -441,7 +449,11 @@ test("GOLIATH registry writer uses only parameterized registration functions and
   const githubRecord = JSON.parse(observationCalls[0].params[0]);
   assert.equal(githubRecord.verification_status, "PINNED_UNVERIFIED");
   assert.equal(githubRecord.identity_assertion_id, "");
+  assert.equal(githubRecord.pipeline_id, "");
+  assert.equal(githubRecord.pipeline_job_id, "");
+  assert.equal(githubRecord.pipeline_sha, "");
   assert.equal(githubRecord.pipeline_status, "NOT_OBSERVED");
+  assert.equal(githubRecord.verification_status, "PINNED_UNVERIFIED");
 
   const gitlab = await writer.recordObservation({
     provider: "gitlab",
