@@ -9,6 +9,7 @@ const skip = !process.env.KRATT_INFERENCE_TEST_DATABASE_URL &&
 const migrationFiles = [
   new URL('../../kratt-core/migrations/0024_source_genome_ledger_v20.sql', import.meta.url),
   new URL('../../kratt-core/migrations/0025_source_genome_revision_refs_v20.sql', import.meta.url),
+  new URL('../../kratt-core/migrations/0026_source_genome_ledger_roles_v20.sql', import.meta.url),
 ];
 const canonicalJson = value => {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -224,8 +225,13 @@ test('NEXUS receipt persists 54 file metadata rows, revision ancestry, refs and 
   assert.equal(result.productionAdmission, 'DENY');
 
   const reader = poolFor(schema);
+  const readerClient = await reader.connect();
+  let readerTransactionOpen = false;
   try {
-    const header = await reader.query(
+    await readerClient.query('BEGIN');
+    readerTransactionOpen = true;
+    await readerClient.query('SET LOCAL ROLE nexus_source_ledger_reader');
+    const header = await readerClient.query(
       'SELECT snapshot_id, commit_sha, tree_sha, parent_shas, refs, manifest_sha256, metrics ' +
       'FROM source_genome_snapshots WHERE snapshot_id=$1',
       [receipt.snapshotId],
@@ -238,7 +244,7 @@ test('NEXUS receipt persists 54 file metadata rows, revision ancestry, refs and 
     assert.equal(header.rows[0].manifest_sha256, receipt.manifestSha256);
     assert.equal(header.rows[0].metrics.fileCount, 54);
 
-    const files = await reader.query(
+    const files = await readerClient.query(
       'SELECT count(*)::int AS count, sum(size_bytes)::bigint::text AS bytes ' +
       'FROM source_genome_snapshot_files WHERE snapshot_id=$1',
       [receipt.snapshotId],
@@ -246,7 +252,7 @@ test('NEXUS receipt persists 54 file metadata rows, revision ancestry, refs and 
     assert.equal(files.rows[0].count, 54);
     assert.equal(Number(files.rows[0].bytes), receipt.metrics.totalBytes);
 
-    const event = await reader.query(
+    const event = await readerClient.query(
       'SELECT payload FROM source_genome_integrity_events WHERE snapshot_id=$1',
       [receipt.snapshotId],
     );
@@ -255,7 +261,13 @@ test('NEXUS receipt persists 54 file metadata rows, revision ancestry, refs and 
     assert.equal(event.rows[0].payload.sourceTreeEvidence.rootTreeShaReconstructed, receipt.revision.treeSha);
     assert.equal(event.rows[0].payload.byteAcquisition.gitBlobHashesVerified, 54);
     assert.deepEqual(event.rows[0].payload.refInventory, { branchCount: 28, tagCount: 0, refCount: 28 });
+    await readerClient.query('COMMIT');
+    readerTransactionOpen = false;
   } finally {
+    if (readerTransactionOpen) {
+      try { await readerClient.query('ROLLBACK'); } catch { /* preserve test failure */ }
+    }
+    readerClient.release();
     await reader.end();
   }
 });
@@ -319,4 +331,75 @@ test('NEXUS receipt rejects manifest/tree tampering and ledger remains append-on
     pool.query('TRUNCATE source_genome_integrity_events'),
     error => error.code === '42501' && /SOURCE_GENOME_LEDGER_APPEND_ONLY/.test(error.message),
   );
+});
+
+
+test('NEXUS writer and reader roles have disjoint least-privilege grants', {
+  skip, timeout: 20000,
+}, async t => {
+  const { schema, pool, poolFor } = await prepareDatabase(t);
+  const receipt = makeReceipt();
+  const stored = await recordSourceGenomeReceipt(pool, receipt);
+
+  const writer = await pool.connect();
+  let writerTransactionOpen = false;
+  try {
+    await writer.query('BEGIN');
+    writerTransactionOpen = true;
+    await writer.query('SET LOCAL ROLE nexus_source_ledger_writer');
+    const header = await writer.query(
+      'SELECT snapshot_id FROM source_genome_snapshots WHERE snapshot_id=$1',
+      [stored.snapshotId],
+    );
+    assert.equal(header.rowCount, 1);
+    await assert.rejects(
+      writer.query('UPDATE source_genome_snapshots SET refs=$1::jsonb WHERE snapshot_id=$2', ['[]', stored.snapshotId]),
+      error => error.code === '42501',
+    );
+    await assert.rejects(
+      writer.query('DELETE FROM source_genome_snapshot_files WHERE snapshot_id=$1', [stored.snapshotId]),
+      error => error.code === '42501',
+    );
+    await assert.rejects(
+      writer.query('TRUNCATE source_genome_integrity_events'),
+      error => error.code === '42501',
+    );
+    await writer.query('COMMIT');
+    writerTransactionOpen = false;
+  } finally {
+    if (writerTransactionOpen) {
+      try { await writer.query('ROLLBACK'); } catch { /* preserve test failure */ }
+    }
+    writer.release();
+  }
+
+  const reader = poolFor(schema);
+  const readerClient = await reader.connect();
+  let readerTransactionOpen = false;
+  try {
+    await readerClient.query('BEGIN');
+    readerTransactionOpen = true;
+    await readerClient.query('SET LOCAL ROLE nexus_source_ledger_reader');
+    const readback = await readerClient.query(
+      'SELECT count(*)::int AS file_count FROM source_genome_snapshot_files WHERE snapshot_id=$1',
+      [stored.snapshotId],
+    );
+    assert.equal(readback.rows[0].file_count, 54);
+    await assert.rejects(
+      readerClient.query(
+        'INSERT INTO source_genome_snapshots(snapshot_id,schema_version,repository_id,provider,commit_sha,tree_sha,manifest_sha256,metrics,observed_at) ' +
+        "VALUES($1,'3xtrinity.source-genome/v1','990001','gitlab',$2,$3,$4,'{}'::jsonb,clock_timestamp())",
+        ['f'.repeat(64), 'a'.repeat(40), 'b'.repeat(40), 'c'.repeat(64)],
+      ),
+      error => error.code === '42501',
+    );
+    await readerClient.query('COMMIT');
+    readerTransactionOpen = false;
+  } finally {
+    if (readerTransactionOpen) {
+      try { await readerClient.query('ROLLBACK'); } catch { /* preserve test failure */ }
+    }
+    readerClient.release();
+    await reader.end();
+  }
 });

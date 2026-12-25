@@ -266,6 +266,7 @@ export async function recordSourceGenomeReceipt(pool, receipt, observedAt = rece
   try {
     await client.query('BEGIN');
     transactionOpen = true;
+    await client.query('SET LOCAL ROLE nexus_source_ledger_writer');
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
       valid.repository.provider + ':' + String(valid.repository.repositoryId),
     ]);
@@ -282,7 +283,7 @@ export async function recordSourceGenomeReceipt(pool, receipt, observedAt = rece
     );
     const headers = await client.query(
       'SELECT snapshot_id, schema_version, repository_id, provider, commit_sha, tree_sha, ' +
-      'parent_shas, refs, manifest_sha256, metrics FROM source_genome_snapshots WHERE snapshot_id=$1 FOR SHARE',
+      'parent_shas, refs, manifest_sha256, metrics FROM source_genome_snapshots WHERE snapshot_id=$1',
       [valid.snapshotId],
     );
     const header = headers.rows[0];
