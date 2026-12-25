@@ -43,9 +43,6 @@ function normalizeLimits(limits = {}) {
       throw new TypeError("STORE_LIMITS_INVALID");
     }
   }
-  if (result.maxRecordBytes > result.maxJournalBytes) {
-    throw new TypeError("STORE_LIMITS_INVALID");
-  }
   return Object.freeze(result);
 }
 

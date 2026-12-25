@@ -39,6 +39,9 @@ const evidence = () => ({
   },
   issuedAt: "2026-12-25T05:40:00.000Z", expiresAt: "2026-12-25T05:50:00.000Z",
   verifiedAt: "2026-12-25T05:40:05.000Z", runtimeAuthority: "NONE", productionAdmission: "DENY",
+  audiencePolicy: "3xtrinity://kratt-prime/federation/v26.1",
+  evidenceScope: "GITHUB_ACTIONS_OIDC_PROOF_ONLY",
+  remoteRegistryWrite: false, secretMaterialPersisted: false, exactRepositoryPin: "1440426380",
 });
 const run = () => ({
   id: Number(RUN), run_attempt: 1, status: "completed", conclusion: "success",
