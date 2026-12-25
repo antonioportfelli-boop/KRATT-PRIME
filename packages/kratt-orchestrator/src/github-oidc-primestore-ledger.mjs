@@ -185,7 +185,7 @@ export function createGitHubOidcPrimeStoreLedger({
       headHash: integrity.headHash,
       ledgerReceipts: receipts.length,
     });
-    return snapshot();
+    return opened ? snapshot() : null;
   }
 
   function snapshot() {
