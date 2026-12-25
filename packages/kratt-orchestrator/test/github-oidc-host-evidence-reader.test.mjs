@@ -88,14 +88,14 @@ const evidence=()=>({
 });
 const run=()=>({
  id:Number(RUN_ID),run_attempt:1,status:"completed",conclusion:"success",event:"pull_request",
- head_branch:"work/v26.1/github-oidc-provenance-20261225",head_sha:MERGE_SHA,
+ head_branch:"work/v26.1/github-oidc-provenance-20261225",head_sha:"3c20adb5c175ef61b581baf0c7b7085d65e9a080",
  path:".github/workflows/ci.yml",name:"CI",
  repository:{id:1440426380,full_name:"antonioportfelli-boop/KRATT-PRIME"},
  head_repository:{id:1440426380,full_name:"antonioportfelli-boop/KRATT-PRIME"},
 });
 const job=()=>({
  id:Number(JOB_ID),run_id:Number(RUN_ID),name:"GitHub Actions OIDC source identity proof",
- status:"completed",conclusion:"success",head_sha:MERGE_SHA,
+ status:"completed",conclusion:"success",head_sha:"3c20adb5c175ef61b581baf0c7b7085d65e9a080",
 });
 function harness() {
  const archive=zipEvidence(evidence());
@@ -103,7 +103,7 @@ function harness() {
   id:Number(ARTIFACT_ID),name:"github-oidc-provenance-"+RUN_ID,expired:false,
   digest:"sha256:"+digest(archive),
   workflow_run:{id:Number(RUN_ID),repository_id:1440426380,head_repository_id:1440426380,
-   head_branch:"work/v26.1/github-oidc-provenance-20261225",head_sha:MERGE_SHA},
+   head_branch:"work/v26.1/github-oidc-provenance-20261225",head_sha:"3c20adb5c175ef61b581baf0c7b7085d65e9a080"},
  };
  let received=null;
  const calls=[];
@@ -244,7 +244,7 @@ test("rejects secret-bearing, unpinned-scope and malformed evidence JSON",()=>{
 test("refuses unbounded archives and incomplete host adapter contracts",()=>{
  const archive=zipEvidence(evidence());
  assert.throws(()=>extractGitHubOidcEvidenceJson(archive,{
-  maxArchiveBytes:128,maxCompressedBytes:256*1024,maxEvidenceBytes:64*1024,
+  maxArchiveBytes:128,maxCompressedBytes:128,maxEvidenceBytes:64,
  }),/ARCHIVE_SIZE_INVALID/);
  assert.throws(()=>createGitHubOidcHostEvidenceReader({}),/HOST_READER_CONTRACT_REQUIRED/);
 });
