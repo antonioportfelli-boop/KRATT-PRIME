@@ -1,0 +1,128 @@
+name: GOLIATH WP05 PostgreSQL 17.12 mirrored validation
+on:
+  push:
+    branches:
+      - work/v26/federated-repository-evidence-20261225
+  pull_request:
+    branches:
+      - work/v25/nexus-source-genome-receipt-persistence-20261225
+    paths:
+      - "packages/kratt-orchestrator/fixtures/goliath-wp05-pg17/**"
+      - "scripts/verify-goliath-wp05-snapshot.mjs"
+      - ".github/workflows/goliath-wp05-pg17-mirror.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: goliath-wp05-pg17-\${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  goliath-wp05-pg17:
+    name: GOLIATH WP05 exact-source PostgreSQL 17.12
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_DB: goliath_authority_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local_ci_only_wp05
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d goliath_authority_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGDATABASE: goliath_authority_test
+      PGUSER: postgres
+      PGPASSWORD: local_ci_only_wp05
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22 for source validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Extract and validate exact GitLab WP05 source snapshot
+        run: node scripts/verify-goliath-wp05-snapshot.mjs
+      - name: Wait for disposable PostgreSQL 17.12
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE"; then exit 0; fi
+            sleep 2
+          done
+          echo "POSTGRES_SERVICE_NOT_READY" >&2
+          exit 1
+      - name: Provision disposable NOLOGIN capability roles
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -c \
+            "CREATE ROLE goliath_trust_gateway NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+             CREATE ROLE goliath_authority_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;"
+      - name: Execute the exact GOLIATH WP05 migration and test sequence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/goliath-wp05
+          p="artifacts/goliath-wp05/source"
+          psql -v ON_ERROR_STOP=1 -c \
+            "SELECT current_setting('server_version') AS postgres_version,
+                    current_database() AS database_name,
+                    'DISPOSABLE_CI_ONLY' AS database_scope"
+          psql -v ON_ERROR_STOP=1 -f "$p/db/migrations/0001_control_plane_authority_v1.sql"
+          psql -v ON_ERROR_STOP=1 -f "$p/tests/control-plane-authority-pg17.sql" 2>&1 | tee artifacts/goliath-wp05/authority-pg17.tap
+          psql -v ON_ERROR_STOP=1 -f "$p/db/migrations/0002_control_plane_trust_gateway_v1.sql"
+          psql -v ON_ERROR_STOP=1 -f "$p/db/migrations/0003_authenticated_runtime_principals_and_revocation_v25_6.sql"
+          psql -v ON_ERROR_STOP=1 -f "$p/db/migrations/0004_federated_repository_evidence_v26.sql"
+          psql -v ON_ERROR_STOP=1 -f "$p/tests/wp05-v256-authenticated-caller-pg17.sql"
+          psql -v ON_ERROR_STOP=1 -f "$p/tests/wp05-v26-federated-repository-evidence-pg17.sql"
+          sh "$p/tests/wp05-v256-revocation-races.sh"
+          psql -v ON_ERROR_STOP=1 -f "$p/tests/control-plane-trust-pg17.sql" 2>&1 | tee artifacts/goliath-wp05/trust-pg17.tap
+          sh "$p/tests/control-plane-concurrency.sh"
+          sh "$p/tests/control-plane-trust-concurrency.sh"
+      - name: Write safe candidate test evidence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/goliath-wp05
+          SNAPSHOT_SHA="NOT_VERIFIED"
+          SOURCE_SHA="NOT_VERIFIED"
+          if [ -f artifacts/goliath-wp05/source-snapshot-attestation.json ]; then
+            SNAPSHOT_SHA="$(node -e "const fs=require('node:fs');const a=JSON.parse(fs.readFileSync('artifacts/goliath-wp05/source-snapshot-attestation.json','utf8'));process.stdout.write(a.snapshotSha256)")"
+            SOURCE_SHA="$(node -e "const fs=require('node:fs');const a=JSON.parse(fs.readFileSync('artifacts/goliath-wp05/source-snapshot-attestation.json','utf8'));process.stdout.write(a.sourceCommitSha)")"
+          fi
+          cat > artifacts/goliath-wp05/run-evidence.json <<EOF
+          {
+            "schema": "3xtrinity.goliath-wp05-github-mirror-evidence/v1",
+            "githubRunId": "\${GITHUB_RUN_ID}",
+            "githubRunAttempt": "\${GITHUB_RUN_ATTEMPT}",
+            "githubCommitSha": "\${GITHUB_SHA}",
+            "gitlabSourceCommitSha": "\${SOURCE_SHA}",
+            "sourceSnapshotSha256": "\${SNAPSHOT_SHA}",
+            "postgresService": "postgres:17.12",
+            "databaseScope": "DISPOSABLE_CI_ONLY",
+            "runtimeAuthority": "NONE",
+            "productionAdmission": "DENY",
+            "productionDatabaseTouched": false
+          }
+          EOF
+      - name: Upload safe evidence artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: goliath-wp05-pg17-\${{ github.run_id }}
+          path: artifacts/goliath-wp05/
+          if-no-files-found: warn
+          retention-days: 14
