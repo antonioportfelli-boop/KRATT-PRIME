@@ -15,6 +15,10 @@ import {
   createInMemoryJackbotFabricStore,
   createJackbotIntegrationFabric,
 } from "./jackbot-integration-fabric.mjs";
+import {
+  createInMemoryFederationEvidenceStore,
+  createFederatedRepositoryBridge,
+} from "./federated-repository-bridge.mjs";
 
 const UI_ROOT = fileURLToPath(new URL("../../../products/kratt-prime-console/", import.meta.url));
 const MIME = {
@@ -163,6 +167,10 @@ export function createLocalServer({
   jackbotRuntime = null,
   jackbotProviderHost = null,
   jackbotInformationApi = null,
+  federationStore = createInMemoryFederationEvidenceStore(),
+  federationProviders = null,
+  verifyFederationObservation = null,
+  federatedRepositoryBridge: injectedFederatedRepositoryBridge = null,
   authorizeRuntimeControl = null,
   orchestrator: injectedOrchestrator = null,
   candidateReview = null,
@@ -241,6 +249,19 @@ export function createLocalServer({
     throw new TypeError("LOCAL_SERVER_JACKBOT_FABRIC_CONTRACT_INVALID");
   }
 
+  const federatedRepositoryBridge = injectedFederatedRepositoryBridge ??
+    createFederatedRepositoryBridge({
+      store: federationStore,
+      providers: federationProviders,
+      verifyObservation: verifyFederationObservation,
+    });
+  if (!federatedRepositoryBridge ||
+      typeof federatedRepositoryBridge.open !== "function" ||
+      typeof federatedRepositoryBridge.snapshot !== "function" ||
+      typeof federatedRepositoryBridge.reconcile !== "function") {
+    throw new TypeError("LOCAL_SERVER_FEDERATED_REPOSITORY_BRIDGE_CONTRACT_INVALID");
+  }
+
   async function runtimeControlAllowed(action, request, pathname) {
     if (typeof authorizeRuntimeControl !== "function") return false;
     try {
@@ -311,6 +332,26 @@ export function createLocalServer({
         candidateReviewInFlight--;
       }
     }
+    if (url.pathname === "/api/jackbot/federation/v25.6") {
+      if (request.method !== "GET") {
+        return send(response, 405, { status: "DENY", reason: "READ_ONLY_ROUTE" }, undefined, { Allow: "GET" });
+      }
+      return send(response, 200, federatedRepositoryBridge.snapshot());
+    }
+    if (url.pathname === "/api/jackbot/federation/v25.6/reconcile") {
+      if (request.method !== "POST") {
+        return send(response, 405, { status: "DENY", reason: "METHOD_NOT_ALLOWED" }, undefined, { Allow: "POST" });
+      }
+      if ((request.headers["content-length"] !== undefined && request.headers["content-length"] !== "0") ||
+          request.headers["transfer-encoding"] !== undefined) {
+        return send(response, 400, { status: "DENY", reason: "BODY_NOT_ALLOWED" });
+      }
+      if (!await runtimeControlAllowed("federation-reconcile", request, url.pathname)) {
+        return send(response, 403, { status: "DENY", reason: "FEDERATION_RECONCILIATION_UNAUTHORIZED" });
+      }
+      const result = await federatedRepositoryBridge.reconcile();
+      return send(response, result.status === "OK" ? 200 : 503, result);
+    }
     const informationRoute = /^\/api\/jackbot\/(?:health|status|sources|events|changes|reports(?:\/[^/]+)?|analysis\/latest|findings|blockers|metrics|security\/findings)$/.test(url.pathname);
     if (informationRoute) {
       if (!jackbotInformationApi) return send(response, 503, { error: "JACKBOT_INFORMATION_API_NOT_CONFIGURED" });
@@ -331,6 +372,7 @@ export function createLocalServer({
         externalConnections: false,
         externalWrites: false,
         jackbot: jackbot.snapshot().status,
+        federation: federatedRepositoryBridge.snapshot().summary,
         integrationFabric: {
           status: fabric.status,
           connections: fabric.summary.connections,
@@ -470,6 +512,7 @@ export function createLocalServer({
       if (server.listening) return server.address();
       try {
         await jackbotFabric.open();
+        await federatedRepositoryBridge.open();
         if (activeJackbotRuntime) {
           runtimeOpenAttempted = true;
           await activeJackbotRuntime.open();
@@ -518,13 +561,17 @@ if (invokedPath === import.meta.url) {
   const port = Number(process.env.KRATT_PORT ?? 4174);
   const storePath = process.env.KRATT_JACKBOT_FABRIC_STORE_PATH ??
     join(homedir(), ".kratt-prime", "jackbot-fabric.journal");
+  const federationStorePath = process.env.KRATT_FEDERATION_STORE_PATH ??
+    join(homedir(), ".kratt-prime", "federated-repository-evidence.journal");
   const app = createLocalServer({
     port,
     jackbotFabricStore: new PrimeStore({ path: storePath }),
+    federationStore: new PrimeStore({ path: federationStorePath }),
   });
   app.listen().then(address => {
     process.stdout.write("KRATT PRIME local console listening on http://127.0.0.1:" + address.port + "\n");
     process.stdout.write("JACKBOT fabric journal: " + storePath + "\n");
+    process.stdout.write("Federation evidence journal: " + federationStorePath + "\n");
     process.stdout.write("Provider probes require a trusted host connector · external writes disabled\n");
   }).catch(error => {
     process.stderr.write("KRATT local server failed: " + error.message + "\n");
